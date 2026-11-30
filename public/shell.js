@@ -16,6 +16,13 @@ function buildShell(stage, img, el, ASP, opts){
   stage.append(stoneT);
   stage.append(img('rank_tag',820,220,320));
   stage.append(el('div','abs t gold',{left:'873px',width:'252px',top:'238px',height:'40px',lineHeight:'40px',textAlign:'center',fontSize:'40px',letterSpacing:'4px',textIndent:'4px'},'天下仙榜'));
+  // 右上角「添加到桌面」（已从桌面打开时不显示）
+  if(opts.onInstall){const b=el('div','abs',{left:'1042px',top:'18px',width:'108px',height:'112px',cursor:'pointer'});
+    const ic=new Image();ic.src='assets/web/icon-192.png';ic.draggable=false;
+    Object.assign(ic.style,{left:'22px',top:'0',width:'64px',height:'64px',borderRadius:'16px',border:'2px solid #d6b46c',boxShadow:'0 0 12px rgba(255,214,140,.6)'});
+    const plus=el('div','abs t',{left:'72px',top:'-10px',width:'34px',height:'34px',lineHeight:'30px',textAlign:'center',fontSize:'30px',borderRadius:'50%',background:'#b0352a',border:'2px solid #ffe7a8',color:'#fff'},'+');
+    b.append(ic,plus,el('div','abs t',{left:'-12px',width:'132px',top:'70px',textAlign:'center',fontSize:'24px',color:'#ffe7a8'},'添加桌面'));
+    b.onclick=opts.onInstall;stage.append(b)}
   // 游戏 Logo + 页面印章（每页同一位置，只换印章字）
   stage.append(img('logo',40,330,560),img('seal_tag',600,320,68));
   stage.append(el('div','abs t',{left:'600px',width:'68px',top:'360px',textAlign:'center',fontSize:'40px',lineHeight:'1.1',writingMode:'vertical-rl',height:'120px',display:'flex',alignItems:'center',justifyContent:'center'},opts.seal));
