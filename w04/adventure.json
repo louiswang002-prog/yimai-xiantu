@@ -1,0 +1,231 @@
+{
+  "_meta": {
+    "work_order": "W-04 历练（V3.8 修改稿 v0.3 §3 A8 排队）",
+    "source": "Muse V3.8 补充第 10 批脚本 02_一脉仙途_模拟_V3.8_补充第10批.py（md5 6c32c32c4647b7848f5126eaa2c9e334，4485 行），新正式基线 = 第 10 批 P3 臂：V38-J + A8 + sow_random + epic_pity_kills 12000（BASE_A8 4309–4310 行，P3 4319 行）；cfg：v372_zones、run_hours 1.0、page_mult 1.4、frag_design、secret_fee_mult 1.25、v372_economy。第 11 批逐字段对照通过（95/101 一致，其余见 notes）",
+    "lines": {
+      "monsters": "231-233 MON_ATK_B / MON_DEF_B / MON_HP_B",
+      "combat": "237-239 K_DMG / BASE_TIME（赶路/调息）/ DEFEAT_T；646-667 _kills_for_band（651 每杀回血 15%）；661 击杀上限 80×run_seconds/RUN_SECONDS",
+      "economy": "261 P_KILL；262 FEE_BASE；264 FEE_PCT；837 fee_scale = run_hours/4；1931 毛收入入账、扣入场费；878 v372 取消 20% 洞府扣费；961 前 3 场免费",
+      "lowBand": "1750-1752 低段 gross_mult 0.5；掉率同乘 2038、2051-2052、2057、2094、2167-2168；收入 1924",
+      "zones": "503-511 ZONE_*（方案 B）；秘境费 4296 secret_fee_mult，应用 1777/1868；秘境每日 1 场 1878/1883；秘境不进自动选区 1767（value）/1806-1808（free）",
+      "drops": "271 SEED_RATE（×3 见 2037）；2045 残页 ZONE_PAGE×page_mult；2052 强化石 ×1.5；2054-2059 碎片；2093-2094 装备；2159-2161 妖兽材料；2165-2168 丹方 / 极品丹方；2171-2172 七段只掉不炼 3 味 0.1%/杀",
+      "gear": "284-285 QMULT / QPROB；2103 阶 = 段位+1（80%）否则 max(段位,1)；3500 部位输出名",
+      "tutorial": "1911-1918 A7 首场教学（1911 注释，1914-1918 代码：首场 +10 杀）",
+      "fragments": "612-615 FRAG_N_TIERS / FRAG_PER_TIER / FRAG_SLOTS；619-621 FRAG_*_DESIGN（620 档位起始段 [1,2,3]，621 分区倍率）；2058 段位门槛；2065 档位解锁",
+      "queue": "939 A8 注释；941 a8_daily_cap 4.0；1332-1341 排队增量 min(2×sessions, max(0, a8_daily_cap − runs_per_day))",
+      "epicPity": "Muse V3.8 补充第 9/10 批（形式二，epic_pity_kills）：902 开关；1114 计数初始化；1907 kills；2220-2242 保底整段（2224 获得即清零、2225 累加、2226 触发判定、2238 触发计数、2240-2242 空池）；4319 P3 臂 M=12000"
+    },
+    "not_in_this_order": "首领 / 爬塔 / 自动续场 / 离线历练完整版不做；强化石、妖兽材料、碎片、未配置装备先入 state.loot，由 W-06（出售）、W-07（强化）、W-08（合成）接入",
+    "notes": {
+      "settlementGranularity": "模拟把一日场次聚合成一腿结算（1907、2029），保底按腿检查；游戏按场结算。M=12000 远大于单日击杀数，一日不可能触发两次，两种粒度结果等价，故 epicPity 按“每场”实现",
+      "gearSlotNames": "slots 用游戏侧命名；对应模拟输出名：robe = clothes，charm = talisman（3500 行），顺序与数量一致",
+      "gameOnlyFields": "dayOffsetHours、dropOnlyPills.ids 为游戏侧配置，模拟无对应；ids 以丹方表为准",
+      "fragmentBandGate": "碎片只在段位 ≥ tierStartBands[0]（=1）时掉落，0 段即使在 fragmentMult=1.0 的分区也不掉；档位按段解锁（1/2/3 段解锁 1/2/3 档）",
+      "secretDailyLimit": "秘境每日 1 场为规则值；新正式基线未开 secret_combo / secret_voluntary，模拟主线中秘境未被进入，该上限未经模拟验证",
+      "feesAreScaled": "fees 为 1 小时制折算后的单场费 = 80 × killStones × FEE_PCT × 0.25；若改回 4 小时制须 ×4。killStones 不随时长缩放",
+      "enhanceStones": "enhanceStonesPerDrop 1.5 为期望倍率：模拟中先按二项分布抽掉落次数再 ×1.5（浮点），游戏实现需自定取整规则",
+      "dayOffsetHours": "游戏日日界 = UTC+8 00:00（即 UTC 16:00），与 v0.3 §4.3 订单「0 点（东八区）刷新」同一口径；所有「每日」计数（秘境每日 1 场、dailyRunCap、货架日限购、订单、离线补种日上限）均按此日界（2026-11-29 定稿）。模拟以整数 day 推进，无日界概念",
+      "recipeDropRate": "丹方掉率只用 zones[].recipe / epicRecipe（分区表）。模拟脚本中的全局 RECIPE_DROP_RATE 0.015 / RECIPE_DROP_EPIC_RATE 0.0006 在新正式基线（v37_zones=True）下只出现在 np.where 的未选中分支，不参与任何掉落（含保底、A8 排队场、首场教学；离线无历练掉落），不进游戏配置（Muse 第 11 批只读核实，2165–2168 行）"
+    }
+  },
+  "runMinutes": 60,
+  "killCap": 20,
+  "travelSeconds": 120,
+  "defeatCombatSeconds": 300,
+  "damageShare": 0.5,
+  "regenPerKill": 0.15,
+  "freeRuns": 3,
+  "lowBandMult": 0.5,
+  "dayOffsetHours": 8,
+  "killStones": [
+    20,
+    80,
+    300,
+    1200,
+    5000,
+    20000,
+    80000
+  ],
+  "fees": [
+    40,
+    160,
+    1200,
+    4800,
+    20000,
+    80000,
+    320000
+  ],
+  "monsters": {
+    "attack": [
+      25,
+      304,
+      3701,
+      45029,
+      547865,
+      6665875,
+      81103750
+    ],
+    "defense": [
+      42,
+      511.35,
+      6217.05,
+      75648.3,
+      920413.2,
+      11198670,
+      136254300
+    ],
+    "health": [
+      2000,
+      24335,
+      296070,
+      3602300,
+      43829200,
+      533270000,
+      6488300000
+    ]
+  },
+  "seedRate": [
+    0.05,
+    0.05,
+    0.04,
+    0.025,
+    0.015,
+    0.01,
+    0.01
+  ],
+  "seedsPerDrop": 3,
+  "pageMult": 1.4,
+  "enhanceStonesPerDrop": 1.5,
+  "zones": [
+    {
+      "id": "mountain",
+      "name": "妖兽山脉",
+      "minBand": 0,
+      "seedMult": 0.7,
+      "page": 0.025,
+      "recipe": 0.01,
+      "epicRecipe": 0.0004,
+      "equipment": 0.06,
+      "enhanceStone": 0.1,
+      "material": 0.15,
+      "fragmentMult": 1.0,
+      "feeMult": 1,
+      "dailyLimit": null
+    },
+    {
+      "id": "valley",
+      "name": "灵药山谷",
+      "minBand": 0,
+      "seedMult": 1.1,
+      "page": 0.015,
+      "recipe": 0.01,
+      "epicRecipe": 0.0004,
+      "equipment": 0.03,
+      "enhanceStone": 0.06,
+      "material": 0.08,
+      "fragmentMult": 0.0,
+      "feeMult": 1,
+      "dailyLimit": null
+    },
+    {
+      "id": "ruins",
+      "name": "上古遗迹",
+      "minBand": 1,
+      "seedMult": 0.8,
+      "page": 0.04,
+      "recipe": 0.025,
+      "epicRecipe": 0.0009,
+      "equipment": 0.03,
+      "enhanceStone": 0.06,
+      "material": 0.1,
+      "fragmentMult": 1.5,
+      "feeMult": 1,
+      "dailyLimit": null
+    },
+    {
+      "id": "cave",
+      "name": "仙人洞府",
+      "minBand": 2,
+      "seedMult": 0.8,
+      "page": 0.02,
+      "recipe": 0.015,
+      "epicRecipe": 0.0006,
+      "equipment": 0.06,
+      "enhanceStone": 0.12,
+      "material": 0.1,
+      "fragmentMult": 1.0,
+      "feeMult": 1,
+      "dailyLimit": null
+    },
+    {
+      "id": "secret",
+      "name": "天地秘境",
+      "minBand": 3,
+      "seedMult": 1.25,
+      "page": 0.03125,
+      "recipe": 0.019,
+      "epicRecipe": 0.00075,
+      "equipment": 0.05,
+      "enhanceStone": 0.1,
+      "material": 0.125,
+      "fragmentMult": 2.0,
+      "feeMult": 1.25,
+      "dailyLimit": 1
+    }
+  ],
+  "epicPity": {
+    "kills": 12000,
+    "counter": "每场历练结算后，若本场未获得极品丹方，则计数 += 本场实际击杀数；本场获得任意极品丹方（自然掉落或保底）即清零",
+    "countsLowBand": true,
+    "countsTutorial": true,
+    "trigger": "本场未获得极品丹方且计数 ≥ kills 时，在本场结算后从池中均匀抽一张未得极品丹方授予，计数清零；每场至多触发 1 次",
+    "pool": "与正常极品掉落同一池：段位 ≤ 本场段位、且未得的极品丹方",
+    "poolEmpty": "池空时不授予、不计触发，计数保持在 kills 不再增长；升段后池非空，下一场若未自然获得极品即在结算后触发（自然获得则先清零，不触发）；12 张极品集齐后池恒空，不再授予",
+    "grant": "走正常获得路径（与自然掉落等价，计入里程碑与首次获得）",
+    "scope": "按玩家全程计，不随分区、段位、画像变化；低段历练击杀按实际击杀数计入（折半只作用于掉率与收入）；A7 首场教学的 10 杀计入"
+  },
+  "fragments": {
+    "rate": 0.01,
+    "tierStartBands": [
+      1,
+      2,
+      3
+    ],
+    "manualsPerTier": 4,
+    "slots": 5
+  },
+  "dropOnlyPills": {
+    "minBand": 6,
+    "rate": 0.001,
+    "ids": [
+      "PILL-036",
+      "PILL-039",
+      "PILL-071"
+    ]
+  },
+  "gear": {
+    "gradeWeights": [
+      0.55,
+      0.25,
+      0.12,
+      0.06,
+      0.02
+    ],
+    "sameTierChance": 0.8,
+    "slots": [
+      "weapon",
+      "robe",
+      "charm",
+      "shoes"
+    ]
+  },
+  "tutorial": {
+    "minutes": 3,
+    "kills": 10
+  },
+  "queue": {
+    "max": 2,
+    "dailyRunCap": 4,
+    "rule": "每会话结束可排队最多 max 场；排队场只在当日已有场次 < dailyRunCap 时补，补到 dailyRunCap 为止：每日排队场 = min(2 × 会话数, max(0, dailyRunCap − 当日手动场次))。dailyRunCap 不限制手动场"
+  }
+}

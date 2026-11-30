@@ -1,0 +1,81 @@
+import {HOUR} from './rules.mjs';
+import {creditIncome} from './income.mjs';
+
+const returnByTalent = new Map([['凡骨',50],['灵根',60],['地灵根',75],['天灵根',100]]);
+const buildings = ['主殿','山门','庭院','东偏殿','石桥','西偏殿','灵泉','药圃','观星阁','闭关洞','藏宝阁','演武台'];
+
+export function estateView(state) {
+  const level = state.estateLevel ?? 1;
+  return {level,capacity:level+2,buildings:buildings.slice(0,level+2)};
+}
+
+function charge(state,cost) {
+  if (!Number.isSafeInteger(state.spiritStones) || state.spiritStones < cost) throw new Error('灵石不足');
+  state.spiritStones -= cost;
+}
+
+export function upgradeEstate(state) {
+  const level = state.estateLevel ?? 1;
+  if (level >= Math.min(10,state.realm+2)) throw new Error('已达当前境界营造上限');
+  charge(state,2000 * 3 ** (level-1));
+  state.estateLevel = level+1;
+}
+
+function disciple(state,id) {
+  const member = typeof id === 'string' && state.disciples && Object.hasOwn(state.disciples,id) && state.disciples[id];
+  if (!member || !returnByTalent.has(member.talent)) throw new Error('弟子不存在或资质未确认');
+  return member;
+}
+
+export function dispatch(state,id,now) {
+  const member = disciple(state,id);
+  const day = Math.floor(now / (24 * HOUR));
+  if (member.task || day <= (member.dispatchDay ?? -1)) throw new Error('已派遣或待领取');
+  const seeds = Object.values(state.seeds);
+  if (!seeds.every(q => Number.isSafeInteger(q) && q >= 0) || seeds.reduce((a,b)=>a+b,0) >= 30) {
+    throw new Error('种子已足或库存异常');
+  }
+  const scale = 4 ** Math.floor(state.realm / 3);
+  charge(state,100*scale);
+  member.dispatchDay = day;
+  member.task = {readyAt:now+4*HOUR,coins:returnByTalent.get(member.talent)*scale};
+}
+
+export function claimDispatch(state,id,now) {
+  const member = disciple(state,id);
+  if (!member.task || now < member.task.readyAt) throw new Error('任务未完成或已领取');
+  const seeds = state.seeds[1] ?? 0;
+  if (!Number.isSafeInteger(seeds+2) || seeds < 0) throw new Error('种子库存异常');
+  creditIncome(state,member.task.coins,now);
+  state.seeds[1] = seeds+2;
+  delete member.task;
+}
+
+export function recruit(state,now,random) {
+  const roster = state.disciples ?? {};
+  const count = Object.keys(roster).length;
+  const day = Math.floor(now / (24*HOUR));
+  if (count >= estateView(state).capacity) throw new Error('门庭人数已满');
+  if (day <= (state.recruitDay ?? -1)) throw new Error('今日已招募');
+  const roll = random();
+  const talent = roll < .5 ? '凡骨' : roll < .8 ? '灵根' : roll < .95 ? '地灵根' : '天灵根';
+  const id = 'disciple-' + (count+1);
+  if (Object.hasOwn(roster,id)) throw new Error('弟子编号冲突');
+  charge(state,1000*(count+1));
+  state.disciples = {...roster,[id]:{talent}};
+  state.recruitDay = day;
+  return talent;
+}
+
+// 新界面用：营造、门庭两页要显示的费用与状态（规则同上面各函数，只读不改）
+export function estatePanel(state,now) {
+  const view = estateView(state), level = view.level, max = Math.min(10,state.realm+2);
+  const day = Math.floor(now / (24*HOUR)), roster = state.disciples ?? {}, count = Object.keys(roster).length;
+  const scale = 4 ** Math.floor(state.realm / 3);
+  const seedTotal = Object.values(state.seeds ?? {}).reduce((a,b)=>a+(Number.isSafeInteger(b) ? b : 0),0);
+  return {...view, maxLevel:max, upgradeCost:level >= max ? null : 2000 * 3 ** (level-1),
+    recruitCost:count >= view.capacity ? null : 1000*(count+1), recruitedToday:day <= (state.recruitDay ?? -1),
+    dispatchCost:100*scale, seedsFull:seedTotal >= 30,
+    disciples:Object.entries(roster).map(([id,m]) => ({id,talent:m.talent,coins:(returnByTalent.get(m.talent) ?? 0)*scale,
+      task:m.task ?? null, dispatchedToday:day <= (m.dispatchDay ?? -1)}))};
+}

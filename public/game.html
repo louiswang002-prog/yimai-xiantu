@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>一脉仙途</title>
+<style>
+@font-face{font-family:XianSerif;src:url(assets/web/font-b.woff) format("woff");font-weight:400 700}
+@font-face{font-family:XianTitle;src:url(assets/web/font-k.woff) format("woff")}
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#05101c;overflow:hidden}
+body{display:flex;align-items:center;justify-content:center;font:15px/1.5 XianSerif,serif;color:#f3e6c4}
+.phone{position:relative;height:100dvh;max-width:100vw;aspect-ratio:1170/2532;overflow:hidden;background:#000}
+#stage{position:absolute;left:0;top:0;width:1170px;height:2532px;transform-origin:0 0;overflow:hidden;user-select:none;-webkit-user-select:none}
+#stage img{position:absolute;pointer-events:none}
+.abs{position:absolute}
+.t{font-family:XianSerif,serif;color:#f3e6c4;text-shadow:0 0 4px #0a1630,0 0 2px #0a1630,0 2px 6px rgba(0,0,0,.6);white-space:nowrap}
+.gold{font-family:XianTitle,XianSerif,serif;background:linear-gradient(#fff6d2,#f2d27e 48%,#b9863a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 #3b1806) drop-shadow(0 0 2px #3b1806)}
+.tap{position:absolute;cursor:pointer}.tap:active{filter:brightness(1.15)}
+.dim{filter:grayscale(.75) brightness(.7)}
+.nav{position:absolute;left:0;top:2232px;width:1170px;height:300px;background:linear-gradient(rgba(7,16,31,0),rgba(7,16,31,.9) 45%,#07101f)}
+.nav .tab{position:absolute;top:0;width:234px;height:300px;cursor:pointer}
+.nav .lbl{position:absolute;left:0;width:234px;top:222px;height:44px;line-height:44px;text-align:center;font-size:38px;color:#c9b88f}
+.nav .tab .glow{display:none}.nav .tab.on .glow{display:block}
+.nav .on .lbl{color:#ffe7a8;text-shadow:0 0 14px rgba(255,220,140,.9),0 0 3px #0a1630}
+.nav .tab:not(.on) img.ic{filter:saturate(.7) brightness(.8)}
+.toast{position:absolute;left:50%;top:1960px;transform:translateX(-50%);background:rgba(8,16,30,.94);border:2px solid #c9a75a;border-radius:20px;padding:16px 36px;font-size:36px;display:none;z-index:50;max-width:1000px;white-space:normal;text-align:center}
+.scroll{position:absolute;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
+.mistr{position:absolute;left:0;width:3500px;height:229px;animation:drift linear infinite;pointer-events:none}
+@keyframes drift{to{transform:translateX(-1100px)}}
+@keyframes float{0%,100%{transform:translateY(-6px)}50%{transform:translateY(6px)}}
+@keyframes bob{0%,100%{transform:translateY(-5px)}50%{transform:translateY(5px)}}
+@keyframes sway{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg)}}
+@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes flick{0%,100%{opacity:.75}30%{opacity:1}55%{opacity:.82}75%{opacity:.95}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breath{0%,100%{transform:scale(1)}50%{transform:scale(1.012)}}
+@keyframes suck{0%{transform:translate(0,0);opacity:0}20%{opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
+@keyframes aura{0%,100%{opacity:.6;transform:scaleY(.96)}50%{opacity:1;transform:scaleY(1.04)}}
+@keyframes fxpop{0%{transform:scale(.4);opacity:0}25%{opacity:1}100%{transform:scale(1.15);opacity:0}}
+@keyframes up{from{transform:translateY(0);opacity:1}to{transform:translateY(-140px);opacity:0}}
+@keyframes ember{0%{transform:translate(0,0);opacity:0}15%{opacity:1}100%{transform:translate(var(--ex),-520px);opacity:0}}
+@keyframes rise{0%{transform:translateY(20px) scale(.8);opacity:0}25%{opacity:.75}100%{transform:translateY(-160px) scale(1.3);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<script src="shell.js" defer></script>
+<script src="game.js" defer></script>
+</head><body><div class="phone"><div id="stage"></div></div></body></html>

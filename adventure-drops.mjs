@@ -1,0 +1,141 @@
+// W-04 历练掉落：开场时按计划击杀数逐杀预掷（退出或战败只发放已完成击杀之前的部分），
+// 这样排队场、离线结算和状态预览看到的是同一份结果。概率出处见 w04/adventure.json。
+import {ring,addStack,affixCap} from './inventory.mjs';
+import {adventureConfig as config} from './adventure-rules.mjs';
+
+const gradeCdf = config.gear.gradeWeights.reduce((list,weight)=>[...list,(list.at(-1) ?? 0)+weight],[]);
+const pick = (list,random) => list[Math.floor(random()*list.length)];
+const hit = (chance,random) => chance > 0 && random() < chance;
+
+function recipePools(state,catalog,tier) {
+  const owned = new Set(state.unlockedRecipes ?? []);
+  for (const run of [state.adventure, ...(state.adventureQueue ?? [])]) {
+    for (const event of run?.events ?? []) for (const id of event.recipes ?? []) owned.add(id);
+  }
+  const normal = [], epic = [];
+  for (const recipe of catalog.recipes.values()) {
+    if (recipe.tier > tier || owned.has(recipe.id)) continue;
+    (catalog.pills.get(recipe.pillId)?.grade === '极品' ? epic : normal).push(recipe.id);
+  }
+  return {normal,epic};
+}
+
+export function rollLoot(state,catalog,plan,random) {
+  const zone = plan.zone, band = plan.tier - 1, low = plan.low ? config.lowBandMult : 1;
+  const events = [];
+  const pools = recipePools(state,catalog,plan.tier);
+  const fragmentTiers = config.fragments.tierStartBands.filter(start => start <= band).length;
+  const missingPills = band >= config.dropOnlyPills.minBand ?
+    config.dropOnlyPills.ids.filter(id => !(state.pills?.[id] > 0)) : [];
+  const take = (pool,chance) => {
+    if (!pool.length || !hit(chance,random)) return null;
+    return pool.splice(Math.floor(random()*pool.length),1)[0];
+  };
+  for (let k = 0; k < plan.kills; k++) {
+    const event = {k};
+    if (hit(config.seedRate[band] * zone.seedMult,random)) {
+      let seeds = 0;
+      for (let i = 0; i < config.seedsPerDrop; i++) if (random() < low) seeds++;
+      if (seeds) event.seeds = seeds;
+    }
+    if (hit(zone.page * config.pageMult * low,random)) event.pages = 1;
+    if (hit(zone.enhanceStone * low,random)) event.enhanceStones = Math.floor(config.enhanceStonesPerDrop) + (random() < config.enhanceStonesPerDrop % 1 ? 1 : 0);
+    if (hit(zone.material,random)) event.materials = 1;
+    if (fragmentTiers && hit(config.fragments.rate * zone.fragmentMult * low,random)) {
+      event.fragment = [Math.floor(random()*fragmentTiers),Math.floor(random()*config.fragments.manualsPerTier),
+        Math.floor(random()*config.fragments.slots)].join('-');
+    }
+    if (hit(zone.equipment * low,random)) {
+      const roll = random();
+      event.gear = {tier: random() < config.gear.sameTierChance ? band + 1 : Math.max(band,1),
+        slot: pick(config.gear.slots,random), grade: gradeCdf.findIndex(limit => roll < limit)};
+    }
+    const recipes = [take(pools.normal,zone.recipe * low),take(pools.epic,zone.epicRecipe * low)].filter(Boolean);
+    if (recipes.length) event.recipes = recipes;
+    const pill = take(missingPills,config.dropOnlyPills.rate);
+    if (pill) event.pill = pill;
+    if (Object.keys(event).length > 1) events.push(event);
+  }
+  return events;
+}
+
+export function grantLoot(state,catalog,run,kills,pageId) {
+  const result = {seeds:0,manualPages:0,enhanceStones:0,materials:0,fragments:[],recipes:[],equipment:[],pills:[]};
+  const loot = state.loot ??= {};
+  const owned = new Set(state.unlockedRecipes ?? []);
+  const stone = catalog.equipmentMaterials?.enhancementStone;
+  for (const event of run.events ?? []) {
+    if (event.k >= kills) break;
+    result.seeds += event.seeds ?? 0;
+    result.manualPages += event.pages ?? 0;
+    result.enhanceStones += event.enhanceStones ?? 0;
+    result.materials += event.materials ?? 0;
+    if (event.fragment) {
+      loot.fragments ??= {};
+      loot.fragments[event.fragment] = (loot.fragments[event.fragment] ?? 0) + 1;
+      result.fragments.push(event.fragment);
+    }
+    for (const id of event.recipes ?? []) {
+      if (owned.has(id)) continue;
+      owned.add(id);
+      result.recipes.push(id);
+    }
+    if (event.pill) {
+      state.pills ??= {};
+      state.pills[event.pill] = (state.pills[event.pill] ?? 0) + 1;
+      result.pills.push(event.pill);
+    }
+    if (event.gear) {
+      const {tier,slot,grade} = event.gear;
+      const definition = [...(catalog.equipment?.values() ?? [])].find(row => row.slot === slot && row.tier === tier);
+      if (definition) {
+        const gear = ring(state).gear;
+        const id = 'adventure-' + run.serial + '-' + event.k;
+        if (Object.hasOwn(gear,id)) throw new Error('历练装备奖励编号重复');
+        // 词条按模拟口径：上限 × [50%,100%]；用奖励编号推一个固定值，不额外消耗随机数（保证同一场历练结果可复现）
+        const u = ((run.serial ?? 0) * 0.7548776662 + event.k * 0.5698402910) % 1;
+        gear[id] = {definitionId:definition.id,grade,...(catalog.equipmentMaterials?.affixCaps ? {affix:affixCap(catalog,grade)*(.5+.5*u)} : {})};
+        result.equipment.push(id);
+      } else {
+        (loot.gear ??= []).push({tier,slot,grade});
+        result.equipment.push(slot + '-' + tier + '-' + grade);
+      }
+    }
+  }
+  if (result.seeds) state.seeds[run.tier] = (state.seeds[run.tier] ?? 0) + result.seeds;
+  if (result.manualPages) {
+    if (pageId && catalog.items.has(pageId)) addStack(state,catalog,pageId,result.manualPages);
+    else loot.manualPages = (loot.manualPages ?? 0) + result.manualPages;
+  }
+  if (result.enhanceStones) {
+    if (stone && catalog.items.has(stone)) addStack(state,catalog,stone,result.enhanceStones);
+    else loot.enhanceStones = (loot.enhanceStones ?? 0) + result.enhanceStones;
+  }
+  if (result.materials) {
+    loot.materials ??= {};
+    loot.materials[run.tier] = (loot.materials[run.tier] ?? 0) + result.materials;
+  }
+  if (result.recipes.length) state.unlockedRecipes = [...owned];
+  // 极品丹方保底（Muse 第 10 批 P3，epicPity.kills）：本场没得极品丹方就累加实际击杀数，够数后从未得的同段及以下极品丹方里给一张并清零；
+  // 本场得了任意极品丹方即清零；池空时不给，计数停在上限
+  const pity = config.epicPity;
+  if (pity?.kills > 0) {
+    const isEpic = id => catalog.pills.get(catalog.recipes.get(id)?.pillId)?.grade === '极品';
+    if (result.recipes.some(isEpic)) state.epicPity = 0;
+    else {
+      let count = (state.epicPity ?? 0) + Math.max(0,kills);
+      if (count >= pity.kills) {
+        const pool = recipePools(state,catalog,run.tier).epic;
+        if (pool.length) {
+          const id = pool[(run.serial ?? 0) % pool.length];
+          state.unlockedRecipes = [...(state.unlockedRecipes ?? []), id];
+          result.recipes.push(id);
+          result.pity = id;
+          count = 0;
+        } else count = pity.kills;
+      }
+      state.epicPity = count;
+    }
+  }
+  return result;
+}

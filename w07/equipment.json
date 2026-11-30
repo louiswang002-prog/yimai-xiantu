@@ -1,0 +1,312 @@
+{
+ "_meta": {
+  "plan_version": "V3.6.2",
+  "source": "总策划 V3.6.2 §6、数值配置表 §1.6；逐阶数值取自 一脉仙途_模拟_v3.5.py 第 90–103 行（GEAR_ATK/DEF/HP/DODGE、QMULT、AFFCAP、ENH_P、S_CUM），与总策划一阶→七阶端点一致",
+  "claude_rulings": [
+   "词条按模拟口径实现：每件装备一个词条比例，作用于该部位主属性（属性 × 品级 × (1+强化×5%) × (1+词条)），上限按品级 AFFCAP；总策划写的“16 种通用词条”没有逐条定义，模拟也未建模，待策划补表后再扩展",
+   "洗练费 25×3^(阶−1)×1.1 出现小数（一阶 27.5），向上取整",
+   "换装补差价 1000×(2^新阶−2^旧阶)×S_CUM[强化等级] 出现小数，向上取整",
+   "装备名称为占位名（N阶法剑/法衣/护符/云靴），待策划或美术命名"
+  ],
+  "pending": [
+   "16 种词条逐条定义",
+   "装备正式名称",
+   "强化石 10:1 兑换洗练石（总策划 §11 待定，未实现）"
+  ]
+ },
+ "items": [
+  {
+   "id": "ITEM-ENHANCE",
+   "name": "强化石"
+  },
+  {
+   "id": "ITEM-REFINE",
+   "name": "洗练石"
+  },
+  {
+   "id": "ITEM-PAGE",
+   "name": "功法残页"
+  }
+ ],
+ "manualPageId": "ITEM-PAGE",
+ "equipmentMaterials": {
+  "enhancementStone": "ITEM-ENHANCE",
+  "refiningStone": "ITEM-REFINE",
+  "cumulativeUpgrade": [
+   0.0,
+   1.0,
+   3.0,
+   6.0,
+   10.44,
+   16.0,
+   23.5,
+   32.25,
+   43.68,
+   58.68,
+   78.68
+  ],
+  "refineRounding": "ceil",
+  "debtRounding": "ceil",
+  "affixCaps": [
+   0.0,
+   0.02,
+   0.04,
+   0.07,
+   0.12
+  ]
+ },
+ "equipment": [
+  {
+   "id": "EQ-weapon-1",
+   "name": "一阶法剑",
+   "slot": "weapon",
+   "tier": 1,
+   "base": {
+    "attack": 50
+   }
+  },
+  {
+   "id": "EQ-weapon-2",
+   "name": "二阶法剑",
+   "slot": "weapon",
+   "tier": 2,
+   "base": {
+    "attack": 115
+   }
+  },
+  {
+   "id": "EQ-weapon-3",
+   "name": "三阶法剑",
+   "slot": "weapon",
+   "tier": 3,
+   "base": {
+    "attack": 265
+   }
+  },
+  {
+   "id": "EQ-weapon-4",
+   "name": "四阶法剑",
+   "slot": "weapon",
+   "tier": 4,
+   "base": {
+    "attack": 610
+   }
+  },
+  {
+   "id": "EQ-weapon-5",
+   "name": "五阶法剑",
+   "slot": "weapon",
+   "tier": 5,
+   "base": {
+    "attack": 1400
+   }
+  },
+  {
+   "id": "EQ-weapon-6",
+   "name": "六阶法剑",
+   "slot": "weapon",
+   "tier": 6,
+   "base": {
+    "attack": 3220
+   }
+  },
+  {
+   "id": "EQ-weapon-7",
+   "name": "七阶法剑",
+   "slot": "weapon",
+   "tier": 7,
+   "base": {
+    "attack": 7400
+   }
+  },
+  {
+   "id": "EQ-robe-1",
+   "name": "一阶法衣",
+   "slot": "robe",
+   "tier": 1,
+   "base": {
+    "defense": 40
+   }
+  },
+  {
+   "id": "EQ-robe-2",
+   "name": "二阶法衣",
+   "slot": "robe",
+   "tier": 2,
+   "base": {
+    "defense": 92
+   }
+  },
+  {
+   "id": "EQ-robe-3",
+   "name": "三阶法衣",
+   "slot": "robe",
+   "tier": 3,
+   "base": {
+    "defense": 212
+   }
+  },
+  {
+   "id": "EQ-robe-4",
+   "name": "四阶法衣",
+   "slot": "robe",
+   "tier": 4,
+   "base": {
+    "defense": 487
+   }
+  },
+  {
+   "id": "EQ-robe-5",
+   "name": "五阶法衣",
+   "slot": "robe",
+   "tier": 5,
+   "base": {
+    "defense": 1120
+   }
+  },
+  {
+   "id": "EQ-robe-6",
+   "name": "六阶法衣",
+   "slot": "robe",
+   "tier": 6,
+   "base": {
+    "defense": 2576
+   }
+  },
+  {
+   "id": "EQ-robe-7",
+   "name": "七阶法衣",
+   "slot": "robe",
+   "tier": 7,
+   "base": {
+    "defense": 5921
+   }
+  },
+  {
+   "id": "EQ-charm-1",
+   "name": "一阶护符",
+   "slot": "charm",
+   "tier": 1,
+   "base": {
+    "health": 400
+   }
+  },
+  {
+   "id": "EQ-charm-2",
+   "name": "二阶护符",
+   "slot": "charm",
+   "tier": 2,
+   "base": {
+    "health": 920
+   }
+  },
+  {
+   "id": "EQ-charm-3",
+   "name": "三阶护符",
+   "slot": "charm",
+   "tier": 3,
+   "base": {
+    "health": 2116
+   }
+  },
+  {
+   "id": "EQ-charm-4",
+   "name": "四阶护符",
+   "slot": "charm",
+   "tier": 4,
+   "base": {
+    "health": 4867
+   }
+  },
+  {
+   "id": "EQ-charm-5",
+   "name": "五阶护符",
+   "slot": "charm",
+   "tier": 5,
+   "base": {
+    "health": 11194
+   }
+  },
+  {
+   "id": "EQ-charm-6",
+   "name": "六阶护符",
+   "slot": "charm",
+   "tier": 6,
+   "base": {
+    "health": 25744
+   }
+  },
+  {
+   "id": "EQ-charm-7",
+   "name": "七阶护符",
+   "slot": "charm",
+   "tier": 7,
+   "base": {
+    "health": 59214
+   }
+  },
+  {
+   "id": "EQ-shoes-1",
+   "name": "一阶云靴",
+   "slot": "shoes",
+   "tier": 1,
+   "base": {
+    "evasion": 0.02
+   }
+  },
+  {
+   "id": "EQ-shoes-2",
+   "name": "二阶云靴",
+   "slot": "shoes",
+   "tier": 2,
+   "base": {
+    "evasion": 0.03
+   }
+  },
+  {
+   "id": "EQ-shoes-3",
+   "name": "三阶云靴",
+   "slot": "shoes",
+   "tier": 3,
+   "base": {
+    "evasion": 0.04
+   }
+  },
+  {
+   "id": "EQ-shoes-4",
+   "name": "四阶云靴",
+   "slot": "shoes",
+   "tier": 4,
+   "base": {
+    "evasion": 0.05
+   }
+  },
+  {
+   "id": "EQ-shoes-5",
+   "name": "五阶云靴",
+   "slot": "shoes",
+   "tier": 5,
+   "base": {
+    "evasion": 0.06
+   }
+  },
+  {
+   "id": "EQ-shoes-6",
+   "name": "六阶云靴",
+   "slot": "shoes",
+   "tier": 6,
+   "base": {
+    "evasion": 0.07
+   }
+  },
+  {
+   "id": "EQ-shoes-7",
+   "name": "七阶云靴",
+   "slot": "shoes",
+   "tier": 7,
+   "base": {
+    "evasion": 0.08
+   }
+  }
+ ]
+}

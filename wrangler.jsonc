@@ -1,0 +1,11 @@
+{
+  // 一脉仙途 新版（试玩网址）。Cloudflare Workers Builds 从 GitHub 拉代码后执行 `npx wrangler deploy`
+  "name": "yimai-xiantu-v2",
+  "main": "worker.mjs",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "public", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "GAME", "class_name": "GameStore" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameStore"] }],
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,4042 @@
+{
+ "_meta": {
+  "source_docs": [
+   "一脉仙途_总策划方案_v3.6.2.md（§3.1–§3.4 灵田/品质/出售，§2.3 种子掉落，§4.1 炼丹）",
+   "一脉仙途_v3.6.2_最终统一数值配置表.md（§6.1 60 种灵草表，名字/段位与本 JSON 逐项核对一致）",
+   "一脉仙途_灵田炼丹系统策划方案.md（专章 v1.0 §1.2 60 种灵草全表：名字/段位/主用途/药性；其余 12 处与 V3.6.2 冲突处以 V3.6.2 为准，见审计对照表）",
+   "一脉仙途_策划检查/任务一_灵草与炼丹.md（审计报告，40 项问题）",
+   "一脉仙途_美术资源生产清单.md（HERB-001～060 编号顺序与本 JSON 核对一致）",
+   "source/src/data/materials.ts（仅核对 8 种旧灵草：青芝草/赤炎灵芝/玄阴藤/紫纹兰/九叶还魂草/幽冥花/雷心竹/太虚灵参）",
+   "source/src/data/herbGrades.ts（仅作参考：旧版灵草品级购价 1000×10^(grade−1)，与 V3.6.2 出售价无关，未采用）"
+  ],
+  "plan_version": "V3.6.2",
+  "generated": "2026-11-26",
+  "counts": {
+   "total": 60,
+   "confirmed": 52,
+   "pending": 8,
+   "by_band": {
+    "0": 10,
+    "1": 9,
+    "2": 9,
+    "3": 8,
+    "4": 8,
+    "5": 8,
+    "6": 8
+   }
+  },
+  "id_scheme": "HERB-001…HERB-060，顺序 = 数值表 §6.1 = 专章 §1.2 = 美术清单 HERB 编号，按段位 0→6、段内按表列顺序。丹方 JSON 按 herb_id 引用灵草；美术 HERB-001～060 与本 JSON 同顺序同名。",
+  "status_rule": "status=pending 仅当该灵草有逐项未定内容（七段万年封顶、寿元用途）。全局未定项（5 态、坊市限购价、派遣方案、变异概率建议值、库存上限口径）记在 _meta.global_pending，不单独把每种灵草标 pending；5 态只影响美术生产，不阻塞程序逻辑。",
+  "shared_rules": {
+   "plots": "灵田固定 9 块；解锁 炼气 3 / 筑基 5 / 金丹 7 / 元婴 9；每块地独立记录占用/剩余小时/年份/段位；播种 1 粒/块；离线继续生长，成熟后不消失；一键收菜、批量种。",
+   "growth_base_hours_by_band": [
+    4,
+    6,
+    10,
+    16,
+    24,
+    36,
+    48
+   ],
+   "growth_rule": "生长时间按种子段位（百年基准）：一段 4 / 二段 6 / 三段 10 / 四段 16 / 五段 24 / 六段 36 / 七段 48 小时；千年 ×1.5 / 万年 ×2；当天播种当天不收获（最短成熟 1 天）。逐种时间未定义，暂按段位表（全段同段位灵草生长时间相同）。",
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "年份不是品种：种子不带年份，种下默认百年，收获时按 85/13/2 变异。注意：策划只有百年/千年/万年三档，没有“十年”一档。"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "score_rule": "品质分 = 实际种植小时 ÷ 基准生长小时（B）+ 打理加分；变异延长计入品质分。",
+    "care_bonus": "浇水 +0.15 / 施肥 +0.2 / 除虫 +0.15（每种每周期一次，合计最多 +0.5）。打理次数口径未定（审计 ②-6：每块地每天 2–4 次 vs 全田每天 2–4 次）。",
+    "waiting_cap_note": "等待上限表述含混（审计 ②-5）：总策划 §3.3 写“品质分最高长到 1.5B（再等不涨）”，按“等待部分最高 1.5、打理加分最高 +0.5、理论最高 2.0”理解，道品 ≥1.8 才可达；“1.5B”写法本身未定，等确认。",
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）。",
+    "distribution": {
+     "normal_harvest": {
+      "凡": 0.2,
+      "灵": 0.6,
+      "仙": 0.15,
+      "神": 0.04,
+      "道": 0.01
+     },
+     "patient_full_care": {
+      "凡": 0.08,
+      "灵": 0.42,
+      "仙": 0.3,
+      "神": 0.15,
+      "道": 0.05
+     },
+     "note": "分布为实测校准值（总策划 §3.3）；正常收获以凡品、灵品为主（占 80%）。"
+    },
+    "rule": "年份定炼丹成功率，品质定出丹数（凡 1 / 灵 1 / 仙 2 / 神 2 / 道 3，按全炉最低品质算）。"
+   },
+   "yield_per_seed": 8,
+   "yield_note": "V3.6.2 统一 8 株/粒（总策划 §3.1）。旧“产量 1/2/3”在 V3.6.2 中无对应，已废止，禁止按 1/2/3 实现（审计 ①-8）。",
+   "inventory": {
+    "record": "按品种 × 年份（百年/千年/万年）× 品质（凡/灵/仙/神/道）分别记录；炼丹按具体丹方查品种，品种缺一不可，不允许不同品种互相替代。",
+    "limit_per_variety": 999,
+    "limit_status": "suggested",
+    "limit_note": "上限 999 株/品种为建议值；口径未定（审计 ②-4）：按品种 999，还是按品种-年份-品质子项各 999，两者相差 15 倍，等确认。"
+   },
+   "seed_drop_rates_by_band": [
+    0.05,
+    0.05,
+    0.04,
+    0.025,
+    0.015,
+    0.01,
+    0.01
+   ],
+   "seed_drop_note": "历练掉落 5%/5%/4%/2.5%/1.5%/1%/1% × 3 粒/杀（总策划 §2.3）。注意：数值表 §1.4 掉落行只写了一段种子率（审计 ③-3），以总策划 §2.3 七段全表为准。",
+   "sell_prices_by_band": [
+    10,
+    50,
+    200,
+    750,
+    3000,
+    12000,
+    50000
+   ],
+   "sell_rule": "出售价按灵草自身的段位定：一段 10 / 二段 50 / 三段 200 / 四段 750 / 五段 3,000 / 六段 12,000 / 七段 50,000 灵石/株。每天合计前 30 株按正常收购价，超过 30 株后按正常价的 1/10 回收；卖不卖由玩家自行决定，系统不自动出售；卖草从低段位先卖。注意：出售价 ≠ 购价，灵草不允许直接购买（总策划 §3.4）。",
+   "seed_supply": {
+    "demand_vs_supply_by_band": "一段 −11%~0% / 二段 −11% / 三段 +11% / 四段 +11% / 五段 0% / 六段 0% / 七段 +17%（总策划 §3.2）",
+    "shortage_measured_v362": "灵草断供天数：普通 0.1 天、轻度 0.5 天；种子库存为 0 的天数：普通 11 天、轻度 146.4 天（审计 ④-2，V3.6.2 模拟）。轻度玩家长期“有田无种”是体验风险，不是死锁；恢复路径为历练掉落 + 派遣（轻度派遣种子占比 54.6%）。",
+    "seed_bankruptcy_note": "余额归零的玩家无法恢复（0%/100%，审计 ④-4）：游戏内无免费收入来源，归零即死锁；该项在 38 项待定清单里未单列，建议补入。灵草系统本身不产生灵石，卖草是余额归零前的应急凑费口（余额不够当天入场费时可卖草凑费），不是恢复机制。"
+   }
+  },
+  "global_pending": [
+   "5 态未定义（审计 ①-7）：growth_stages_5 全为 null。美术清单的生产标签为种子/发芽/幼苗/成株/成熟，但策划未定义各态名称、切换规则与美术对应关系，等定。只影响美术生产，不阻塞程序逻辑。",
+   "坊市种子限购价基准不存在（审计 ①-6，待定第 16 条）：限购 5 粒/天、价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表。未定价前禁止实现，禁止自行按出售价 ×5 推算。",
+   "派遣方案 A 待定（待定第 30 条）：方案 A 为 V3.6.2 基线（已模拟），方案 B/C 为建议，未进模拟。",
+   "变异概率 85/13/2 为建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认。",
+   "库存上限 999 口径未定（审计 ②-4）：按品种 999，还是按品种-年份-品质子项各 999。",
+   "品质分“1.5B”表述含混（审计 ②-5）；道品 50% 为建议值；打理次数口径未定（审计 ②-6）。",
+   "七段万年 96 小时 vs 72 小时封顶：专章 §1.1 与美术清单均作 72 小时封顶，总策划 §3.1 未写封顶；本 JSON 按 72 小时填入（两处来源一致），待确认。",
+   "寿元丹 7 张去留（任务 4，待定第 3 条）：涉及灵草 长生草、玄黄参、凤血芝、紫气草 的主用途。",
+   "余额归零无法恢复（审计 ④-4）：游戏内无免费收入来源，归零即死锁；38 项待定清单未单列，建议补入。"
+  ],
+  "notes": [
+   "年份只有百年/千年/万年三档，没有“十年”一档（任务简报“十年/百年/千年/万年”写法有误，以总策划为准）。",
+   "品质（凡/灵/仙/神/道）与丹药品级（下品/中品/极品）是两套体系，不要混用；灵草品质定出丹数，丹药品级定炉时与成功率。",
+   "源码 herbGrades.ts 的 1000×10^(grade−1) 是旧版游戏的灵草品级购价，与 V3.6.2 出售价（按段位 10～50,000）无关，未采用；旧版 8 种灵草的药性/器性数值（materials.ts）是旧系统数据，未采用。",
+   "专章 v1.0 有 12 处与 V3.6.2 冲突（地块数、收获 3 株→8 株、种子掉落 25%→分段表、出丹按年份→按品质等），本 JSON 一律以 V3.6.2 为准。"
+  ],
+  "decisions_2026_11_26": {
+   "item_5_shouyuan_herbs": "4 种寿元相关灵草 main_use 已按改修为丹后的实际用途更新（HERB-027/039/040 修为丹主药；HERB-057 修为/悟道/回气丹主药）；HERB-027/039/040 状态 pending→confirmed，HERB-057 仍 pending（七段万年封顶未决）。"
+  }
+ },
+ "items": [
+  {
+   "herb_id": "HERB-001",
+   "name": "青芝草",
+   "band": 0,
+   "band_name": "一段",
+   "is_existing": true,
+   "source_material_id": "mat_qingzhi",
+   "main_use": "通用辅药，药性平和，兜底",
+   "element": "木",
+   "nature": "木，微温无毒",
+   "growth_time_hours": {
+    "bainian": 4,
+    "qiannian": 6,
+    "wannian": 8
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "scheme": "A",
+     "scheme_status": "baseline_simulated_pending_confirmation",
+     "yield": "一段种子 ×2/次",
+     "reward": "一段种子 ×2 + 灵石 50×2^段位×资质倍率（净灵石 ≤0，不产钱）",
+     "fee": "100×4^(段位−1) 灵石/次（段位为玩家当前历练段位；一段 100，七段 409,600）",
+     "conditions": "每人每天最多 1 次；仅当种子库存 <30 粒时才派；全服种子上限 24 粒/天；派遣开始时锁定费用段位与奖励；离线可完成已开始的任务，手动领取，不自动开新任务",
+     "note": "方案 A 为 V3.6.2 基线（已模拟），待定第 30 条；方案 B（采低于玩家当前段位的种子）、方案 C（资质影响稀有种子概率）为建议，未进模拟"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 10,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-002",
+   "name": "赤炎灵芝",
+   "band": 0,
+   "band_name": "一段",
+   "is_existing": true,
+   "source_material_id": "mat_chiyan",
+   "main_use": "战斗丹主药，大热刚猛",
+   "element": "火",
+   "nature": "火，大热微毒",
+   "growth_time_hours": {
+    "bainian": 4,
+    "qiannian": 6,
+    "wannian": 8
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "scheme": "A",
+     "scheme_status": "baseline_simulated_pending_confirmation",
+     "yield": "一段种子 ×2/次",
+     "reward": "一段种子 ×2 + 灵石 50×2^段位×资质倍率（净灵石 ≤0，不产钱）",
+     "fee": "100×4^(段位−1) 灵石/次（段位为玩家当前历练段位；一段 100，七段 409,600）",
+     "conditions": "每人每天最多 1 次；仅当种子库存 <30 粒时才派；全服种子上限 24 粒/天；派遣开始时锁定费用段位与奖励；离线可完成已开始的任务，手动领取，不自动开新任务",
+     "note": "方案 A 为 V3.6.2 基线（已模拟），待定第 30 条；方案 B（采低于玩家当前段位的种子）、方案 C（资质影响稀有种子概率）为建议，未进模拟"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 10,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-003",
+   "name": "聚灵草",
+   "band": 0,
+   "band_name": "一段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "木",
+   "nature": "木，温和",
+   "growth_time_hours": {
+    "bainian": 4,
+    "qiannian": 6,
+    "wannian": 8
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "scheme": "A",
+     "scheme_status": "baseline_simulated_pending_confirmation",
+     "yield": "一段种子 ×2/次",
+     "reward": "一段种子 ×2 + 灵石 50×2^段位×资质倍率（净灵石 ≤0，不产钱）",
+     "fee": "100×4^(段位−1) 灵石/次（段位为玩家当前历练段位；一段 100，七段 409,600）",
+     "conditions": "每人每天最多 1 次；仅当种子库存 <30 粒时才派；全服种子上限 24 粒/天；派遣开始时锁定费用段位与奖励；离线可完成已开始的任务，手动领取，不自动开新任务",
+     "note": "方案 A 为 V3.6.2 基线（已模拟），待定第 30 条；方案 B（采低于玩家当前段位的种子）、方案 C（资质影响稀有种子概率）为建议，未进模拟"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 10,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-004",
+   "name": "凝气花",
+   "band": 0,
+   "band_name": "一段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹辅药",
+   "element": "木",
+   "nature": "木，温和",
+   "growth_time_hours": {
+    "bainian": 4,
+    "qiannian": 6,
+    "wannian": 8
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "scheme": "A",
+     "scheme_status": "baseline_simulated_pending_confirmation",
+     "yield": "一段种子 ×2/次",
+     "reward": "一段种子 ×2 + 灵石 50×2^段位×资质倍率（净灵石 ≤0，不产钱）",
+     "fee": "100×4^(段位−1) 灵石/次（段位为玩家当前历练段位；一段 100，七段 409,600）",
+     "conditions": "每人每天最多 1 次；仅当种子库存 <30 粒时才派；全服种子上限 24 粒/天；派遣开始时锁定费用段位与奖励；离线可完成已开始的任务，手动领取，不自动开新任务",
+     "note": "方案 A 为 V3.6.2 基线（已模拟），待定第 30 条；方案 B（采低于玩家当前段位的种子）、方案 C（资质影响稀有种子概率）为建议，未进模拟"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 10,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-005",
+   "name": "白露草",
+   "band": 0,
+   "band_name": "一段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "回气丹主药",
+   "element": "水",
+   "nature": "水，凉",
+   "growth_time_hours": {
+    "bainian": 4,
+    "qiannian": 6,
+    "wannian": 8
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "scheme": "A",
+     "scheme_status": "baseline_simulated_pending_confirmation",
+     "yield": "一段种子 ×2/次",
+     "reward": "一段种子 ×2 + 灵石 50×2^段位×资质倍率（净灵石 ≤0，不产钱）",
+     "fee": "100×4^(段位−1) 灵石/次（段位为玩家当前历练段位；一段 100，七段 409,600）",
+     "conditions": "每人每天最多 1 次；仅当种子库存 <30 粒时才派；全服种子上限 24 粒/天；派遣开始时锁定费用段位与奖励；离线可完成已开始的任务，手动领取，不自动开新任务",
+     "note": "方案 A 为 V3.6.2 基线（已模拟），待定第 30 条；方案 B（采低于玩家当前段位的种子）、方案 C（资质影响稀有种子概率）为建议，未进模拟"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 10,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-006",
+   "name": "金线莲",
+   "band": 0,
+   "band_name": "一段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "战斗丹辅药，提药力",
+   "element": "金",
+   "nature": "金，平",
+   "growth_time_hours": {
+    "bainian": 4,
+    "qiannian": 6,
+    "wannian": 8
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "scheme": "A",
+     "scheme_status": "baseline_simulated_pending_confirmation",
+     "yield": "一段种子 ×2/次",
+     "reward": "一段种子 ×2 + 灵石 50×2^段位×资质倍率（净灵石 ≤0，不产钱）",
+     "fee": "100×4^(段位−1) 灵石/次（段位为玩家当前历练段位；一段 100，七段 409,600）",
+     "conditions": "每人每天最多 1 次；仅当种子库存 <30 粒时才派；全服种子上限 24 粒/天；派遣开始时锁定费用段位与奖励；离线可完成已开始的任务，手动领取，不自动开新任务",
+     "note": "方案 A 为 V3.6.2 基线（已模拟），待定第 30 条；方案 B（采低于玩家当前段位的种子）、方案 C（资质影响稀有种子概率）为建议，未进模拟"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 10,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-007",
+   "name": "血玉参",
+   "band": 0,
+   "band_name": "一段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "战斗丹主药，补气血",
+   "element": "火",
+   "nature": "火，温",
+   "growth_time_hours": {
+    "bainian": 4,
+    "qiannian": 6,
+    "wannian": 8
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "scheme": "A",
+     "scheme_status": "baseline_simulated_pending_confirmation",
+     "yield": "一段种子 ×2/次",
+     "reward": "一段种子 ×2 + 灵石 50×2^段位×资质倍率（净灵石 ≤0，不产钱）",
+     "fee": "100×4^(段位−1) 灵石/次（段位为玩家当前历练段位；一段 100，七段 409,600）",
+     "conditions": "每人每天最多 1 次；仅当种子库存 <30 粒时才派；全服种子上限 24 粒/天；派遣开始时锁定费用段位与奖励；离线可完成已开始的任务，手动领取，不自动开新任务",
+     "note": "方案 A 为 V3.6.2 基线（已模拟），待定第 30 条；方案 B（采低于玩家当前段位的种子）、方案 C（资质影响稀有种子概率）为建议，未进模拟"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 10,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-008",
+   "name": "清心草",
+   "band": 0,
+   "band_name": "一段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "悟道/突破辅药",
+   "element": "木",
+   "nature": "木，凉",
+   "growth_time_hours": {
+    "bainian": 4,
+    "qiannian": 6,
+    "wannian": 8
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "scheme": "A",
+     "scheme_status": "baseline_simulated_pending_confirmation",
+     "yield": "一段种子 ×2/次",
+     "reward": "一段种子 ×2 + 灵石 50×2^段位×资质倍率（净灵石 ≤0，不产钱）",
+     "fee": "100×4^(段位−1) 灵石/次（段位为玩家当前历练段位；一段 100，七段 409,600）",
+     "conditions": "每人每天最多 1 次；仅当种子库存 <30 粒时才派；全服种子上限 24 粒/天；派遣开始时锁定费用段位与奖励；离线可完成已开始的任务，手动领取，不自动开新任务",
+     "note": "方案 A 为 V3.6.2 基线（已模拟），待定第 30 条；方案 B（采低于玩家当前段位的种子）、方案 C（资质影响稀有种子概率）为建议，未进模拟"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 10,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-009",
+   "name": "月见草",
+   "band": 0,
+   "band_name": "一段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "悟道丹辅药",
+   "element": "水",
+   "nature": "水，凉",
+   "growth_time_hours": {
+    "bainian": 4,
+    "qiannian": 6,
+    "wannian": 8
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "scheme": "A",
+     "scheme_status": "baseline_simulated_pending_confirmation",
+     "yield": "一段种子 ×2/次",
+     "reward": "一段种子 ×2 + 灵石 50×2^段位×资质倍率（净灵石 ≤0，不产钱）",
+     "fee": "100×4^(段位−1) 灵石/次（段位为玩家当前历练段位；一段 100，七段 409,600）",
+     "conditions": "每人每天最多 1 次；仅当种子库存 <30 粒时才派；全服种子上限 24 粒/天；派遣开始时锁定费用段位与奖励；离线可完成已开始的任务，手动领取，不自动开新任务",
+     "note": "方案 A 为 V3.6.2 基线（已模拟），待定第 30 条；方案 B（采低于玩家当前段位的种子）、方案 C（资质影响稀有种子概率）为建议，未进模拟"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 10,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-010",
+   "name": "石斛草",
+   "band": 0,
+   "band_name": "一段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "防御丹主药",
+   "element": "土",
+   "nature": "土，平",
+   "growth_time_hours": {
+    "bainian": 4,
+    "qiannian": 6,
+    "wannian": 8
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "scheme": "A",
+     "scheme_status": "baseline_simulated_pending_confirmation",
+     "yield": "一段种子 ×2/次",
+     "reward": "一段种子 ×2 + 灵石 50×2^段位×资质倍率（净灵石 ≤0，不产钱）",
+     "fee": "100×4^(段位−1) 灵石/次（段位为玩家当前历练段位；一段 100，七段 409,600）",
+     "conditions": "每人每天最多 1 次；仅当种子库存 <30 粒时才派；全服种子上限 24 粒/天；派遣开始时锁定费用段位与奖励；离线可完成已开始的任务，手动领取，不自动开新任务",
+     "note": "方案 A 为 V3.6.2 基线（已模拟），待定第 30 条；方案 B（采低于玩家当前段位的种子）、方案 C（资质影响稀有种子概率）为建议，未进模拟"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 10,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-011",
+   "name": "玄阴藤",
+   "band": 1,
+   "band_name": "二段",
+   "is_existing": true,
+   "source_material_id": "mat_xuanyin",
+   "main_use": "防御丹主药，压烈药",
+   "element": "水",
+   "nature": "水，至阴微毒",
+   "growth_time_hours": {
+    "bainian": 6,
+    "qiannian": 9,
+    "wannian": 12
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-012",
+   "name": "紫纹兰",
+   "band": 1,
+   "band_name": "二段",
+   "is_existing": true,
+   "source_material_id": "mat_zihenlan",
+   "main_use": "通用辅药，提药力",
+   "element": "木",
+   "nature": "木，清香",
+   "growth_time_hours": {
+    "bainian": 6,
+    "qiannian": 9,
+    "wannian": 12
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-013",
+   "name": "寒玉草",
+   "band": 1,
+   "band_name": "二段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "突破辅药，凝心",
+   "element": "冰",
+   "nature": "冰，寒",
+   "growth_time_hours": {
+    "bainian": 6,
+    "qiannian": 9,
+    "wannian": 12
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-014",
+   "name": "烈阳花",
+   "band": 1,
+   "band_name": "二段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "战斗丹主药",
+   "element": "火",
+   "nature": "火，大热",
+   "growth_time_hours": {
+    "bainian": 6,
+    "qiannian": 9,
+    "wannian": 12
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-015",
+   "name": "云雾茶",
+   "band": 1,
+   "band_name": "二段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "悟道丹主药",
+   "element": "木",
+   "nature": "木，清",
+   "growth_time_hours": {
+    "bainian": 6,
+    "qiannian": 9,
+    "wannian": 12
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-016",
+   "name": "龙须草",
+   "band": 1,
+   "band_name": "二段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "木",
+   "nature": "木，温",
+   "growth_time_hours": {
+    "bainian": 6,
+    "qiannian": 9,
+    "wannian": 12
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-017",
+   "name": "冰魄花",
+   "band": 1,
+   "band_name": "二段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "防御丹辅药",
+   "element": "冰",
+   "nature": "冰，寒",
+   "growth_time_hours": {
+    "bainian": 6,
+    "qiannian": 9,
+    "wannian": 12
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-018",
+   "name": "地灵参",
+   "band": 1,
+   "band_name": "二段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "疗伤丹主药",
+   "element": "土",
+   "nature": "土，温",
+   "growth_time_hours": {
+    "bainian": 6,
+    "qiannian": 9,
+    "wannian": 12
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-019",
+   "name": "风吟草",
+   "band": 1,
+   "band_name": "二段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "身法丹主药",
+   "element": "风",
+   "nature": "风，轻",
+   "growth_time_hours": {
+    "bainian": 6,
+    "qiannian": 9,
+    "wannian": 12
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.05,
+     "per_kill": "5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-020",
+   "name": "九叶还魂草",
+   "band": 2,
+   "band_name": "三段",
+   "is_existing": true,
+   "source_material_id": "mat_jiuye",
+   "main_use": "疗伤/复活丹主药",
+   "element": "光",
+   "nature": "光，温",
+   "growth_time_hours": {
+    "bainian": 10,
+    "qiannian": 15,
+    "wannian": 20
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.04,
+     "per_kill": "4% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 200,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-021",
+   "name": "幽冥花",
+   "band": 2,
+   "band_name": "三段",
+   "is_existing": true,
+   "source_material_id": "mat_youming",
+   "main_use": "修为丹主药，阴中带阳",
+   "element": "暗",
+   "nature": "暗，寒",
+   "growth_time_hours": {
+    "bainian": 10,
+    "qiannian": 15,
+    "wannian": 20
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.04,
+     "per_kill": "4% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 200,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-022",
+   "name": "天星草",
+   "band": 2,
+   "band_name": "三段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "光",
+   "nature": "光，清",
+   "growth_time_hours": {
+    "bainian": 10,
+    "qiannian": 15,
+    "wannian": 20
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.04,
+     "per_kill": "4% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 200,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-023",
+   "name": "玄武藤",
+   "band": 2,
+   "band_name": "三段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "回气丹辅药，固本",
+   "element": "土",
+   "nature": "土，稳",
+   "growth_time_hours": {
+    "bainian": 10,
+    "qiannian": 15,
+    "wannian": 20
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.04,
+     "per_kill": "4% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 200,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-024",
+   "name": "赤血芝",
+   "band": 2,
+   "band_name": "三段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "突破丹主药",
+   "element": "火",
+   "nature": "火，烈",
+   "growth_time_hours": {
+    "bainian": 10,
+    "qiannian": 15,
+    "wannian": 20
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.04,
+     "per_kill": "4% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 200,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-025",
+   "name": "雪莲",
+   "band": 2,
+   "band_name": "三段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "回气丹主药",
+   "element": "冰",
+   "nature": "冰，寒",
+   "growth_time_hours": {
+    "bainian": 10,
+    "qiannian": 15,
+    "wannian": 20
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.04,
+     "per_kill": "4% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 200,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-026",
+   "name": "鬼面花",
+   "band": 2,
+   "band_name": "三段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "气运丹主药",
+   "element": "暗",
+   "nature": "暗，诡",
+   "growth_time_hours": {
+    "bainian": 10,
+    "qiannian": 15,
+    "wannian": 20
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.04,
+     "per_kill": "4% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 200,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-027",
+   "name": "长生草",
+   "band": 2,
+   "band_name": "三段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "木",
+   "nature": "木，温",
+   "growth_time_hours": {
+    "bainian": 10,
+    "qiannian": 15,
+    "wannian": 20
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.04,
+     "per_kill": "4% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 200,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-028",
+   "name": "雷击木",
+   "band": 2,
+   "band_name": "三段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "突破丹主药，引雷淬体",
+   "element": "雷",
+   "nature": "雷，烈",
+   "growth_time_hours": {
+    "bainian": 10,
+    "qiannian": 15,
+    "wannian": 20
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.04,
+     "per_kill": "4% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 200,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-029",
+   "name": "雷心竹",
+   "band": 3,
+   "band_name": "四段",
+   "is_existing": true,
+   "source_material_id": "mat_leixin",
+   "main_use": "战斗丹主药",
+   "element": "雷",
+   "nature": "雷，刚",
+   "growth_time_hours": {
+    "bainian": 16,
+    "qiannian": 24,
+    "wannian": 32
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.025,
+     "per_kill": "2.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 750,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-030",
+   "name": "太虚灵参",
+   "band": 3,
+   "band_name": "四段",
+   "is_existing": true,
+   "source_material_id": "mat_taixushen",
+   "main_use": "修为丹主药",
+   "element": "混沌",
+   "nature": "混沌，平",
+   "growth_time_hours": {
+    "bainian": 16,
+    "qiannian": 24,
+    "wannian": 32
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.025,
+     "per_kill": "2.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 750,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-031",
+   "name": "仙灵草",
+   "band": 3,
+   "band_name": "四段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "光",
+   "nature": "光，清",
+   "growth_time_hours": {
+    "bainian": 16,
+    "qiannian": 24,
+    "wannian": 32
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.025,
+     "per_kill": "2.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 750,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-032",
+   "name": "金乌花",
+   "band": 3,
+   "band_name": "四段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "战斗丹辅药",
+   "element": "火",
+   "nature": "火，烈",
+   "growth_time_hours": {
+    "bainian": 16,
+    "qiannian": 24,
+    "wannian": 32
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.025,
+     "per_kill": "2.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 750,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-033",
+   "name": "玉髓芝",
+   "band": 3,
+   "band_name": "四段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "回气丹主药",
+   "element": "土",
+   "nature": "土，温",
+   "growth_time_hours": {
+    "bainian": 16,
+    "qiannian": 24,
+    "wannian": 32
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.025,
+     "per_kill": "2.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 750,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-034",
+   "name": "星尘草",
+   "band": 3,
+   "band_name": "四段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹辅药",
+   "element": "光",
+   "nature": "光，清",
+   "growth_time_hours": {
+    "bainian": 16,
+    "qiannian": 24,
+    "wannian": 32
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.025,
+     "per_kill": "2.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 750,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-035",
+   "name": "紫霄藤",
+   "band": 3,
+   "band_name": "四段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "悟道丹主药",
+   "element": "雷",
+   "nature": "雷，清",
+   "growth_time_hours": {
+    "bainian": 16,
+    "qiannian": 24,
+    "wannian": 32
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.025,
+     "per_kill": "2.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 750,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-036",
+   "name": "九转莲",
+   "band": 3,
+   "band_name": "四段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "回气丹辅药",
+   "element": "水",
+   "nature": "水，凉",
+   "growth_time_hours": {
+    "bainian": 16,
+    "qiannian": 24,
+    "wannian": 32
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.025,
+     "per_kill": "2.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 750,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-037",
+   "name": "神木草",
+   "band": 4,
+   "band_name": "五段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "木",
+   "nature": "木，温",
+   "growth_time_hours": {
+    "bainian": 24,
+    "qiannian": 36,
+    "wannian": 48
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.015,
+     "per_kill": "1.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 3000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-038",
+   "name": "天罡花",
+   "band": 4,
+   "band_name": "五段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹辅药",
+   "element": "金",
+   "nature": "金，刚",
+   "growth_time_hours": {
+    "bainian": 24,
+    "qiannian": 36,
+    "wannian": 48
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.015,
+     "per_kill": "1.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 3000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-039",
+   "name": "玄黄参",
+   "band": 4,
+   "band_name": "五段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "土",
+   "nature": "土，厚",
+   "growth_time_hours": {
+    "bainian": 24,
+    "qiannian": 36,
+    "wannian": 48
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.015,
+     "per_kill": "1.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 3000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-040",
+   "name": "凤血芝",
+   "band": 4,
+   "band_name": "五段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "火",
+   "nature": "火，烈",
+   "growth_time_hours": {
+    "bainian": 24,
+    "qiannian": 36,
+    "wannian": 48
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.015,
+     "per_kill": "1.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 3000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-041",
+   "name": "龙涎草",
+   "band": 4,
+   "band_name": "五段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹辅药",
+   "element": "水",
+   "nature": "水，温",
+   "growth_time_hours": {
+    "bainian": 24,
+    "qiannian": 36,
+    "wannian": 48
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.015,
+     "per_kill": "1.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 3000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-042",
+   "name": "太阴花",
+   "band": 4,
+   "band_name": "五段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "悟道丹主药",
+   "element": "水",
+   "nature": "水，寒",
+   "growth_time_hours": {
+    "bainian": 24,
+    "qiannian": 36,
+    "wannian": 48
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.015,
+     "per_kill": "1.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 3000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-043",
+   "name": "混元草",
+   "band": 4,
+   "band_name": "五段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "混沌",
+   "nature": "混沌，平",
+   "growth_time_hours": {
+    "bainian": 24,
+    "qiannian": 36,
+    "wannian": 48
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.015,
+     "per_kill": "1.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 3000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-044",
+   "name": "白玉莲",
+   "band": 4,
+   "band_name": "五段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "突破辅药，安神",
+   "element": "水",
+   "nature": "水，凉",
+   "growth_time_hours": {
+    "bainian": 24,
+    "qiannian": 36,
+    "wannian": 48
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.015,
+     "per_kill": "1.5% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 3000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-045",
+   "name": "神元草",
+   "band": 5,
+   "band_name": "六段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "光",
+   "nature": "光，清",
+   "growth_time_hours": {
+    "bainian": 36,
+    "qiannian": 54,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 12000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-046",
+   "name": "帝皇花",
+   "band": 5,
+   "band_name": "六段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "战斗丹主药",
+   "element": "金",
+   "nature": "金，刚",
+   "growth_time_hours": {
+    "bainian": 36,
+    "qiannian": 54,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 12000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-047",
+   "name": "混沌芝",
+   "band": 5,
+   "band_name": "六段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹辅药",
+   "element": "混沌",
+   "nature": "混沌，平",
+   "growth_time_hours": {
+    "bainian": 36,
+    "qiannian": 54,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 12000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-048",
+   "name": "鸿蒙草",
+   "band": 5,
+   "band_name": "六段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "悟道丹辅药",
+   "element": "混沌",
+   "nature": "混沌，清",
+   "growth_time_hours": {
+    "bainian": 36,
+    "qiannian": 54,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 12000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-049",
+   "name": "造化参",
+   "band": 5,
+   "band_name": "六段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "混沌",
+   "nature": "混沌，温",
+   "growth_time_hours": {
+    "bainian": 36,
+    "qiannian": 54,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 12000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-050",
+   "name": "轮回花",
+   "band": 5,
+   "band_name": "六段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "悟道丹主药",
+   "element": "暗",
+   "nature": "暗，玄",
+   "growth_time_hours": {
+    "bainian": 36,
+    "qiannian": 54,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 12000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-051",
+   "name": "星河草",
+   "band": 5,
+   "band_name": "六段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "战斗丹辅药",
+   "element": "光",
+   "nature": "光，清",
+   "growth_time_hours": {
+    "bainian": 36,
+    "qiannian": 54,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 12000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-052",
+   "name": "不朽莲",
+   "band": 5,
+   "band_name": "六段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹辅药",
+   "element": "光",
+   "nature": "光，温",
+   "growth_time_hours": {
+    "bainian": 36,
+    "qiannian": 54,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 12000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "confirmed",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。"
+   ]
+  },
+  {
+   "herb_id": "HERB-053",
+   "name": "道源草",
+   "band": 6,
+   "band_name": "七段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "混沌",
+   "nature": "混沌，平",
+   "growth_time_hours": {
+    "bainian": 48,
+    "qiannian": 72,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "pending",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。",
+    "万年生长封顶待确认：七段万年按 ×2 应为 96 小时；专章 §1.1 与美术清单均作 72 小时封顶，V3.6.2 总策划 §3.1 未写封顶。本 JSON 按 72 小时填入（两处来源一致），待 Keven 确认封顶规则。"
+   ]
+  },
+  {
+   "herb_id": "HERB-054",
+   "name": "太初花",
+   "band": 6,
+   "band_name": "七段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "悟道丹主药",
+   "element": "混沌",
+   "nature": "混沌，清",
+   "growth_time_hours": {
+    "bainian": 48,
+    "qiannian": 72,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "pending",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。",
+    "万年生长封顶待确认：七段万年按 ×2 应为 96 小时；专章 §1.1 与美术清单均作 72 小时封顶，V3.6.2 总策划 §3.1 未写封顶。本 JSON 按 72 小时填入（两处来源一致），待 Keven 确认封顶规则。"
+   ]
+  },
+  {
+   "herb_id": "HERB-055",
+   "name": "归墟芝",
+   "band": 6,
+   "band_name": "七段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "悟道丹辅药",
+   "element": "暗",
+   "nature": "暗，玄",
+   "growth_time_hours": {
+    "bainian": 48,
+    "qiannian": 72,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "pending",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。",
+    "万年生长封顶待确认：七段万年按 ×2 应为 96 小时；专章 §1.1 与美术清单均作 72 小时封顶，V3.6.2 总策划 §3.1 未写封顶。本 JSON 按 72 小时填入（两处来源一致），待 Keven 确认封顶规则。"
+   ]
+  },
+  {
+   "herb_id": "HERB-056",
+   "name": "混沌青莲",
+   "band": 6,
+   "band_name": "七段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "混沌",
+   "nature": "混沌，清",
+   "growth_time_hours": {
+    "bainian": 48,
+    "qiannian": 72,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "pending",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。",
+    "万年生长封顶待确认：七段万年按 ×2 应为 96 小时；专章 §1.1 与美术清单均作 72 小时封顶，V3.6.2 总策划 §3.1 未写封顶。本 JSON 按 72 小时填入（两处来源一致），待 Keven 确认封顶规则。"
+   ]
+  },
+  {
+   "herb_id": "HERB-057",
+   "name": "紫气草",
+   "band": 6,
+   "band_name": "七段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为/悟道/回气丹主药",
+   "element": "混沌",
+   "nature": "混沌，温",
+   "growth_time_hours": {
+    "bainian": 48,
+    "qiannian": 72,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "pending",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。",
+    "万年生长封顶待确认：七段万年按 ×2 应为 96 小时；专章 §1.1 与美术清单均作 72 小时封顶，V3.6.2 总策划 §3.1 未写封顶。本 JSON 按 72 小时填入（两处来源一致），待 Keven 确认封顶规则。"
+   ]
+  },
+  {
+   "herb_id": "HERB-058",
+   "name": "开天参",
+   "band": 6,
+   "band_name": "七段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹主药",
+   "element": "混沌",
+   "nature": "混沌，刚",
+   "growth_time_hours": {
+    "bainian": 48,
+    "qiannian": 72,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "pending",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。",
+    "万年生长封顶待确认：七段万年按 ×2 应为 96 小时；专章 §1.1 与美术清单均作 72 小时封顶，V3.6.2 总策划 §3.1 未写封顶。本 JSON 按 72 小时填入（两处来源一致），待 Keven 确认封顶规则。"
+   ]
+  },
+  {
+   "herb_id": "HERB-059",
+   "name": "道纹草",
+   "band": 6,
+   "band_name": "七段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "修为丹辅药",
+   "element": "混沌",
+   "nature": "混沌，平",
+   "growth_time_hours": {
+    "bainian": 48,
+    "qiannian": 72,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "pending",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。",
+    "万年生长封顶待确认：七段万年按 ×2 应为 96 小时；专章 §1.1 与美术清单均作 72 小时封顶，V3.6.2 总策划 §3.1 未写封顶。本 JSON 按 72 小时填入（两处来源一致），待 Keven 确认封顶规则。"
+   ]
+  },
+  {
+   "herb_id": "HERB-060",
+   "name": "永恒花",
+   "band": 6,
+   "band_name": "七段",
+   "is_existing": false,
+   "source_material_id": null,
+   "main_use": "回气丹主药",
+   "element": "光",
+   "nature": "光，温",
+   "growth_time_hours": {
+    "bainian": 48,
+    "qiannian": 72,
+    "wannian": 72
+   },
+   "year_mutation": {
+    "bainian": 0.85,
+    "qiannian": 0.13,
+    "wannian": 0.02,
+    "value_status": "suggested",
+    "note": "变异概率为 V3.6.2 建议值（总策划 §3.1），模拟基线在用，未经 Keven 最终确认；种子不带年份，收获时随机；千年 ×1.5 / 万年 ×2 生长时间"
+   },
+   "quality": {
+    "grades": [
+     "凡",
+     "灵",
+     "仙",
+     "神",
+     "道"
+    ],
+    "thresholds": {
+     "凡": "<0.9",
+     "灵": "0.9–1.2",
+     "仙": "1.2–1.5",
+     "神": "1.5–1.8",
+     "道": "≥1.8"
+    },
+    "daopin_rule": "品质分 ≥1.8 时 50% 出道品、50% 出神品（建议值）",
+    "rule_ref": "详见 _meta.shared_rules.quality"
+   },
+   "seed_source": {
+    "lilian_drop": {
+     "rate": 0.01,
+     "per_kill": "1% × 3 粒/杀",
+     "note": "种子段位 = 掉落时的历练段位；回低段历练时种子收益 50%（逐颗二项保留，取整）"
+    },
+    "dispatch": {
+     "applies": false,
+     "reason": "派遣只产一段种子"
+    },
+    "market_limit": {
+     "limit_per_day": 5,
+     "price": null,
+     "price_note": "限购价为“对应灵草灵石购价 ×5”，但 V3.6.2 无灵草购价表，基准不存在（审计 ①-6，待定第 16 条）。未定价前禁止实现，禁止自行按出售价 ×5 推算。"
+    }
+   },
+   "sell_price": 50000,
+   "yield_per_seed": 8,
+   "growth_stages_5": null,
+   "status": "pending",
+   "pending_reason": [
+    "5 态未定义：growth_stages_5 为 null。5 态只在美术清单出现（美术侧生产标签：种子/发芽/幼苗/成株/成熟），策划未定义各态名称、切换规则与美术对应关系，等定。本项只影响美术生产，不阻塞程序逻辑。",
+    "万年生长封顶待确认：七段万年按 ×2 应为 96 小时；专章 §1.1 与美术清单均作 72 小时封顶，V3.6.2 总策划 §3.1 未写封顶。本 JSON 按 72 小时填入（两处来源一致），待 Keven 确认封顶规则。"
+   ]
+  }
+ ]
+}

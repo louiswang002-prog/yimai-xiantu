@@ -1,0 +1,87 @@
+import config from './w01/W-01_修炼配置.json' with {type:'json'};
+
+export const HOUR = 60 * 60 * 1000;
+const SECONDS_PER_HOUR = HOUR / 1000;
+const {realms,tuna,breakthrough,attributes,qi} = config;
+export const realmNames = Object.freeze([...realms.names]);
+export const layersPerRealm = realms.layers_per_realm;
+export const sessionGraceMs = tuna.session_grace_ms;
+export const offlineRate = tuna.offline.mult;
+export const offlineCapMs = tuna.offline.cap_hours * HOUR;
+export const breakthroughPillMax = breakthrough.pill_max;
+
+const positive = value => Number.isFinite(value) && value > 0;
+const probability = value => Number.isFinite(value) && value >= 0 && value <= 1;
+const requireData = (ok, field) => {
+  if (!ok) throw new Error('W-01 正式配置缺失或无效：' + field);
+};
+const table = (data, check) => Array.isArray(data) && data.length === realmNames.length && data.every(check);
+
+requireData(realmNames.length > 0 && realmNames.every(name => typeof name === 'string' && name.trim()) &&
+  new Set(realmNames).size === realmNames.length && table(realms.days,positive) &&
+  table(realms.band_of_realm, band => Number.isSafeInteger(band) && band >= 0) &&
+  positive(realms.requirement_base.start) && positive(realms.requirement_base.multiplier) &&
+  Number.isSafeInteger(layersPerRealm) && layersPerRealm > 0, '境界与每境需求');
+requireData(probability(tuna.rate.share) && tuna.rate.share > 0 && positive(tuna.rate.calibration_hours) &&
+  positive(tuna.gentle_b.tuna_mult) && positive(tuna.gentle_b.need_scale) &&
+  probability(offlineRate) && positive(tuna.offline.cap_hours) && positive(sessionGraceMs), '吐纳与离线');
+requireData(probability(breakthrough.small_base) && probability(breakthrough.major_base) &&
+  probability(breakthrough.cap) && probability(breakthrough.floor) && breakthrough.floor <= breakthrough.cap &&
+  probability(breakthrough.fail_streak_bonus) && probability(breakthrough.pill_bonus_per) &&
+  Number.isSafeInteger(breakthroughPillMax) && breakthroughPillMax > 0 && breakthrough.pill_scope === 'major' &&
+  positive(breakthrough.qi_cost.small) && positive(breakthrough.qi_cost.major) &&
+  probability(breakthrough.fail_deduct.small) && probability(breakthrough.fail_deduct.major), '突破');
+requireData(table(attributes.attack_base,positive) && table(attributes.defense_base,positive) &&
+  table(attributes.hp_base,positive) && positive(attributes.per_layer_mult) &&
+  positive(attributes.power_weights.attack) && positive(attributes.power_weights.defense) &&
+  positive(attributes.power_weights.health), '境界属性与战力');
+requireData(positive(qi.capacity_per_level) && positive(qi.recovery_per_level_per_hour), '灵气');
+
+export function rawRealmRequirement(realm) {
+  if (!Number.isInteger(realm) || realm < 0 || realm >= realmNames.length) throw new RangeError('境界无效');
+  return realms.requirement_base.start * realms.requirement_base.multiplier ** realm;
+}
+
+export const realmRequirement = realm => rawRealmRequirement(realm) * tuna.gentle_b.need_scale;
+export const layerThreshold = (realm, layer) => layer * (realmRequirement(realm) / layersPerRealm);
+
+export function cultivationRate(realm) {
+  const rawRate = tuna.rate.share * rawRealmRequirement(realm) / realms.days[realm] /
+    (tuna.rate.calibration_hours * SECONDS_PER_HOUR);
+  return rawRate * tuna.gentle_b.tuna_mult;
+}
+
+export function breakthroughRules(major, failures, pillCount) {
+  if (!Number.isSafeInteger(failures) || failures < 0 ||
+      !Number.isInteger(pillCount) || pillCount < 0 || pillCount > breakthroughPillMax)
+    throw new RangeError('突破参数无效');
+  if (!major && pillCount) throw Object.assign(new Error('突破丹仅可用于大境突破'), {status:400});
+  const baseline = major ? breakthrough.major_base : breakthrough.small_base;
+  const chance = baseline + breakthrough.pill_bonus_per * pillCount + breakthrough.fail_streak_bonus * failures;
+  return {
+    qi: major ? breakthrough.qi_cost.major : breakthrough.qi_cost.small,
+    chance: Math.max(breakthrough.floor, Math.min(breakthrough.cap, chance)) * 100,
+    lossPercent: (major ? breakthrough.fail_deduct.major : breakthrough.fail_deduct.small) * 100,
+  };
+}
+
+export const qiCapacity = veinLevel => qi.capacity_per_level * veinLevel;
+
+export function recoverQi(current, veinLevel, elapsedMs) {
+  return Math.min(qiCapacity(veinLevel),
+    current + qi.recovery_per_level_per_hour * veinLevel * Math.max(0, elapsedMs) / HOUR);
+}
+
+export const realmLayerMultiplier = layer => attributes.per_layer_mult ** (layer - 1);
+
+export function combatPower({attack,defense,health}) {
+  const weights = attributes.power_weights;
+  return attack * weights.attack + defense * weights.defense + health * weights.health;
+}
+
+export function realmAttributes(realm, layer) {
+  const mult = realmLayerMultiplier(layer);
+  const stats = {attack:attributes.attack_base[realm] * mult, defense:attributes.defense_base[realm] * mult,
+    health:attributes.hp_base[realm] * mult};
+  return {...stats,power:combatPower(stats)};
+}

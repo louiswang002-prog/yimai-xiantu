@@ -1,0 +1,10 @@
+{
+  "_meta": {
+    "workOrder": "W-05 离线结算、存档分层和提醒",
+    "source": "第一批工单第 4 页；交接记录及 V3.8 A4/A6；入场费表与服务器日复用 W-04"
+  },
+  "seedSupplement": {"intervalHours": 8, "perInterval": 1, "dailyMax": 2, "inventoryCap": 30},
+  "returnGift": {"absenceDays": 3, "cooldownDays": 30, "seeds": 5, "entryFeeMultiplier": 5},
+  "saveDefaults": {"life_index": 1, "legacy_slots": []},
+  "reminders": {"dailyMax": 1, "quietFromHour": 22, "quietUntilHour": 8, "enabledByDefault": false}
+}

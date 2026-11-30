@@ -1,0 +1,4486 @@
+{
+ "_meta": {
+  "source_docs": [
+   "一脉仙途_总策划方案_v3.6.2.md（§4.1 炼丹规则、§4.3 丹炉、§4.4 修为丹、§4.5 丹药分三用）",
+   "一脉仙途_v3.6.2_最终统一数值配置表.md（§6.1 60 种灵草、§6.2 53 张丹方）",
+   "一脉仙途_灵田炼丹系统策划方案.md（§1.2 60 种灵草、§4.2 72 张丹方配方表）",
+   "一脉仙途_策划检查/任务一_灵草与炼丹.md（40 项审计问题）",
+   "模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行 FIRE 表（已采纳进数值表 §6，2026-11-26 定稿）",
+   "源码 source/src/data/pills.ts（75 味丹药顺序与追溯 id；旧系统数值不适用 V3.6.2）"
+  ],
+  "plan_version": "V3.6.2",
+  "generated": "2026-11-26",
+  "counts": {
+   "recipes_total": 53,
+   "pills_total": 56,
+   "recipes_confirmed": 46,
+   "recipes_pending": 7,
+   "pills_confirmed": 46,
+   "pills_pending": 10,
+   "recipes_by_grade": {
+    "下品": 21,
+    "中品": 20,
+    "极品": 12
+   },
+   "recipes_by_band": {
+    "0": 10,
+    "1": 7,
+    "2": 6,
+    "3": 6,
+    "4": 9,
+    "5": 5,
+    "6": 10
+   },
+   "recipes_by_effect": {
+    "修为": 33,
+    "回气": 7,
+    "悟道": 7,
+    "突破辅": 4,
+    "突破": 2
+   },
+   "new_recipes_converted_from_drops": 12,
+   "drop_only_pills": 3
+  },
+  "id_scheme": {
+   "recipe_id": "RECIPE-001…RECIPE-072，顺序取专章 §4.2 72 张丹方表的表内顺序（一段 18 → 二段 12 → 三段 9 → 四段 7 → 五段 10 → 六段 6 → 七段 10）；2026-11-26 删 19 张后保留原号，不重排；现存 53 张",
+   "pill_id": "PILL-001…PILL-075，顺序取源码 pills.ts 文件内顺序；2026-11-26 删 19 张对应丹药后保留原号，不重排；现存 56 味",
+   "herb_id": "HERB-001…HERB-060，与灵草 JSON 同一套，顺序取专章 §1.2 / 数值表 §6.1 60 种灵草表顺序（一段 10 → 二段 9 → 三段 9 → 四段 8 → 五段 8 → 六段 8 → 七段 8）",
+   "band": "0–6，对应一段～七段",
+   "grade_recipe_and_pill": "下品/中品/极品（丹方品级与丹药品级同值；总策划 §4.1 炉时表与 §4.5 均按此分级）"
+  },
+  "corrections_to_task_brief": [
+   "任务简报称“丹药品级：凡/灵/仙/神/道”——这是灵草品质 scale（用于出丹数），不是丹药品级；V3.6.2 丹药分级为下品/中品/极品（总策划 §4.1、§4.5 及 UI 均如此），本 JSON pill_grade 采用下/中/极品。",
+   "任务简报称炉时“按品级×年份分档”——总策划 §4.1 明确炉时按品级×段位分档（7 段），年份只定成功率；本 JSON alchemy_time_hours 按品级×段位查表。",
+   "任务简报称灵草顺序取“总策划 §1.2”——总策划 §1.2 是“前十五天突破感”，60 种灵草表在专章 §1.2 与数值表 §6.1（两处名字段位完全一致），本 JSON 按该顺序编号。",
+   "总策划 §10 称“75 味丹药，3 张同方异名：已核对”——逐名核对后 75 = 72 张丹方对应丹药 + 3 张只掉不炼（蟠桃/凤髓膏/寒潭露），无重名、无同方异名对可指认；该说法无从核对，疑似旧口径残留，待确认。"
+  ],
+  "suggested_values_in_plan": [
+   "成功率表（品级×最低年份）：总策划 §4.1 标注“建议值”，数值已进模拟验证，待 Keven 最终确认。",
+   "出丹数表（凡1/灵1/仙2/神2/道3）：总策划 §4.1 标注“建议值”，待 Keven 最终确认。",
+   "修为丹药量（下品 0.5h / 中品 1h / 极品 2h）：总策划 §4.4 标注“建议值”，待 Keven 最终确认。",
+   "丹炉等级阈值 Lv1–10 [0,20,50,100,160,250,360,500,680,900] 小时：总策划 §4.3 标注“建议值”，待 Keven 最终确认。",
+   "炼丹失败材料全消耗：总策划 §4.1 标注“建议值”。"
+  ],
+  "furnace": {
+   "levels": "1–10 级",
+   "threshold_hours": [
+    0,
+    20,
+    50,
+    100,
+    160,
+    250,
+    360,
+    500,
+    680,
+    900
+   ],
+   "threshold_note": "累计有效炼丹时长（成功与失败均累计，中途取消不累计；总策划 §4.3，建议值）",
+   "success_bonus": "每级 +1%，Lv1 +1% → Lv10 +10%，成功率封顶 98%",
+   "upgrade_cost": "无额外费用"
+  },
+  "pending_system_rules": [
+   "离线炼丹规则冲突（审计 ②-3）：总策划 §4.1“离线继续炼，上限 8 小时/天（建议值）”vs §2.1/§10“只完成下线当天已开始的 1 炉，之后 0 炉”；七段极品炉 10 小时在 8 小时上限下单日离线完不成。建议以 §2.1/§10 为准，等审核定。",
+   "丹药修为按炼制时境界固定（审计 ①-11）：只在总策划 §4.4 囤积验证段落提及，未写入 §4.1 规则行；已定规则，Codex 实现时必须遵守，防囤积套利。",
+   "丹炉排队规则缺失（审计 ①-9）：排队上限、材料是否提前扣、能否取消/插队未定义。",
+   "批量炼丹未定义（审计 ①-10）：一次几炉、上限、失败处理未定义。",
+   "“突破辅”标签含义未定义（审计 ②-9）：六类突破丹同效 +10%/枚，丹方表“突破/突破辅”标签目前无机械区别；安神丹在表内标“突破辅”，但总策划 §1.4 消耗优先级把它排最前。建议统一术语或取消标签。"
+  ],
+  "notes": [
+   "56 味丹药 = 53 张丹方对应丹药 + 3 张只掉不炼（蟠桃/凤髓膏/寒潭露）；无重名。",
+   "41 张原有可炼 + 12 张新增配方（原掉落丹转可炼，2026-11-26 删 19 张后：删原有可炼 16 张、新增配方 3 张）；3 张只掉不炼不在 53 张表内。",
+   "source_id 为旧版源码 pills.ts 的 id（如 p_jvqisan），仅作追溯；旧版品质九档（凡/良/精/灵/玄/地/天/仙/神）、准入境界、expSecs/qiPct/buff 数值属旧系统，不适用 V3.6.2，Codex 不得直接采用。",
+   "丹方表与数值表 §6.2 的品级分布、段位分布、功效分布已逐项核对一致；配方材料数 5–12 株/炉；每种灵草出现 1–5 次（2026-11-26 删 19 张后：6 种仅出现 1 次——石斛草/血玉参/赤炎灵芝/烈阳花/鬼面花/雷心竹，无闲置灵草）；无越段用草，全部通过。",
+   "2026-11-26 交叉核对补录：per-recipe 增加 effect_category 字段，逐条取专章 §4.2 功效列（修为/回气/悟道/突破/突破辅/战斗/防御/身法/寿元/气运/疗伤），分布与 _meta.counts.recipes_by_effect 一致；此前该区分只在 _meta 合计里，逐条缺失。"
+  ],
+  "decisions_2026_11_26": {
+   "item_2_recipes": "删 16 张无效果丹 + 3 张气运丹（Keven 2026-11-26 拍板，按五项策划决策报告推荐）；留 7 回气（恢复量 下1600/中3200/极6400）+ 7 悟道（总策划口径：功法经验+50%，1 小时；叠加规则为决策报告建议值）；丹方 72→53、丹药 75→56。",
+   "item_3_fire": "FIRE 表 [50,300,1000,5000,20000,80000,300000] 采纳进数值表 §6，53 张 fire_cost 按段位填实。",
+   "item_4_epic_drop": "极品丹方口径 A：取消“首领限定”，12 张剩余极品 recipe_drop 填“历练 0.06%/杀（约 10 天一张，不限制来源）”。",
+   "item_5_shouyuan": "寿元丹方案二候选 A：7 味改作修为丹（下 0.5/中 1/极 2 小时），配方/品级/段位/炉时不变；7 个丹药名含“寿”待改名——决策报告与寿元丹专案均未给新名，本 JSON 未改名，status 保持 pending，不得自行编造。",
+   "still_open": "7 张寿元丹改名待 Keven 定；3 味只掉不炼（蟠桃/凤髓膏/寒潭露）功效仍未定（不在本次 5 项内）；悟道丹与闭关的关系未定义（审计 ①-5 残留）；离线炼丹/丹炉排队/批量炼丹/“突破辅”标签等系统级未定规则见 _meta.pending_system_rules，不变。"
+  }
+ },
+ "recipes": [
+  {
+   "recipe_id": "RECIPE-001",
+   "name": "聚气散",
+   "grade": "下品",
+   "band": 0,
+   "pill_id": "PILL-001",
+   "pill_name": "聚气散",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-003",
+     "herb_name": "聚灵草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-001",
+     "herb_name": "青芝草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 5,
+   "alchemy_time_hours": 1,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 50,
+   "fire_cost_reference": {
+    "sim_value": 50,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-002",
+   "name": "聚气丹",
+   "grade": "下品",
+   "band": 0,
+   "pill_id": "PILL-002",
+   "pill_name": "聚气丹",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-003",
+     "herb_name": "聚灵草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-004",
+     "herb_name": "凝气花",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-001",
+     "herb_name": "青芝草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 1,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 50,
+   "fire_cost_reference": {
+    "sim_value": 50,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-003",
+   "name": "回灵丹",
+   "grade": "下品",
+   "band": 0,
+   "pill_id": "PILL-003",
+   "pill_name": "回灵丹",
+   "pill_grade": "下品",
+   "effect_category": "回气",
+   "pill_effect": "服用后恢复灵气 1600 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-005",
+     "herb_name": "白露草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-001",
+     "herb_name": "青芝草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 5,
+   "alchemy_time_hours": 1,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 50,
+   "fire_cost_reference": {
+    "sim_value": 50,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-004",
+   "name": "悟道茶",
+   "grade": "下品",
+   "band": 0,
+   "pill_id": "PILL-004",
+   "pill_name": "悟道茶",
+   "pill_grade": "下品",
+   "effect_category": "悟道",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-008",
+     "herb_name": "清心草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-009",
+     "herb_name": "月见草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 5,
+   "alchemy_time_hours": 1,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 50,
+   "fire_cost_reference": {
+    "sim_value": 50,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-005",
+   "name": "凝神丹",
+   "grade": "下品",
+   "band": 0,
+   "pill_id": "PILL-005",
+   "pill_name": "凝神丹",
+   "pill_grade": "下品",
+   "effect_category": "突破辅",
+   "pill_effect": "突破前服用，突破成功率 +10%/枚，最多 3 枚，成功率封顶 98%（六类突破丹同效；总策划 §1.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-008",
+     "herb_name": "清心草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-010",
+     "herb_name": "石斛草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 5,
+   "alchemy_time_hours": 1,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 50,
+   "fire_cost_reference": {
+    "sim_value": 50,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-007",
+   "name": "聚灵丹",
+   "grade": "中品",
+   "band": 0,
+   "pill_id": "PILL-006",
+   "pill_name": "聚灵丹",
+   "pill_grade": "中品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-003",
+     "herb_name": "聚灵草",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-006",
+     "herb_name": "金线莲",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-004",
+     "herb_name": "凝气花",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 9,
+   "alchemy_time_hours": 2,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 50,
+   "fire_cost_reference": {
+    "sim_value": 50,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-012",
+   "name": "破境丹",
+   "grade": "中品",
+   "band": 0,
+   "pill_id": "PILL-010",
+   "pill_name": "破境丹",
+   "pill_grade": "中品",
+   "effect_category": "突破",
+   "pill_effect": "突破前服用，突破成功率 +10%/枚，最多 3 枚，成功率封顶 98%（六类突破丹同效；总策划 §1.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-003",
+     "herb_name": "聚灵草",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-007",
+     "herb_name": "血玉参",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-006",
+     "herb_name": "金线莲",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-002",
+     "herb_name": "赤炎灵芝",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 2,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 50,
+   "fire_cost_reference": {
+    "sim_value": 50,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-014",
+   "name": "玄元丹",
+   "grade": "中品",
+   "band": 0,
+   "pill_id": "PILL-012",
+   "pill_name": "玄元丹",
+   "pill_grade": "中品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-003",
+     "herb_name": "聚灵草",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-004",
+     "herb_name": "凝气花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-009",
+     "herb_name": "月见草",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-008",
+     "herb_name": "清心草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 11,
+   "alchemy_time_hours": 2,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 50,
+   "fire_cost_reference": {
+    "sim_value": 50,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-016",
+   "name": "延灵丹",
+   "grade": "极品",
+   "band": 0,
+   "pill_id": "PILL-016",
+   "pill_name": "延灵丹",
+   "pill_grade": "极品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-005",
+     "herb_name": "白露草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-009",
+     "herb_name": "月见草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-001",
+     "herb_name": "青芝草",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-004",
+     "herb_name": "凝气花",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 10,
+   "alchemy_time_hours": 4,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 75,
+     "千年": 85,
+     "万年": 95
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 50,
+   "fire_cost_reference": {
+    "sim_value": 50,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 0.06%/杀（约 10 天一张，不限制来源；口径 A，2026-11-26 已定）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名延寿丹）"
+  },
+  {
+   "recipe_id": "RECIPE-017",
+   "name": "灵乳",
+   "grade": "极品",
+   "band": 0,
+   "pill_id": "PILL-017",
+   "pill_name": "灵乳",
+   "pill_grade": "极品",
+   "effect_category": "回气",
+   "pill_effect": "服用后恢复灵气 6400 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-005",
+     "herb_name": "白露草",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-008",
+     "herb_name": "清心草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-004",
+     "herb_name": "凝气花",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-009",
+     "herb_name": "月见草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 11,
+   "alchemy_time_hours": 4,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 75,
+     "千年": 85,
+     "万年": 95
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 50,
+   "fire_cost_reference": {
+    "sim_value": 50,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 0.06%/杀（约 10 天一张，不限制来源；口径 A，2026-11-26 已定）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-021",
+   "name": "悟道丹",
+   "grade": "下品",
+   "band": 1,
+   "pill_id": "PILL-019",
+   "pill_name": "悟道丹",
+   "pill_grade": "下品",
+   "effect_category": "悟道",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-015",
+     "herb_name": "云雾茶",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-012",
+     "herb_name": "紫纹兰",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-019",
+     "herb_name": "风吟草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 9,
+   "alchemy_time_hours": 1.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300,
+   "fire_cost_reference": {
+    "sim_value": 300,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-024",
+   "name": "千年灵丹",
+   "grade": "中品",
+   "band": 1,
+   "pill_id": "PILL-020",
+   "pill_name": "千年灵丹",
+   "pill_grade": "中品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-018",
+     "herb_name": "地灵参",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-016",
+     "herb_name": "龙须草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-012",
+     "herb_name": "紫纹兰",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 9,
+   "alchemy_time_hours": 2.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300,
+   "fire_cost_reference": {
+    "sim_value": 300,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名千年延寿丹）"
+  },
+  {
+   "recipe_id": "RECIPE-026",
+   "name": "澄心丹",
+   "grade": "中品",
+   "band": 1,
+   "pill_id": "PILL-031",
+   "pill_name": "澄心丹",
+   "pill_grade": "中品",
+   "effect_category": "突破辅",
+   "pill_effect": "突破前服用，突破成功率 +10%/枚，最多 3 枚，成功率封顶 98%（六类突破丹同效；总策划 §1.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-013",
+     "herb_name": "寒玉草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-015",
+     "herb_name": "云雾茶",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-012",
+     "herb_name": "紫纹兰",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 8,
+   "alchemy_time_hours": 2.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300,
+   "fire_cost_reference": {
+    "sim_value": 300,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-027",
+   "name": "定心丹",
+   "grade": "中品",
+   "band": 1,
+   "pill_id": "PILL-032",
+   "pill_name": "定心丹",
+   "pill_grade": "中品",
+   "effect_category": "突破辅",
+   "pill_effect": "突破前服用，突破成功率 +10%/枚，最多 3 枚，成功率封顶 98%（六类突破丹同效；总策划 §1.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-017",
+     "herb_name": "冰魄花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-011",
+     "herb_name": "玄阴藤",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-013",
+     "herb_name": "寒玉草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 8,
+   "alchemy_time_hours": 2.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300,
+   "fire_cost_reference": {
+    "sim_value": 300,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-028",
+   "name": "龙气丹",
+   "grade": "中品",
+   "band": 1,
+   "pill_id": "PILL-037",
+   "pill_name": "龙气丹",
+   "pill_grade": "中品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-016",
+     "herb_name": "龙须草",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-018",
+     "herb_name": "地灵参",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-014",
+     "herb_name": "烈阳花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-012",
+     "herb_name": "紫纹兰",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 2.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300,
+   "fire_cost_reference": {
+    "sim_value": 300,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "新增配方（原掉落丹转可炼）",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-029",
+   "name": "太虚丹",
+   "grade": "极品",
+   "band": 1,
+   "pill_id": "PILL-021",
+   "pill_name": "太虚丹",
+   "pill_grade": "极品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-015",
+     "herb_name": "云雾茶",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-019",
+     "herb_name": "风吟草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-016",
+     "herb_name": "龙须草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-011",
+     "herb_name": "玄阴藤",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 75,
+     "千年": 85,
+     "万年": 95
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300,
+   "fire_cost_reference": {
+    "sim_value": 300,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 0.06%/杀（约 10 天一张，不限制来源；口径 A，2026-11-26 已定）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-030",
+   "name": "造化丹",
+   "grade": "极品",
+   "band": 1,
+   "pill_id": "PILL-040",
+   "pill_name": "造化丹",
+   "pill_grade": "极品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-018",
+     "herb_name": "地灵参",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-012",
+     "herb_name": "紫纹兰",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-017",
+     "herb_name": "冰魄花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-013",
+     "herb_name": "寒玉草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 75,
+     "千年": 85,
+     "万年": 95
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300,
+   "fire_cost_reference": {
+    "sim_value": 300,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "新增配方（原掉落丹转可炼）",
+    "recipe_drop": "历练 0.06%/杀（约 10 天一张，不限制来源；口径 A，2026-11-26 已定）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-032",
+   "name": "仙尘散",
+   "grade": "下品",
+   "band": 2,
+   "pill_id": "PILL-038",
+   "pill_name": "仙尘散",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-022",
+     "herb_name": "天星草",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-023",
+     "herb_name": "玄武藤",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-025",
+     "herb_name": "雪莲",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 9,
+   "alchemy_time_hours": 2,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 1000,
+   "fire_cost_reference": {
+    "sim_value": 1000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "新增配方（原掉落丹转可炼）",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-033",
+   "name": "泉露",
+   "grade": "中品",
+   "band": 2,
+   "pill_id": "PILL-072",
+   "pill_name": "泉露",
+   "pill_grade": "中品",
+   "effect_category": "回气",
+   "pill_effect": "服用后恢复灵气 3200 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-025",
+     "herb_name": "雪莲",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-021",
+     "herb_name": "幽冥花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-023",
+     "herb_name": "玄武藤",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 8,
+   "alchemy_time_hours": 3,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 1000,
+   "fire_cost_reference": {
+    "sim_value": 1000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "新增配方（原掉落丹转可炼）",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-035",
+   "name": "万象金丹",
+   "grade": "下品",
+   "band": 2,
+   "pill_id": "PILL-022",
+   "pill_name": "万象金丹",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-027",
+     "herb_name": "长生草",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-020",
+     "herb_name": "九叶还魂草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-025",
+     "herb_name": "雪莲",
+     "qty": 3
+    }
+   ],
+   "total_herbs": 10,
+   "alchemy_time_hours": 2,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 1000,
+   "fire_cost_reference": {
+    "sim_value": 1000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名万寿金丹）"
+  },
+  {
+   "recipe_id": "RECIPE-036",
+   "name": "万灵丹",
+   "grade": "下品",
+   "band": 2,
+   "pill_id": "PILL-042",
+   "pill_name": "万灵丹",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-020",
+     "herb_name": "九叶还魂草",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-022",
+     "herb_name": "天星草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-027",
+     "herb_name": "长生草",
+     "qty": 3
+    }
+   ],
+   "total_herbs": 10,
+   "alchemy_time_hours": 2,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 1000,
+   "fire_cost_reference": {
+    "sim_value": 1000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-038",
+   "name": "渡劫丹",
+   "grade": "中品",
+   "band": 2,
+   "pill_id": "PILL-024",
+   "pill_name": "渡劫丹",
+   "pill_grade": "中品",
+   "effect_category": "突破",
+   "pill_effect": "突破前服用，突破成功率 +10%/枚，最多 3 枚，成功率封顶 98%（六类突破丹同效；总策划 §1.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-028",
+     "herb_name": "雷击木",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-024",
+     "herb_name": "赤血芝",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-022",
+     "herb_name": "天星草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-020",
+     "herb_name": "九叶还魂草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 3,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 1000,
+   "fire_cost_reference": {
+    "sim_value": 1000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-039",
+   "name": "混沌丹",
+   "grade": "极品",
+   "band": 2,
+   "pill_id": "PILL-041",
+   "pill_name": "混沌丹",
+   "pill_grade": "极品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-021",
+     "herb_name": "幽冥花",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-024",
+     "herb_name": "赤血芝",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-028",
+     "herb_name": "雷击木",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-026",
+     "herb_name": "鬼面花",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 6,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 75,
+     "千年": 85,
+     "万年": 95
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 1000,
+   "fire_cost_reference": {
+    "sim_value": 1000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "新增配方（原掉落丹转可炼）",
+    "recipe_drop": "历练 0.06%/杀（约 10 天一张，不限制来源；口径 A，2026-11-26 已定）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-040",
+   "name": "真仙丹",
+   "grade": "下品",
+   "band": 3,
+   "pill_id": "PILL-025",
+   "pill_name": "真仙丹",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-030",
+     "herb_name": "太虚灵参",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-031",
+     "herb_name": "仙灵草",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-034",
+     "herb_name": "星尘草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 2.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 5000,
+   "fire_cost_reference": {
+    "sim_value": 5000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-041",
+   "name": "仙药丹",
+   "grade": "下品",
+   "band": 3,
+   "pill_id": "PILL-070",
+   "pill_name": "仙药丹",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-031",
+     "herb_name": "仙灵草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-032",
+     "herb_name": "金乌花",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-033",
+     "herb_name": "玉髓芝",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 2.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 5000,
+   "fire_cost_reference": {
+    "sim_value": 5000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "新增配方（原掉落丹转可炼）",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-042",
+   "name": "太初丹",
+   "grade": "下品",
+   "band": 3,
+   "pill_id": "PILL-044",
+   "pill_name": "太初丹",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-034",
+     "herb_name": "星尘草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-030",
+     "herb_name": "太虚灵参",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-035",
+     "herb_name": "紫霄藤",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 2.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 5000,
+   "fire_cost_reference": {
+    "sim_value": 5000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-044",
+   "name": "仙泉露",
+   "grade": "中品",
+   "band": 3,
+   "pill_id": "PILL-073",
+   "pill_name": "仙泉露",
+   "pill_grade": "中品",
+   "effect_category": "回气",
+   "pill_effect": "服用后恢复灵气 3200 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-033",
+     "herb_name": "玉髓芝",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-031",
+     "herb_name": "仙灵草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-036",
+     "herb_name": "九转莲",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 8,
+   "alchemy_time_hours": 3.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 5000,
+   "fire_cost_reference": {
+    "sim_value": 5000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "新增配方（原掉落丹转可炼）",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-045",
+   "name": "仙泉玉液",
+   "grade": "中品",
+   "band": 3,
+   "pill_id": "PILL-056",
+   "pill_name": "仙泉玉液",
+   "pill_grade": "中品",
+   "effect_category": "回气",
+   "pill_effect": "服用后恢复灵气 3200 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-033",
+     "herb_name": "玉髓芝",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-036",
+     "herb_name": "九转莲",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-034",
+     "herb_name": "星尘草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-030",
+     "herb_name": "太虚灵参",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 3.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 5000,
+   "fire_cost_reference": {
+    "sim_value": 5000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-046",
+   "name": "玉道丹",
+   "grade": "极品",
+   "band": 3,
+   "pill_id": "PILL-074",
+   "pill_name": "玉道丹",
+   "pill_grade": "极品",
+   "effect_category": "悟道",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-035",
+     "herb_name": "紫霄藤",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-031",
+     "herb_name": "仙灵草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-032",
+     "herb_name": "金乌花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-029",
+     "herb_name": "雷心竹",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 7,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 75,
+     "千年": 85,
+     "万年": 95
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 5000,
+   "fire_cost_reference": {
+    "sim_value": 5000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "新增配方（原掉落丹转可炼）",
+    "recipe_drop": "历练 0.06%/杀（约 10 天一张，不限制来源；口径 A，2026-11-26 已定）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-047",
+   "name": "玄胎丹",
+   "grade": "下品",
+   "band": 4,
+   "pill_id": "PILL-011",
+   "pill_name": "玄胎丹",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-039",
+     "herb_name": "玄黄参",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-037",
+     "herb_name": "神木草",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-043",
+     "herb_name": "混元草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 3,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 20000,
+   "fire_cost_reference": {
+    "sim_value": 20000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-048",
+   "name": "道音丹",
+   "grade": "下品",
+   "band": 4,
+   "pill_id": "PILL-055",
+   "pill_name": "道音丹",
+   "pill_grade": "下品",
+   "effect_category": "悟道",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-042",
+     "herb_name": "太阴花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-044",
+     "herb_name": "白玉莲",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-037",
+     "herb_name": "神木草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 3,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 20000,
+   "fire_cost_reference": {
+    "sim_value": 20000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-049",
+   "name": "安神丹",
+   "grade": "下品",
+   "band": 4,
+   "pill_id": "PILL-060",
+   "pill_name": "安神丹",
+   "pill_grade": "下品",
+   "effect_category": "突破辅",
+   "pill_effect": "突破前服用，突破成功率 +10%/枚，最多 3 枚，成功率封顶 98%（六类突破丹同效；总策划 §1.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-044",
+     "herb_name": "白玉莲",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-042",
+     "herb_name": "太阴花",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-038",
+     "herb_name": "天罡花",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 3,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 20000,
+   "fire_cost_reference": {
+    "sim_value": 20000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-050",
+   "name": "仙元丹",
+   "grade": "下品",
+   "band": 4,
+   "pill_id": "PILL-075",
+   "pill_name": "仙元丹",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-040",
+     "herb_name": "凤血芝",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-041",
+     "herb_name": "龙涎草",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-039",
+     "herb_name": "玄黄参",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 3,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 20000,
+   "fire_cost_reference": {
+    "sim_value": 20000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "新增配方（原掉落丹转可炼）",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名仙寿丹）"
+  },
+  {
+   "recipe_id": "RECIPE-051",
+   "name": "三秋丹",
+   "grade": "中品",
+   "band": 4,
+   "pill_id": "PILL-043",
+   "pill_name": "三秋丹",
+   "pill_grade": "中品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-037",
+     "herb_name": "神木草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-038",
+     "herb_name": "天罡花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-043",
+     "herb_name": "混元草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 8,
+   "alchemy_time_hours": 4,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 20000,
+   "fire_cost_reference": {
+    "sim_value": 20000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-053",
+   "name": "大罗丹",
+   "grade": "中品",
+   "band": 4,
+   "pill_id": "PILL-061",
+   "pill_name": "大罗丹",
+   "pill_grade": "中品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-043",
+     "herb_name": "混元草",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-039",
+     "herb_name": "玄黄参",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-037",
+     "herb_name": "神木草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-038",
+     "herb_name": "天罡花",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 4,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 20000,
+   "fire_cost_reference": {
+    "sim_value": 20000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-054",
+   "name": "仙成丹",
+   "grade": "中品",
+   "band": 4,
+   "pill_id": "PILL-045",
+   "pill_name": "仙成丹",
+   "pill_grade": "中品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-041",
+     "herb_name": "龙涎草",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-040",
+     "herb_name": "凤血芝",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-044",
+     "herb_name": "白玉莲",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-042",
+     "herb_name": "太阴花",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 4,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 20000,
+   "fire_cost_reference": {
+    "sim_value": 20000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-055",
+   "name": "神霄丹",
+   "grade": "极品",
+   "band": 4,
+   "pill_id": "PILL-062",
+   "pill_name": "神霄丹",
+   "pill_grade": "极品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-039",
+     "herb_name": "玄黄参",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-040",
+     "herb_name": "凤血芝",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-037",
+     "herb_name": "神木草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-043",
+     "herb_name": "混元草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 8,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 75,
+     "千年": 85,
+     "万年": 95
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 20000,
+   "fire_cost_reference": {
+    "sim_value": 20000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 0.06%/杀（约 10 天一张，不限制来源；口径 A，2026-11-26 已定）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名神寿丹）"
+  },
+  {
+   "recipe_id": "RECIPE-056",
+   "name": "神泉丹",
+   "grade": "极品",
+   "band": 4,
+   "pill_id": "PILL-068",
+   "pill_name": "神泉丹",
+   "pill_grade": "极品",
+   "effect_category": "回气",
+   "pill_effect": "服用后恢复灵气 6400 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-044",
+     "herb_name": "白玉莲",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-041",
+     "herb_name": "龙涎草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-042",
+     "herb_name": "太阴花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-038",
+     "herb_name": "天罡花",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 8,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 75,
+     "千年": 85,
+     "万年": 95
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 20000,
+   "fire_cost_reference": {
+    "sim_value": 20000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 0.06%/杀（约 10 天一张，不限制来源；口径 A，2026-11-26 已定）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-058",
+   "name": "神将丹",
+   "grade": "下品",
+   "band": 5,
+   "pill_id": "PILL-063",
+   "pill_name": "神将丹",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-045",
+     "herb_name": "神元草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-049",
+     "herb_name": "造化参",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-047",
+     "herb_name": "混沌芝",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 3.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 80000,
+   "fire_cost_reference": {
+    "sim_value": 80000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-059",
+   "name": "神悟丹",
+   "grade": "中品",
+   "band": 5,
+   "pill_id": "PILL-050",
+   "pill_name": "神悟丹",
+   "pill_grade": "中品",
+   "effect_category": "悟道",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-050",
+     "herb_name": "轮回花",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-051",
+     "herb_name": "星河草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-048",
+     "herb_name": "鸿蒙草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-052",
+     "herb_name": "不朽莲",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 4.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 80000,
+   "fire_cost_reference": {
+    "sim_value": 80000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-060",
+   "name": "神王丹",
+   "grade": "中品",
+   "band": 5,
+   "pill_id": "PILL-064",
+   "pill_name": "神王丹",
+   "pill_grade": "中品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-049",
+     "herb_name": "造化参",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-046",
+     "herb_name": "帝皇花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-045",
+     "herb_name": "神元草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-047",
+     "herb_name": "混沌芝",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 4.5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 80000,
+   "fire_cost_reference": {
+    "sim_value": 80000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-061",
+   "name": "无垢金丹",
+   "grade": "极品",
+   "band": 5,
+   "pill_id": "PILL-054",
+   "pill_name": "无垢金丹",
+   "pill_grade": "极品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-052",
+     "herb_name": "不朽莲",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-048",
+     "herb_name": "鸿蒙草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-050",
+     "herb_name": "轮回花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-051",
+     "herb_name": "星河草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 9,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 75,
+     "千年": 85,
+     "万年": 95
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 80000,
+   "fire_cost_reference": {
+    "sim_value": 80000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 0.06%/杀（约 10 天一张，不限制来源；口径 A，2026-11-26 已定）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-062",
+   "name": "神帝丹",
+   "grade": "极品",
+   "band": 5,
+   "pill_id": "PILL-065",
+   "pill_name": "神帝丹",
+   "pill_grade": "极品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-047",
+     "herb_name": "混沌芝",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-045",
+     "herb_name": "神元草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-049",
+     "herb_name": "造化参",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-046",
+     "herb_name": "帝皇花",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 9,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 75,
+     "千年": 85,
+     "万年": 95
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 80000,
+   "fire_cost_reference": {
+    "sim_value": 80000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 0.06%/杀（约 10 天一张，不限制来源；口径 A，2026-11-26 已定）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-063",
+   "name": "道源丹",
+   "grade": "下品",
+   "band": 6,
+   "pill_id": "PILL-046",
+   "pill_name": "道源丹",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-053",
+     "herb_name": "道源草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-054",
+     "herb_name": "太初花",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-059",
+     "herb_name": "道纹草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 4,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300000,
+   "fire_cost_reference": {
+    "sim_value": 300000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-064",
+   "name": "神寂丹",
+   "grade": "下品",
+   "band": 6,
+   "pill_id": "PILL-047",
+   "pill_name": "神寂丹",
+   "pill_grade": "下品",
+   "effect_category": "悟道",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-055",
+     "herb_name": "归墟芝",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-057",
+     "herb_name": "紫气草",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-060",
+     "herb_name": "永恒花",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 4,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300000,
+   "fire_cost_reference": {
+    "sim_value": 300000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "新增配方（原掉落丹转可炼）",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-065",
+   "name": "本源丹",
+   "grade": "下品",
+   "band": 6,
+   "pill_id": "PILL-059",
+   "pill_name": "本源丹",
+   "pill_grade": "下品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-056",
+     "herb_name": "混沌青莲",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-053",
+     "herb_name": "道源草",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-058",
+     "herb_name": "开天参",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 4,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300000,
+   "fire_cost_reference": {
+    "sim_value": 300000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-066",
+   "name": "道泉丹",
+   "grade": "下品",
+   "band": 6,
+   "pill_id": "PILL-069",
+   "pill_name": "道泉丹",
+   "pill_grade": "下品",
+   "effect_category": "回气",
+   "pill_effect": "服用后恢复灵气 1600 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-060",
+     "herb_name": "永恒花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-057",
+     "herb_name": "紫气草",
+     "qty": 2
+    },
+    {
+     "herb_id": "HERB-059",
+     "herb_name": "道纹草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 7,
+   "alchemy_time_hours": 4,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 95,
+     "千年": 98,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300000,
+   "fire_cost_reference": {
+    "sim_value": 300000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-067",
+   "name": "太虚悟丹",
+   "grade": "中品",
+   "band": 6,
+   "pill_id": "PILL-048",
+   "pill_name": "太虚悟丹",
+   "pill_grade": "中品",
+   "effect_category": "悟道",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-054",
+     "herb_name": "太初花",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-059",
+     "herb_name": "道纹草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-057",
+     "herb_name": "紫气草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-060",
+     "herb_name": "永恒花",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300000,
+   "fire_cost_reference": {
+    "sim_value": 300000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "新增配方（原掉落丹转可炼）",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-068",
+   "name": "混元丹",
+   "grade": "中品",
+   "band": 6,
+   "pill_id": "PILL-051",
+   "pill_name": "混元丹",
+   "pill_grade": "中品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-058",
+     "herb_name": "开天参",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-056",
+     "herb_name": "混沌青莲",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-053",
+     "herb_name": "道源草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-055",
+     "herb_name": "归墟芝",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300000,
+   "fire_cost_reference": {
+    "sim_value": 300000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-069",
+   "name": "鸿蒙丹",
+   "grade": "中品",
+   "band": 6,
+   "pill_id": "PILL-066",
+   "pill_name": "鸿蒙丹",
+   "pill_grade": "中品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-057",
+     "herb_name": "紫气草",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-060",
+     "herb_name": "永恒花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-054",
+     "herb_name": "太初花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-059",
+     "herb_name": "道纹草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300000,
+   "fire_cost_reference": {
+    "sim_value": 300000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名鸿蒙寿丹）"
+  },
+  {
+   "recipe_id": "RECIPE-070",
+   "name": "无量丹",
+   "grade": "中品",
+   "band": 6,
+   "pill_id": "PILL-049",
+   "pill_name": "无量丹",
+   "pill_grade": "中品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-058",
+     "herb_name": "开天参",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-056",
+     "herb_name": "混沌青莲",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-055",
+     "herb_name": "归墟芝",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-053",
+     "herb_name": "道源草",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 5,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 85,
+     "千年": 95,
+     "万年": 98
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300000,
+   "fire_cost_reference": {
+    "sim_value": 300000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "新增配方（原掉落丹转可炼）",
+    "recipe_drop": "历练 1.5%/杀（段位内随机未获得丹方；数值表 §6.2）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名无量寿丹）"
+  },
+  {
+   "recipe_id": "RECIPE-071",
+   "name": "道祖丹",
+   "grade": "极品",
+   "band": 6,
+   "pill_id": "PILL-052",
+   "pill_name": "道祖丹",
+   "pill_grade": "极品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-059",
+     "herb_name": "道纹草",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-053",
+     "herb_name": "道源草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-054",
+     "herb_name": "太初花",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-060",
+     "herb_name": "永恒花",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 10,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 75,
+     "千年": 85,
+     "万年": 95
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300000,
+   "fire_cost_reference": {
+    "sim_value": 300000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 0.06%/杀（约 10 天一张，不限制来源；口径 A，2026-11-26 已定）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "recipe_id": "RECIPE-072",
+   "name": "开天丹",
+   "grade": "极品",
+   "band": 6,
+   "pill_id": "PILL-067",
+   "pill_name": "开天丹",
+   "pill_grade": "极品",
+   "effect_category": "修为",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "pill_effect_status": "confirmed",
+   "ingredients": [
+    {
+     "herb_id": "HERB-058",
+     "herb_name": "开天参",
+     "qty": 4
+    },
+    {
+     "herb_id": "HERB-057",
+     "herb_name": "紫气草",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-056",
+     "herb_name": "混沌青莲",
+     "qty": 3
+    },
+    {
+     "herb_id": "HERB-055",
+     "herb_name": "归墟芝",
+     "qty": 2
+    }
+   ],
+   "total_herbs": 12,
+   "alchemy_time_hours": 10,
+   "success_rate": {
+    "by_lowest_year": {
+     "百年": 75,
+     "千年": 85,
+     "万年": 95
+    },
+    "furnace_bonus": "丹炉等级加成 (Lv+1)×1%，成功率封顶 98%（总策划 §4.3）",
+    "rule": "按全炉最低年份查表（总策划 §4.1）",
+    "value_status": "suggested",
+    "value_note": "成功率表在总策划 §4.1 标注“建议值”，数值本身已进模拟验证，待 Keven 最终确认"
+   },
+   "output_qty": {
+    "rule": "按全炉最低灵草品质",
+    "table": {
+     "凡": 1,
+     "灵": 1,
+     "仙": 2,
+     "神": 2,
+     "道": 3
+    },
+    "value_status": "suggested",
+    "value_note": "出丹数表在总策划 §4.1 标注“建议值”，待 Keven 最终确认"
+   },
+   "fire_cost": 300000,
+   "fire_cost_reference": {
+    "sim_value": 300000,
+    "unit": "灵石/炉",
+    "source": "FIRE 表已采纳进数值表 §6（2026-11-26 定稿），与模拟代码 一脉仙途_模拟_v3.6.2.py 第 101 行一致"
+   },
+   "fire_cost_pending_reason": null,
+   "acquisition": {
+    "type": "craftable",
+    "recipe_source": "原有可炼",
+    "recipe_drop": "历练 0.06%/杀（约 10 天一张，不限制来源；口径 A，2026-11-26 已定）",
+    "recipe_drop_status": "confirmed"
+   },
+   "status": "confirmed",
+   "pending_reason": null
+  }
+ ],
+ "pills": [
+  {
+   "pill_id": "PILL-001",
+   "name": "聚气散",
+   "source_id": "p_jvqisan",
+   "recipe_id": "RECIPE-001",
+   "band": 0,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-002",
+   "name": "聚气丹",
+   "source_id": "p_jvqidan",
+   "recipe_id": "RECIPE-002",
+   "band": 0,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-003",
+   "name": "回灵丹",
+   "source_id": "p_huichun",
+   "recipe_id": "RECIPE-003",
+   "band": 0,
+   "grade": "下品",
+   "pill_effect": "服用后恢复灵气 1600 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-004",
+   "name": "悟道茶",
+   "source_id": "p_wudaocha",
+   "recipe_id": "RECIPE-004",
+   "band": 0,
+   "grade": "下品",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-005",
+   "name": "凝神丹",
+   "source_id": "p_ningshen",
+   "recipe_id": "RECIPE-005",
+   "band": 0,
+   "grade": "下品",
+   "pill_effect": "突破前服用，突破成功率 +10%/枚，最多 3 枚，成功率封顶 98%（六类突破丹同效；总策划 §1.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-006",
+   "name": "聚灵丹",
+   "source_id": "p_juling",
+   "recipe_id": "RECIPE-007",
+   "band": 0,
+   "grade": "中品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-010",
+   "name": "破境丹",
+   "source_id": "p_pojing",
+   "recipe_id": "RECIPE-012",
+   "band": 0,
+   "grade": "中品",
+   "pill_effect": "突破前服用，突破成功率 +10%/枚，最多 3 枚，成功率封顶 98%（六类突破丹同效；总策划 §1.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-011",
+   "name": "玄胎丹",
+   "source_id": "p_xuantai",
+   "recipe_id": "RECIPE-047",
+   "band": 4,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-012",
+   "name": "玄元丹",
+   "source_id": "p_xuanyuan",
+   "recipe_id": "RECIPE-014",
+   "band": 0,
+   "grade": "中品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-016",
+   "name": "延灵丹",
+   "source_id": "p_yanshou",
+   "recipe_id": "RECIPE-016",
+   "band": 0,
+   "grade": "极品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名延寿丹）"
+  },
+  {
+   "pill_id": "PILL-017",
+   "name": "灵乳",
+   "source_id": "p_lingru",
+   "recipe_id": "RECIPE-017",
+   "band": 0,
+   "grade": "极品",
+   "pill_effect": "服用后恢复灵气 6400 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-019",
+   "name": "悟道丹",
+   "source_id": "p_wudaodan",
+   "recipe_id": "RECIPE-021",
+   "band": 1,
+   "grade": "下品",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-020",
+   "name": "千年灵丹",
+   "source_id": "p_qianshou",
+   "recipe_id": "RECIPE-024",
+   "band": 1,
+   "grade": "中品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名千年延寿丹）"
+  },
+  {
+   "pill_id": "PILL-021",
+   "name": "太虚丹",
+   "source_id": "p_taixu",
+   "recipe_id": "RECIPE-029",
+   "band": 1,
+   "grade": "极品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-022",
+   "name": "万象金丹",
+   "source_id": "p_wanshou",
+   "recipe_id": "RECIPE-035",
+   "band": 2,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名万寿金丹）"
+  },
+  {
+   "pill_id": "PILL-024",
+   "name": "渡劫丹",
+   "source_id": "p_dujie",
+   "recipe_id": "RECIPE-038",
+   "band": 2,
+   "grade": "中品",
+   "pill_effect": "突破前服用，突破成功率 +10%/枚，最多 3 枚，成功率封顶 98%（六类突破丹同效；总策划 §1.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-025",
+   "name": "真仙丹",
+   "source_id": "p_zhenxian",
+   "recipe_id": "RECIPE-040",
+   "band": 3,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-031",
+   "name": "澄心丹",
+   "source_id": "p_chengxin",
+   "recipe_id": "RECIPE-026",
+   "band": 1,
+   "grade": "中品",
+   "pill_effect": "突破前服用，突破成功率 +10%/枚，最多 3 枚，成功率封顶 98%（六类突破丹同效；总策划 §1.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-032",
+   "name": "定心丹",
+   "source_id": "p_dingxin",
+   "recipe_id": "RECIPE-027",
+   "band": 1,
+   "grade": "中品",
+   "pill_effect": "突破前服用，突破成功率 +10%/枚，最多 3 枚，成功率封顶 98%（六类突破丹同效；总策划 §1.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-036",
+   "name": "凤髓膏",
+   "source_id": "p_fengsui",
+   "recipe_id": null,
+   "band": null,
+   "grade": null,
+   "pill_effect": null,
+   "status": "pending",
+   "pending_reason": "只掉落不炼丹药（蟠桃/凤髓膏/寒潭露），V3.6.2 未定义效果（审计 ①-4）；旧版源码有 lifespanYears/qiPct 值，但属旧系统，不可直接采用"
+  },
+  {
+   "pill_id": "PILL-037",
+   "name": "龙气丹",
+   "source_id": "p_longqi",
+   "recipe_id": "RECIPE-028",
+   "band": 1,
+   "grade": "中品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-038",
+   "name": "仙尘散",
+   "source_id": "p_xianchen",
+   "recipe_id": "RECIPE-032",
+   "band": 2,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-039",
+   "name": "蟠桃",
+   "source_id": "p_pantao",
+   "recipe_id": null,
+   "band": null,
+   "grade": null,
+   "pill_effect": null,
+   "status": "pending",
+   "pending_reason": "只掉落不炼丹药（蟠桃/凤髓膏/寒潭露），V3.6.2 未定义效果（审计 ①-4）；旧版源码有 lifespanYears/qiPct 值，但属旧系统，不可直接采用"
+  },
+  {
+   "pill_id": "PILL-040",
+   "name": "造化丹",
+   "source_id": "p_zaohua",
+   "recipe_id": "RECIPE-030",
+   "band": 1,
+   "grade": "极品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-041",
+   "name": "混沌丹",
+   "source_id": "p_hundun",
+   "recipe_id": "RECIPE-039",
+   "band": 2,
+   "grade": "极品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-042",
+   "name": "万灵丹",
+   "source_id": "p_wanling",
+   "recipe_id": "RECIPE-036",
+   "band": 2,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-043",
+   "name": "三秋丹",
+   "source_id": "p_sanzhu",
+   "recipe_id": "RECIPE-051",
+   "band": 4,
+   "grade": "中品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-044",
+   "name": "太初丹",
+   "source_id": "p_taichu",
+   "recipe_id": "RECIPE-042",
+   "band": 3,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-045",
+   "name": "仙成丹",
+   "source_id": "p_xiancheng",
+   "recipe_id": "RECIPE-054",
+   "band": 4,
+   "grade": "中品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-046",
+   "name": "道源丹",
+   "source_id": "p_daoyuan",
+   "recipe_id": "RECIPE-063",
+   "band": 6,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-047",
+   "name": "神寂丹",
+   "source_id": "p_shenji",
+   "recipe_id": "RECIPE-064",
+   "band": 6,
+   "grade": "下品",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-048",
+   "name": "太虚悟丹",
+   "source_id": "p_wudan",
+   "recipe_id": "RECIPE-067",
+   "band": 6,
+   "grade": "中品",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-049",
+   "name": "无量丹",
+   "source_id": "p_wuliang",
+   "recipe_id": "RECIPE-070",
+   "band": 6,
+   "grade": "中品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名无量寿丹）"
+  },
+  {
+   "pill_id": "PILL-050",
+   "name": "神悟丹",
+   "source_id": "p_shenwu",
+   "recipe_id": "RECIPE-059",
+   "band": 5,
+   "grade": "中品",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-051",
+   "name": "混元丹",
+   "source_id": "p_hunyuan",
+   "recipe_id": "RECIPE-068",
+   "band": 6,
+   "grade": "中品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-052",
+   "name": "道祖丹",
+   "source_id": "p_daozu",
+   "recipe_id": "RECIPE-071",
+   "band": 6,
+   "grade": "极品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-054",
+   "name": "无垢金丹",
+   "source_id": "p_wugou",
+   "recipe_id": "RECIPE-061",
+   "band": 5,
+   "grade": "极品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-055",
+   "name": "道音丹",
+   "source_id": "p_daoyindan",
+   "recipe_id": "RECIPE-048",
+   "band": 4,
+   "grade": "下品",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-056",
+   "name": "仙泉玉液",
+   "source_id": "p_xiantianquan",
+   "recipe_id": "RECIPE-045",
+   "band": 3,
+   "grade": "中品",
+   "pill_effect": "服用后恢复灵气 3200 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-059",
+   "name": "本源丹",
+   "source_id": "p_benyuandan",
+   "recipe_id": "RECIPE-065",
+   "band": 6,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-060",
+   "name": "安神丹",
+   "source_id": "p_huohou",
+   "recipe_id": "RECIPE-049",
+   "band": 4,
+   "grade": "下品",
+   "pill_effect": "突破前服用，突破成功率 +10%/枚，最多 3 枚，成功率封顶 98%（六类突破丹同效；总策划 §1.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-061",
+   "name": "大罗丹",
+   "source_id": "p_daluo",
+   "recipe_id": "RECIPE-053",
+   "band": 4,
+   "grade": "中品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-062",
+   "name": "神霄丹",
+   "source_id": "p_shenshou",
+   "recipe_id": "RECIPE-055",
+   "band": 4,
+   "grade": "极品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名神寿丹）"
+  },
+  {
+   "pill_id": "PILL-063",
+   "name": "神将丹",
+   "source_id": "p_shenjiang",
+   "recipe_id": "RECIPE-058",
+   "band": 5,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-064",
+   "name": "神王丹",
+   "source_id": "p_shenwang",
+   "recipe_id": "RECIPE-060",
+   "band": 5,
+   "grade": "中品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-065",
+   "name": "神帝丹",
+   "source_id": "p_shendi",
+   "recipe_id": "RECIPE-062",
+   "band": 5,
+   "grade": "极品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-066",
+   "name": "鸿蒙丹",
+   "source_id": "p_hongmeng",
+   "recipe_id": "RECIPE-069",
+   "band": 6,
+   "grade": "中品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 1 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名鸿蒙寿丹）"
+  },
+  {
+   "pill_id": "PILL-067",
+   "name": "开天丹",
+   "source_id": "p_kaitian",
+   "recipe_id": "RECIPE-072",
+   "band": 6,
+   "grade": "极品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 2 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-068",
+   "name": "神泉丹",
+   "source_id": "p_shenquan",
+   "recipe_id": "RECIPE-056",
+   "band": 4,
+   "grade": "极品",
+   "pill_effect": "服用后恢复灵气 6400 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-069",
+   "name": "道泉丹",
+   "source_id": "p_daoquan",
+   "recipe_id": "RECIPE-066",
+   "band": 6,
+   "grade": "下品",
+   "pill_effect": "服用后恢复灵气 1600 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-070",
+   "name": "仙药丹",
+   "source_id": "p_xianyao",
+   "recipe_id": "RECIPE-041",
+   "band": 3,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-071",
+   "name": "寒潭露",
+   "source_id": "p_hantanlu",
+   "recipe_id": null,
+   "band": null,
+   "grade": null,
+   "pill_effect": null,
+   "status": "pending",
+   "pending_reason": "只掉落不炼丹药（蟠桃/凤髓膏/寒潭露），V3.6.2 未定义效果（审计 ①-4）；旧版源码有 lifespanYears/qiPct 值，但属旧系统，不可直接采用"
+  },
+  {
+   "pill_id": "PILL-072",
+   "name": "泉露",
+   "source_id": "p_quanlu",
+   "recipe_id": "RECIPE-033",
+   "band": 2,
+   "grade": "中品",
+   "pill_effect": "服用后恢复灵气 3200 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-073",
+   "name": "仙泉露",
+   "source_id": "p_xianquanlu",
+   "recipe_id": "RECIPE-044",
+   "band": 3,
+   "grade": "中品",
+   "pill_effect": "服用后恢复灵气 3200 点（历练回气；恢复量表 2026-11-26 已定：下品 1600 / 中品 3200 / 极品 6400 灵气）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-074",
+   "name": "玉道丹",
+   "source_id": "p_yudao",
+   "recipe_id": "RECIPE-046",
+   "band": 3,
+   "grade": "极品",
+   "pill_effect": "服用后功法经验 +50%，持续 1 小时（总策划 §4.5 口径，2026-11-26 已定；专章“悟道点”说法作废）；叠加规则：同类不叠加数值、只延长时长；与月卡功法经验加成加法叠加并设上限（决策报告建议值）",
+   "status": "confirmed",
+   "pending_reason": null
+  },
+  {
+   "pill_id": "PILL-075",
+   "name": "仙元丹",
+   "source_id": "p_xianshou",
+   "recipe_id": "RECIPE-050",
+   "band": 4,
+   "grade": "下品",
+   "pill_effect": "服用后增加修为，相当于当前境界吐纳 0.5 小时（修为量按炼制时境界的吐纳速率固定，服用时境界不改变药量；总策划 §4.4）",
+   "status": "confirmed",
+   "pending_reason": "已确认（2026-11-26，Keven 定名）；功效为修为丹（原名仙寿丹）"
+  }
+ ]
+}
