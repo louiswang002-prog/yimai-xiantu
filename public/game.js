@@ -208,12 +208,15 @@ function playNews() {
   const band = el('div', 'newsband', {top: y + 'px', '--qc': c});
   const line = el('div', 'newsline');
   if (ART.ui_star) { const st = new Image(); st.src = ART.ui_star.src; st.className = 'newsstar'; line.append(st); }
+  const agoMin = Math.floor((now() - n.at) / 60000), ago = agoMin < 3 ? '' : agoMin < 60 ? `（${agoMin} 分钟前）` : agoMin < 1440 ? `（${Math.floor(agoMin / 60)} 小时前）` : `（${Math.floor(agoMin / 1440)} 天前）`;
   line.append(el('span', null, {color: '#f3d58a', fontWeight: 700}, '天降机缘  '), el('span', null, {color: '#f1ead6'}, `恭喜【${n.who}】${n.verb ?? '获得' + n.kind} `),
-    el('span', 'newsitem', {color: c, textShadow: `0 0 12px ${c}, 0 0 2px #000`}, `「${n.what}」`));
+    el('span', 'newsitem', {color: c, textShadow: `0 0 12px ${c}, 0 0 2px #000`}, `「${n.what}」`), el('span', null, {color: '#a9b4bd', fontSize: '30px'}, ago));
   band.append(line); newsLayer.append(band);
   requestAnimationFrame(() => {
     const w = line.offsetWidth, dur = (W + w) / 260 * 1000;
-    const a = line.animate([{transform: `translateX(${W}px)`}, {transform: `translateX(${-w}px)`}], {duration: dur, iterations: 3, easing: 'linear'});
+    // 刚发生的滚三遍；不在线时错过的，上线补播一遍
+    const live = now() - n.at < 3 * 60000;
+    const a = line.animate([{transform: `translateX(${W}px)`}, {transform: `translateX(${-w}px)`}], {duration: dur, iterations: live ? 3 : 1, easing: 'linear'});
     a.onfinish = () => { band.remove(); ticker.playing = false; setTimeout(playNews, 400); };
   });
 }

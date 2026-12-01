@@ -29,6 +29,11 @@ CREATE TABLE IF NOT EXISTS core_lab_admin (
   salt TEXT NOT NULL,
   hash TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS core_lab_news (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  data TEXT NOT NULL
+);
 `;
 export const sqlAdapter = sql => ({
   prepare: query => ({

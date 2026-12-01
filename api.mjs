@@ -167,9 +167,22 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
   }
   const tables = Object.fromEntries(Object.entries(catalog).map(([key,entries]) => [key,entries.size]));
   const tries = limiter(), pings = new Map();
-  const news = []; let newsSeq = 0;
-  const announce = (s, list, now) => { for (const t of list) { news.push({id:++newsSeq, at:now, who:s.name ?? '一位道友', ...t}); if (news.length > 30) news.shift(); } };
-  const recentNews = now => news.filter(n => now - n.at < 10 * 60000).slice(-8);
+  // 传闻存进数据库（core_lab_news），保留 3 天：没在线的人上线后也能补看；没有数据库时（部分单元测试）退回内存
+  const NEWS_KEEP = 3 * 24 * HOUR, memNews = []; let memSeq = 0;
+  const announce = async (s, list, now) => {
+    for (const t of list) {
+      const item = {who:s.name ?? '一位道友', ...t};
+      if (db?.db) {
+        await db.db.prepare('INSERT INTO core_lab_news (at, data) VALUES (?, ?)').bind(now, JSON.stringify(item)).run();
+        await db.db.prepare('DELETE FROM core_lab_news WHERE at < ?').bind(now - NEWS_KEEP).run();
+      } else { memNews.push({id:++memSeq, at:now, ...item}); if (memNews.length > 30) memNews.shift(); }
+    }
+  };
+  const recentNews = async now => {
+    if (!db?.db) return memNews.filter(n => now - n.at < NEWS_KEEP).slice(-12);
+    const rows = await db.db.prepare('SELECT id, at, data FROM core_lab_news WHERE at >= ? ORDER BY id DESC LIMIT 12').bind(now - NEWS_KEEP).all();
+    return rows.reverse().map(r => ({id:r.id, at:r.at, ...JSON.parse(r.data)}));
+  };
   const maxTier = Math.max(1, ...[...adventure.maps.values()].map(map => map.tier));
   const sql = () => { if (!db?.db) throw fail('账号服务未接入', 503); return db.db; };
   // 建一个新存档（和原 register 相同的开局），返回 key 的摘要 id
@@ -367,9 +380,9 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         const before=snapshot(state);
         const resumed=advance(row.data,now,false);
         if (resumed && !await db.swap(id,row.revision,row.data)) throw fail('状态已更新，请重试',409);
-        if (resumed) announce(state, trophies(before, state, catalog), now);
+        if (resumed) await announce(state, trophies(before, state, catalog), now);
         if (path==='offline') return response({summary:state.offlineSummary??null});
-        return response({...present(state, row.revision+Number(resumed), now),storage:ringView(state,catalog),news:recentNews(now)});
+        return response({...present(state, row.revision+Number(resumed), now),storage:ringView(state,catalog),news:await recentNews(now)});
       }
       if (path === 'logout' && method === 'POST') {
         await readJson(request,[]);
@@ -539,9 +552,9 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       if (breakthroughRequestIds.length) row.data.breakthroughRequestIds = breakthroughRequestIds;
       row.data.receipts = [...receipts.slice(-15), {id:requestId, signature, result}];
       if (!await db.swap(id, row.revision, row.data)) throw fail('状态已更新，请重试', 409);
-      announce(state, trophies(before, state, catalog), now);
+      await announce(state, trophies(before, state, catalog), now);
       // 传闻放在响应头里（不进入回执，断线重放时响应体保持一致）
-      const out = response(result); out.headers.set('X-News', encodeURIComponent(JSON.stringify(recentNews(now)))); return out;
+      const out = response(result); out.headers.set('X-News', encodeURIComponent(JSON.stringify(await recentNews(now)))); return out;
     } catch (error) {
       return response({error:error.status ? error.message : error instanceof SyntaxError ? '请求格式无效' : '操作无法完成'}, error.status || 400);
     }
