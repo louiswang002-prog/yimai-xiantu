@@ -1194,5 +1194,53 @@
  "zone_secret": {
   "src": "assets/web/zone_secret.webp",
   "asp": 0.5714285714285714
+ },
+ "ui_frame": {
+  "src": "assets/web/ui/frame.webp",
+  "asp": 0.59486
+ },
+ "ui_lotus": {
+  "src": "assets/web/ui/lotus.webp",
+  "asp": 0.21053
+ },
+ "ui_plaque": {
+  "src": "assets/web/ui/plaque.webp",
+  "asp": 0.10291
+ },
+ "ui_btn_gold": {
+  "src": "assets/web/ui/btn_gold.webp",
+  "asp": 0.42677
+ },
+ "ui_btn_jade": {
+  "src": "assets/web/ui/btn_jade.webp",
+  "asp": 0.4125
+ },
+ "ui_btn_red": {
+  "src": "assets/web/ui/btn_red.webp",
+  "asp": 0.42298
+ },
+ "ui_btn_grey": {
+  "src": "assets/web/ui/btn_grey.webp",
+  "asp": 0.41562
+ },
+ "ui_medal": {
+  "src": "assets/web/ui/medal.webp",
+  "asp": 0.98266
+ },
+ "ui_up": {
+  "src": "assets/web/ui/up.webp",
+  "asp": 1.38057
+ },
+ "ui_down": {
+  "src": "assets/web/ui/down.webp",
+  "asp": 1.52174
+ },
+ "ui_star": {
+  "src": "assets/web/ui/star.webp",
+  "asp": 1.08571
+ },
+ "ui_divider": {
+  "src": "assets/web/ui/divider.webp",
+  "asp": 0.04241
  }
 }

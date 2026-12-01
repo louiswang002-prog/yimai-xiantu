@@ -171,7 +171,7 @@ function infoBadge(name) {
   let seen = false; try { seen = localStorage.getItem('yimai-info-' + name) === '1'; } catch {}
   const b = tap(684, 352, 76, 76, () => { try { localStorage.setItem('yimai-info-' + name, '1'); } catch {} b.classList.remove('fresh'); openInfo(info); });
   b.className = 'tap ibadge' + (seen ? '' : ' fresh');
-  b.append(el('div', 'ibadge-in', null, '玄'));
+  b.append(ART.ui_medal ? img('ui_medal', 0, 0, 76, 76 * ASP.ui_medal) : el('div', 'ibadge-in', null, '玄'));
   return b;
 }
 function openInfo([title, what, how, surprise]) {
@@ -183,7 +183,7 @@ function openInfo([title, what, how, surprise]) {
     text(h, 96, 48 + i * 70, 840, 30, {textAlign: 'left', whiteSpace: 'normal', lineHeight: '40px', color: '#f1ead6'})));
   const y = 70 + lines * 70;
   B.append(div(40, y, 880, 150, {borderRadius: '16px', background: 'linear-gradient(90deg, rgba(120,80,20,.35), rgba(60,40,10,.15))', border: '1px solid rgba(255,214,140,.45)'}),
-    text('✦ 惊喜', 70, y + 16, 300, 32, {textAlign: 'left', color: '#ffd27a', fontWeight: 700}),
+    ...(ART.ui_star ? [img('ui_star', 62, y + 8, 46, 46 * ASP.ui_star)] : []), text(ART.ui_star ? '惊喜' : '✦ 惊喜', ART.ui_star ? 118 : 70, y + 16, 300, 32, {textAlign: 'left', color: '#ffd27a', fontWeight: 700}),
     text(surprise, 70, y + 60, 820, 28, {textAlign: 'left', whiteSpace: 'normal', lineHeight: '38px', color: '#ffe7b8'}),
     smallBtn('知道了', 330, y + 190, 300, () => sh.close()));
 }
@@ -219,22 +219,45 @@ function openInstall() {
   steps.forEach((t, k) => sh.body.append(text(String(k + 1), 40, 260 + k * 150, 70, 40, {height: '70px', lineHeight: '70px', borderRadius: '50%', border: '2px solid #c9a75a', color: '#ffe7a8'}),
     text(t, 140, 262 + k * 150, 800, 32, {textAlign: 'left', whiteSpace: 'normal', lineHeight: '46px'})));
 }
+// 新弹窗框（ChatGPT 第 8 批 UI）：墨色半透明底 + 细金线双边框（九宫格）+ 顶边莲花；没有素材时退回旧翡翠框
+function xFrame(x, y, w, h) {
+  if (!ART.ui_frame) return div(x, y, w, h, {boxSizing: 'border-box', borderStyle: 'solid', borderWidth: '140px 170px',
+    borderImage: `url(${ART.sheet_panel.src}) 140 170 fill / 140px 170px stretch`});
+  const s = .8, box = div(x, y, w, h);
+  box.append(div(9 * s, 9 * s, w - 18 * s, h - 18 * s, {borderRadius: 18 * s + 'px',
+      background: 'radial-gradient(ellipse 80% 40% at 50% 0%, rgba(120,150,190,.16), transparent 70%), linear-gradient(rgba(12,20,34,.95), rgba(6,11,20,.96))',
+      boxShadow: '0 18px 60px rgba(0,0,0,.65)'}),
+    div(0, 0, w, h, {boxSizing: 'border-box', borderStyle: 'solid', borderWidth: `${130 * s}px ${220 * s}px`,
+      borderImage: `url(${ART.ui_frame.src}) 130 220 / ${130 * s}px ${220 * s}px stretch`}),
+    img('ui_lotus', w / 2 - 190 * s, 0, 380 * s, 80 * s));
+  return box;
+}
 // 面板：sheet_panel 九宫格拉伸，可滚动内容区
 function sheet(top, h, title, sub) {
   h += 40;   // 标题整体下移，避开顶部花饰
   const mask = div(0, 0, W, H, {background: 'rgba(0,0,0,.45)', zIndex: 20}); mask.onclick = () => mask.remove();
-  const box = div(45, top, 1080, h, {boxSizing: 'border-box', borderStyle: 'solid', borderWidth: '140px 170px',
-    borderImage: `url(${ART.sheet_panel.src}) 140 170 fill / 140px 170px stretch`});
+  const box = xFrame(45, top, 1080, h);
   box.onclick = e => e.stopPropagation();
   const panel = div(45, top, 1080, h); panel.onclick = e => e.stopPropagation();
-  panel.append(text(title, 0, 104, 1080, 50, {}, 't gold'));
+  if (ART.ui_plaque) panel.append(img('ui_plaque', 200, 76, 680, 680 * ASP.ui_plaque));
+  panel.append(text(title, 0, ART.ui_plaque ? 86 : 104, 1080, ART.ui_plaque ? 44 : 50, {}, 't gold'));
   if (sub) panel.append(text(sub, 60, 172, 960, 30, {color: '#c4d4dc', whiteSpace: 'normal'}));
   const body = el('div', 'scroll', {left: '60px', top: '230px', width: '960px', height: h - 300 + 'px'});
   panel.append(body); mask.append(box, panel); stage.append(mask);
   return {mask, body, close: () => mask.remove()};
 }
-const smallBtn = (label, x, y, w, fn, dim) => { const h = w * ASP.btn_small, b = tap(x, y, w, h, fn); if (dim) b.classList.add('dim');
-  b.append(img('btn_small', 0, 0, w, h), text(label, 0, h / 2 - 22, w, 30, {height: '44px', lineHeight: '44px'})); return b; };
+// 按钮四色（第 8 批 UI）：金 = 主要操作，青玉 = 一般，朱红 = 回收 / 退出这类要小心的，灰墨 = 不可用
+const BTN_KIND = label => { const k = label.replace(/\s/g, '');
+  return /^(回收|提前退出|确认退出|作废|退出登录)$/.test(k) ? 'red' : /^(知道了|换上|出发|领取结算|强化|合成|设置并进入|买1粒|升级|扩建|招募)$/.test(k) ? 'gold' : 'jade'; };
+const BTN_TEXT = {gold: {color: '#4a2a08', textShadow: '0 1px 0 rgba(255,246,214,.6)'}, jade: {color: '#143c36', textShadow: '0 1px 0 rgba(230,255,246,.5)'},
+  red: {color: '#fff2e2', textShadow: '0 1px 3px rgba(80,10,0,.8)'}, grey: {color: '#d9dde2', textShadow: '0 1px 3px rgba(0,0,0,.8)'}};
+const smallBtn = (label, x, y, w, fn, dim) => { const h = w * ASP.btn_small, b = tap(x, y, w, h, fn);
+  const kind = dim ? 'grey' : BTN_KIND(label), key = 'ui_btn_' + kind;
+  if (!ART[key]) { if (dim) b.classList.add('dim'); b.append(img('btn_small', 0, 0, w, h), text(label, 0, h / 2 - 22, w, 30, {height: '44px', lineHeight: '44px'})); return b; }
+  // 素材按钮的"平整按身"约占整图宽 85%、高 65%：按身宽对齐按钮宽，上下居中；花饰自然溢出
+  const iw = w / .85, ih = .27 * w / .65, by = h / 2 - .135 * w;
+  b.append(img(key, -iw * .075, by - ih * .22, iw, ih), text(label, 0, h / 2 - 22, w, 30, {height: '44px', lineHeight: '44px', fontWeight: 700, ...BTN_TEXT[kind]}));
+  return b; };
 const mist = (top, dur, op, flip) => { const m = el('div', 'mistr', {top: top + 'px', animationDuration: dur + 's', opacity: op});
   for (const x of [0, 1100, 2200]) m.append(img('mist', x, 0, 1300, 229, flip ? {transform: 'scaleX(-1)'} : {})); return m; };
 
@@ -968,7 +991,8 @@ function gearCompare(e, after = () => {}) {
       text(label, 400, y, 160, 30, {color: '#a9c0d6'}),
       text(show(e), 580, y, 220, 32, {textAlign: 'left', color: '#fff4d6', fontWeight: 700}));
     if (val && left) { const d = val(e) - val(left);
-      if (Math.abs(d) > 1e-9) B.append(text((d > 0 ? '▲ ' : '▼ ') + (k === 'affix' ? (Math.abs(d) * 100).toFixed(1) + '%' : k === 'power' ? fmtNum(Math.abs(d)) : fmtStat(k, Math.abs(d))),
+      if (Math.abs(d) > 1e-9 && ART.ui_up) B.append(img(d > 0 ? 'ui_up' : 'ui_down', 790, y - 6, 30, 30 * ASP[d > 0 ? 'ui_up' : 'ui_down']));
+      if (Math.abs(d) > 1e-9) B.append(text((ART.ui_up ? '　 ' : d > 0 ? '▲ ' : '▼ ') + (k === 'affix' ? (Math.abs(d) * 100).toFixed(1) + '%' : k === 'power' ? fmtNum(Math.abs(d)) : fmtStat(k, Math.abs(d))),
         790, y + 2, 170, 28, {textAlign: 'left', color: d > 0 ? '#7fe08a' : '#ff8a7a'})); }
   });
   const by = 300 + rows.length * 74;
@@ -1153,8 +1177,7 @@ SCREENS.adventure = {
     this.preview = div(0, 0, W, 780); this.previewZone = '';
     frame.append(this.preview, advCanvas()); stage.append(frame);
     this.idle = text('', 0, 880, W, 40, {color: '#cfe0d0'}); stage.append(this.idle);
-    const box = div(45, 1350, 1080, 870, {boxSizing: 'border-box', borderStyle: 'solid', borderWidth: '140px 170px',
-      borderImage: `url(${ART.sheet_panel.src}) 140 170 fill / 140px 170px stretch`});
+    const box = xFrame(45, 1350, 1080, 870);
     this.panel = div(45, 1350, 1080, 870); stage.append(box, this.panel);
     this.key = '';
   },
@@ -1257,8 +1280,7 @@ function fxBurst(key) {
 function facilityFrame(scr, bgKey) {
   stage.append(img(ART[bgKey] ? bgKey : 'bg_sky', 0, ART[bgKey] ? 480 : 0, W, ART[bgKey] ? null : H, ART[bgKey] ? {maskImage: 'linear-gradient(transparent, #000 220px)', WebkitMaskImage: 'linear-gradient(transparent, #000 220px)'} : {}),
     ...(ART[bgKey] ? [] : [mist(1500, 90, .3, 1)]));
-  const box = div(45, 960, 1080, 1260, {boxSizing: 'border-box', borderStyle: 'solid', borderWidth: '140px 170px',
-    borderImage: `url(${ART.sheet_panel.src}) 140 170 fill / 140px 170px stretch`});
+  const box = xFrame(45, 960, 1080, 1260);
   scr.panel = div(45, 960, 1080, 1260); stage.append(box, scr.panel); scr.key = '';
 }
 const row = (P, y, h) => P.append(div(110, y, 860, h, {borderRadius: '14px', background: 'rgba(20,60,70,.45)', border: '1px solid rgba(201,165,90,.5)'}));

@@ -51,9 +51,10 @@ body{display:flex;align-items:center;justify-content:center;font:15px/1.5 XianSe
 .ibadge{border-radius:50%;z-index:6}
 .ibadge-in{position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3c6a63,#122a2c 70%);border:3px solid #d6b46c;box-shadow:0 0 0 2px rgba(20,30,30,.8),0 3px 10px rgba(0,0,0,.6);
   color:#ffe7a8;font:700 34px/58px XianTitle,XianSerif,serif;text-align:center;text-shadow:0 0 6px rgba(255,214,140,.8)}
-.ibadge.fresh .ibadge-in{animation:ipulse 1.6s ease-in-out infinite}
+.ibadge.fresh .ibadge-in,.ibadge.fresh img{animation:ipulse 1.6s ease-in-out infinite}
+.ibadge img{filter:drop-shadow(0 2px 6px rgba(0,0,0,.7))}
 .ibadge.fresh::after{content:'';position:absolute;right:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#e0453a;border:2px solid #ffe7a8}
-@keyframes ipulse{0%,100%{box-shadow:0 0 0 2px rgba(20,30,30,.8),0 0 6px rgba(255,214,140,.3)}50%{box-shadow:0 0 0 2px rgba(20,30,30,.8),0 0 26px rgba(255,214,140,.95)}}
+@keyframes ipulse{0%,100%{filter:drop-shadow(0 0 3px rgba(255,214,140,.3))}50%{filter:drop-shadow(0 0 16px rgba(255,230,170,1))}}
 .toast{position:absolute;left:50%;top:1960px;transform:translateX(-50%);background:rgba(8,16,30,.94);border:2px solid #c9a75a;border-radius:20px;padding:16px 36px;font-size:36px;display:none;z-index:50;max-width:1000px;white-space:normal;text-align:center}
 .scroll{position:absolute;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}
 .mistr{position:absolute;left:0;width:3500px;height:229px;animation:drift linear infinite;pointer-events:none}
