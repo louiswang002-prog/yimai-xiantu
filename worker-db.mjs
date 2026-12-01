@@ -24,6 +24,11 @@ CREATE TABLE IF NOT EXISTS core_lab_admin_sessions (
   hash TEXT PRIMARY KEY,
   expires INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS core_lab_admin (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  salt TEXT NOT NULL,
+  hash TEXT NOT NULL
+);
 `;
 export const sqlAdapter = sql => ({
   prepare: query => ({

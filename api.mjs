@@ -189,24 +189,46 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         tries.clear('u:' + user);
         return response({session: await openSession(row.account_id, now)});
       }
-      if (path === 'admin-login' && method === 'POST') {
-        const {password} = await readJson(request,['password']);
-        const now = clock();
-        if (!options.adminPassword) throw fail('后台密码还没设置：请在 Cloudflare 的 Worker 设置里添加机密 ADMIN_PASSWORD', 503);
-        tries.check('admin', now);
-        if (!sameText(String(password ?? ''), options.adminPassword)) { tries.fail('admin', now); throw fail('后台密码错误', 401); }
-        tries.clear('admin');
+      // 后台密码：优先用 Cloudflare 机密 ADMIN_PASSWORD；没设时由第一次打开后台的人设置（只存加盐摘要）
+      const storedAdmin = () => sql().prepare('SELECT salt, hash FROM core_lab_admin WHERE id = 1').bind().first();
+      const adminSession = async now => {
         const secret = token();
         await sql().prepare('DELETE FROM core_lab_admin_sessions WHERE expires < ?').bind(now).run();
         await sql().prepare('INSERT INTO core_lab_admin_sessions (hash, expires) VALUES (?, ?)').bind(await digest(secret), now + 30 * 24 * HOUR).run();
-        return response({token:'adm.' + secret});
+        return 'adm.' + secret;
+      };
+      if (path === 'admin-status' && method === 'GET') return response({configured: !!options.adminPassword || !!await storedAdmin()});
+      if (path === 'admin-setup' && method === 'POST') {
+        const {password} = await readJson(request,['password']);
+        if (options.adminPassword || await storedAdmin()) throw fail('后台密码已设置过，请直接登录', 409);
+        if (typeof password !== 'string' || password.length < 6 || password.length > 64) throw fail('密码需 6–64 位');
+        const {salt, hash} = await hashPassword(password);
+        try { await sql().prepare('INSERT INTO core_lab_admin (id, salt, hash) VALUES (1, ?, ?)').bind(salt, hash).run(); }
+        catch { throw fail('后台密码已设置过，请直接登录', 409); }
+        return response({token: await adminSession(clock())}, 201);
+      }
+      if (path === 'admin-login' && method === 'POST') {
+        const {password} = await readJson(request,['password']);
+        const now = clock();
+        tries.check('admin', now);
+        let ok;
+        if (options.adminPassword) ok = sameText(String(password ?? ''), options.adminPassword);
+        else {
+          const row = await storedAdmin();
+          if (!row) throw fail('后台密码还没设置，请先设置', 409);
+          ok = sameText((await hashPassword(String(password ?? '').slice(0, 64), row.salt)).hash, row.hash);
+        }
+        if (!ok) { tries.fail('admin', now); throw fail('后台密码错误', 401); }
+        tries.clear('admin');
+        return response({token: await adminSession(now)});
       }
       if (path.startsWith('admin-')) {
         const now = clock();
         await adminCheck(request, now);
         if (path === 'admin-players' && method === 'GET') {
           const rows = await db.list();
-          const players = rows.map(row => playerSummary(row.id, row.data, now, pings.get(row.id), maxTier, pid => catalog.pills.get(pid)?.name ?? pid))
+          const notes = new Map((await sql().prepare('SELECT code, note FROM core_lab_invites').bind().all()).map(r => [r.code, r.note]));
+          const players = rows.map(row => ({...playerSummary(row.id, row.data, now, pings.get(row.id), maxTier, pid => catalog.pills.get(pid)?.name ?? pid), inviteFor: notes.get(row.data.profile?.invite) ?? ''}))
             .sort((a, b) => Number(b.online) - Number(a.online) || b.seenAt - a.seenAt);
           return response({now, players, online:players.filter(p => p.online).length});
         }
@@ -218,7 +240,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           const {count = 1, note = '', maxUses = 1} = await readJson(request,['count','note','maxUses']);
           if (!Number.isInteger(count) || count < 1 || count > 50) throw fail('一次生成 1–50 个');
           if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1000) throw fail('每个码可用 1–1000 次');
-          if (typeof note !== 'string' || note.length > 40) throw fail('备注最多 40 字');
+          if (typeof note !== 'string' || !note.trim() || note.length > 20) throw fail('请写上这个码给谁（最多 20 字）');
           const codes = [];
           for (let i = 0; i < count; i++) {
             const code = newInviteCode();

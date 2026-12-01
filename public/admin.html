@@ -55,6 +55,7 @@ main{padding:12px 14px 40px;max-width:1200px;margin:0 auto}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{color:var(--dim);font-weight:400;font-size:12px}
+.irow{border-top:1px solid var(--line);padding:10px 2px;display:grid;gap:3px}
 .code{font-family:ui-monospace,Menlo,monospace;letter-spacing:1px;color:var(--gold)}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
 .panel h3{margin:0 0 10px;font-size:15px;color:var(--gold)}
@@ -74,8 +75,9 @@ th{color:var(--dim);font-weight:400;font-size:12px}
 <body>
 <div id="login" style="display:none">
   <h1>一脉仙途 · 后台</h1>
-  <div class="sub">管理员登录</div>
+  <div class="sub" id="pwtitle">管理员登录</div>
   <input id="pw" type="password" placeholder="后台密码" autocomplete="current-password">
+  <input id="pw2" type="password" placeholder="再输一次" autocomplete="new-password" style="display:none;margin-top:0">
   <button class="gold" id="pwgo">登 录</button>
   <p class="sub" id="pwmsg"></p>
 </div>
@@ -92,7 +94,7 @@ th{color:var(--dim);font-weight:400;font-size:12px}
     <section id="players">
       <div class="stats" id="stats"></div>
       <div class="row" style="margin-bottom:10px">
-        <input id="q" class="grow" placeholder="搜道号 / 账号 / 邀请码">
+        <input id="q" class="grow" placeholder="搜名字 / 道号 / 账号 / 邀请码">
         <select id="filter"><option value="all">全部</option><option value="online">只看在线</option></select>
         <select id="sort"><option value="seen">最近在线</option><option value="realm">境界</option><option value="stones">灵石</option><option value="created">注册时间</option><option value="logins">登录次数</option></select>
       </div>
@@ -101,18 +103,17 @@ th{color:var(--dim);font-weight:400;font-size:12px}
     </section>
     <section id="invites" style="display:none">
       <div class="panel">
-        <h3>邀请码生成器</h3>
+        <h3>生成测试账号邀请码（一人一码）</h3>
         <div class="row">
-          <label>数量 <input id="n" type="number" min="1" max="50" value="5" style="width:70px"></label>
-          <label>每码可用 <input id="uses" type="number" min="1" max="1000" value="1" style="width:70px"> 次</label>
-          <input id="note" class="grow" maxlength="40" placeholder="备注（如：群里第一批）">
+          <input id="note" class="grow" maxlength="20" placeholder="给谁？写上名字，例如：小王、表哥">
           <button class="gold" id="gen">生 成</button>
         </div>
+        <div class="sub" style="margin-top:6px">每个码只能注册一个账号。玩家页会显示"邀请给：谁"，方便对上人。</div>
         <div id="fresh"></div>
       </div>
       <div class="panel">
-        <div class="row" style="margin-bottom:8px"><h3 class="grow" style="margin:0">全部邀请码</h3><select id="ifilter"><option value="all">全部</option><option value="free">可用</option><option value="used">已用完</option><option value="revoked">已作废</option></select></div>
-        <div style="overflow-x:auto"><table><thead><tr><th>邀请码</th><th>状态</th><th>使用者</th><th>备注</th><th>生成时间</th><th></th></tr></thead><tbody id="itable"></tbody></table></div>
+        <div class="row" style="margin-bottom:8px"><h3 class="grow" style="margin:0">全部邀请码</h3><select id="ifilter"><option value="all">全部</option><option value="free">未使用</option><option value="used">已注册</option><option value="revoked">已作废</option></select></div>
+        <div id="itable"></div>
       </div>
     </section>
   </main>
@@ -133,7 +134,7 @@ let token = localStorage.getItem('yimai-admin') || '', P = [], I = [], serverNow
 async function api(path, body) {
   const r = await fetch('/core-api/' + path, {method: body === undefined ? 'GET' : 'POST', headers: {'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})}, body: body === undefined ? undefined : JSON.stringify(body)});
   const d = await r.json().catch(() => ({}));
-  if (r.status === 401 && path !== 'admin-login') { token = ''; localStorage.removeItem('yimai-admin'); showLogin(d.error); throw new Error(d.error); }
+  if (r.status === 401 && !['admin-login', 'admin-setup'].includes(path)) { token = ''; localStorage.removeItem('yimai-admin'); showLogin(d.error); throw new Error(d.error); }
   if (!r.ok) throw new Error(d.error || '服务暂不可用');
   return d;
 }
@@ -143,13 +144,21 @@ const when = t => { if (!t) return '—'; const d = new Date(t); return `${d.get
 const ago = t => { if (!t) return '从未'; const s = Math.max(0, (serverNow - t) / 1000); return s < 60 ? '刚刚' : s < 3600 ? Math.floor(s / 60) + ' 分钟前' : s < 86400 ? Math.floor(s / 3600) + ' 小时前' : Math.floor(s / 86400) + ' 天前'; };
 const LAYER = '一二三四五六七八九十';
 
-function showLogin(msg) { clearInterval(timer); $('app').style.display = 'none'; $('login').style.display = 'block'; $('pwmsg').textContent = msg || ''; $('pw').focus(); }
-async function login() {
-  $('pwgo').disabled = true;
-  try { token = (await api('admin-login', {password: $('pw').value})).token; localStorage.setItem('yimai-admin', token); $('pw').value = ''; start(); }
-  catch (e) { $('pwmsg').textContent = e.message; } finally { $('pwgo').disabled = false; }
+let setup = false;
+async function showLogin(msg) {
+  clearInterval(timer); $('app').style.display = 'none'; $('login').style.display = 'block'; $('pwmsg').textContent = msg || '';
+  try { setup = !(await (await fetch('/core-api/admin-status')).json()).configured; } catch {}
+  $('pwtitle').textContent = setup ? '第一次使用：设置后台密码（至少 6 位）' : '管理员登录';
+  $('pw').placeholder = setup ? '设置后台密码' : '后台密码'; $('pw').autocomplete = setup ? 'new-password' : 'current-password';
+  $('pw2').style.display = setup ? 'block' : 'none'; $('pwgo').textContent = setup ? '设置并进入' : '登 录'; $('pw').focus();
 }
-$('pwgo').onclick = login; $('pw').onkeydown = e => { if (e.key === 'Enter') login(); };
+async function login() {
+  if (setup && $('pw').value !== $('pw2').value) { $('pwmsg').textContent = '两次输入不一样'; return; }
+  $('pwgo').disabled = true;
+  try { token = (await api(setup ? 'admin-setup' : 'admin-login', {password: $('pw').value})).token; localStorage.setItem('yimai-admin', token); $('pw').value = $('pw2').value = ''; start(); }
+  catch (e) { $('pwmsg').textContent = e.message; if (/已设置过/.test(e.message)) showLogin(e.message); } finally { $('pwgo').disabled = false; }
+}
+$('pwgo').onclick = login; $('pw').onkeydown = $('pw2').onkeydown = e => { if (e.key === 'Enter') login(); };
 $('out').onclick = async () => { try { await api('admin-logout', {}); } catch {} token = ''; localStorage.removeItem('yimai-admin'); showLogin('已退出'); };
 
 document.querySelectorAll('.pillbar button').forEach(b => b.onclick = () => {
@@ -167,11 +176,11 @@ function renderPlayers() {
   const newToday = P.filter(p => p.createdAt && serverNow - p.createdAt < 86400000).length;
   $('stats').innerHTML = [['在线', on, 'ok'], ['玩家总数', P.length], ['24 小时活跃', today], ['24 小时新注册', newToday], ['最高境界', P.reduce((m, p) => p.realmIndex > (m?.realmIndex ?? -1) ? p : m, null)?.realm ?? '—']]
     .map(([k, v, c]) => `<div class="stat"><b class="${c || ''}">${esc(v)}</b><span>${k}</span></div>`).join('');
-  let list = P.filter(p => (f === 'all' || p.online) && (!q || [p.name, p.username, p.invite].some(x => String(x).toLowerCase().includes(q))));
+  let list = P.filter(p => (f === 'all' || p.online) && (!q || [p.name, p.username, p.invite, p.inviteFor].some(x => String(x).toLowerCase().includes(q))));
   const key = {seen: p => p.seenAt, realm: p => p.realmIndex * 100 + p.layer, stones: p => p.stones, created: p => p.createdAt ?? 0, logins: p => p.loginCount}[by];
   list = list.sort((a, b) => Number(b.online) - Number(a.online) || key(b) - key(a));
   $('list').innerHTML = list.length ? list.map(p => `<div class="card${p.online ? ' on' : ''}" data-id="${esc(p.id)}">
-    <div class="row"><span class="dot"></span><span class="name">${esc(p.name)}</span><span class="sub grow">${p.username ? '@' + esc(p.username) : '老测试号'}</span>
+    <div class="row"><span class="dot"></span><span class="name">${esc(p.name)}</span><span class="sub grow">${p.username ? '@' + esc(p.username) : '老测试号'}${p.inviteFor ? ` · 邀请给 <b style="color:var(--text)">${esc(p.inviteFor)}</b>` : ''}</span>
       <span class="sub ${p.online ? 'ok' : ''}">${p.online ? '在线' : ago(p.seenAt)}</span></div>
     <div class="sub" style="margin-top:2px">${esc(p.realm)}${LAYER[p.layer - 1] ?? p.layer}层 · 等级 ${p.level} · 历练 ${p.tier} 段${p.adventure ? ' · <span class="blue">历练中</span>' : ''}</div>
     <div class="kv">
@@ -203,12 +212,13 @@ function renderInvites() {
   const f = $('ifilter').value;
   const st = i => i.revoked ? 'revoked' : i.used >= i.maxUses ? 'used' : 'free';
   const rows = I.filter(i => f === 'all' || st(i) === f);
-  $('itable').innerHTML = rows.length ? rows.map(i => `<tr>
-    <td><span class="code">${esc(i.code)}</span></td>
-    <td>${i.revoked ? '<span class="red">已作废</span>' : i.used >= i.maxUses ? '<span class="sub">已用完</span>' : `<span class="ok">可用</span>`} <span class="sub">${i.used}/${i.maxUses}</span></td>
-    <td>${esc(i.usedBy || '—')}</td><td>${esc(i.note || '')}</td><td class="sub">${when(i.createdAt)}</td>
-    <td style="white-space:nowrap">${st(i) === 'free' ? `<button data-copy="${esc(i.code)}">复制链接</button> <button class="ghost" data-revoke="${esc(i.code)}">作废</button>` : ''}</td></tr>`).join('')
-    : '<tr><td colspan="6" class="empty">还没有邀请码</td></tr>';
+  $('itable').innerHTML = rows.length ? rows.map(i => `<div class="irow">
+    <div class="row"><b class="grow" style="font-size:16px">${esc(i.note || '—')}</b>
+      ${i.revoked ? '<span class="red">已作废</span>' : i.used >= i.maxUses ? '<span class="sub">已注册</span>' : '<span class="ok">未使用</span>'}</div>
+    <div class="row"><span class="code grow">${esc(i.code)}</span><span class="sub">${when(i.createdAt)}</span></div>
+    ${i.usedBy ? `<div class="sub">注册账号：@${esc(i.usedBy)}</div>` : ''}
+    ${st(i) === 'free' ? `<div class="row" style="margin-top:6px"><button data-copy="${esc(i.code)}">复制链接</button><button class="ghost" data-revoke="${esc(i.code)}">作废</button></div>` : ''}
+  </div>`).join('') : '<div class="empty">还没有邀请码</div>';
 }
 $('ifilter').oninput = renderInvites;
 $('itable').onclick = async e => {
@@ -217,19 +227,20 @@ $('itable').onclick = async e => {
   if (r && confirm(`作废邀请码 ${r}？作废后不能再用来注册。`)) { try { await api('admin-revoke', {code: r}); toast('已作废'); loadInvites(); } catch (e) { toast(e.message); } }
 };
 $('gen').onclick = async () => {
+  const who = $('note').value.trim();
+  if (!who) { toast('先写上这个码给谁'); $('note').focus(); return; }
   $('gen').disabled = true;
   try {
-    const {codes} = await api('admin-invite', {count: Math.max(1, Math.min(50, parseInt($('n').value) || 1)), maxUses: Math.max(1, Math.min(1000, parseInt($('uses').value) || 1)), note: $('note').value.trim()});
-    $('fresh').innerHTML = `<div class="fresh"><div class="row" style="margin-bottom:6px"><b class="grow ok">已生成 ${codes.length} 个</b>
-      <button id="cpall">复制全部码</button><button id="cplinks">复制全部链接</button></div>
-      ${codes.map(c => `<div class="line"><span class="code grow">${esc(c)}</span><button data-c="${esc(c)}">复制码</button><button data-l="${esc(c)}">复制链接</button></div>`).join('')}</div>`;
-    $('cpall').onclick = () => copy(codes.join('\n'));
-    $('cplinks').onclick = () => copy(codes.map(link).join('\n'), '邀请链接已复制');
-    $('fresh').querySelectorAll('[data-c]').forEach(b => b.onclick = () => copy(b.dataset.c));
-    $('fresh').querySelectorAll('[data-l]').forEach(b => b.onclick = () => copy(link(b.dataset.l), '邀请链接已复制'));
-    loadInvites();
+    const [c] = (await api('admin-invite', {count: 1, maxUses: 1, note: who})).codes;
+    const msg = `一脉仙途内测邀请（给 ${who}）：打开 ${link(c)} ，在注册页填道号、账号、密码即可，邀请码 ${c}`;
+    $('fresh').innerHTML = `<div class="fresh"><div class="line"><b class="grow">给 <span class="ok">${esc(who)}</span> 的邀请码</b></div>
+      <div class="line"><span class="code grow" style="font-size:20px">${esc(c)}</span></div>
+      <div class="row"><button id="cpc">复制码</button><button id="cpl">复制链接</button><button class="gold" id="cpm">复制整段邀请话术</button></div></div>`;
+    $('cpc').onclick = () => copy(c); $('cpl').onclick = () => copy(link(c), '邀请链接已复制'); $('cpm').onclick = () => copy(msg, '邀请话术已复制，直接发给他');
+    $('note').value = ''; loadInvites();
   } catch (e) { toast(e.message); } finally { $('gen').disabled = false; }
 };
+$('note').onkeydown = e => { if (e.key === 'Enter') $('gen').click(); };
 
 // 添加桌面：安卓/电脑用系统安装弹窗；iPhone 给步骤说明；已从桌面打开时隐藏按钮
 let deferred = null;
