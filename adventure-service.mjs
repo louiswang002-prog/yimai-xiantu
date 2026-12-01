@@ -160,7 +160,7 @@ export function adventureView(state, now) {
     mapId:run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, tier:run.tier,
     startedAt:run.startedAt, endsAt:run.endsAt, fee:run.fee,
     // 动画时间轴（adventure-scene.js）：每杀用时、其中赶路用时、本场计划击杀、每杀灵石
-    monsterHp:adventureTerms(run.tier).health, hero:run.hero ?? null,   // 妖兽真实血量：每杀的战斗段打掉这么多
+    monsterHp:adventureTerms(run.tier).health * (config._pace?.factor ?? 1), hero:run.hero ?? null,   // 显示用血量：按 Muse 基线血量显示（节奏 ×P 只缩短每只的战斗时长，不缩小伤害数字）
     killMs:run.killMs, travelMs:run.travelMs ?? Math.min(config.travelSeconds * 1000, run.killMs * .3), plannedKills:run.kills, stonesPerKill:run.stonesPerKill,
     kills:now >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs)),
     outcome:now >= run.endsAt ? run.outcome : null};
