@@ -127,7 +127,8 @@ function loginScreen() {
     stage.append(text('内测期间凭邀请码注册 · 账号仅用于本游戏', 0, 2462, W, 30, {color: '#8d8470'}));
   });
 }
-function receive(state) { S = state; fetchedAt = performance.now(); current?.update?.(); shellUpdate(); guide(); feedNews(state.news); }
+let seenInit = false;
+function receive(state) { S = state; if (!seenInit) { seenInit = true; recipeSeen(); gfSeen(); } fetchedAt = performance.now(); current?.update?.(); shellUpdate(); guide(); feedNews(state.news); }
 async function refresh() { try { receive(await req('state')); } catch (e) { if (e.status === 401) { session = ''; await ensureSession(); } } }
 // 发一次操作；返回 message。连续操作要逐个 await（服务端按 revision 校验）。
 async function act(action, fields = {}) {
@@ -165,7 +166,7 @@ const INFO = {
   adventure: ['历练', '出门打妖兽，赚灵石、装备、丹方、功法残页、强化石。',
     ['每个副本掉的东西侧重不同，卡片上写着"多出"什么', '攻击越高打得越快；打不过会战败，已打的照样结算', '离开、下线也会继续打，最多能排队两场'], '天地秘境每天只开一次，机缘最盛；稀有掉落出现时战斗记录会金光一闪。'],
   gongfa: ['功法', '修炼功法能全面提升属性。', ['历练掉功法残页，攒够 10 张合成一部随机功法', '功法会自己慢慢修炼，越修越强', '攻击类功法在历练中会被施展，修得更快'], '功法有凡、良、精、灵、玄、地、天、仙、神多个品级，越高越难得。'],
-  ring: ['储物戒', '你所有的东西都在这里：装备、材料、灵草、丹药、种子。', ['点装备直接和身上的比一比，可换上或回收', '回收装备得洗练石，用来洗练词条'], '同一件装备，品阶越高词条越好，洗练能把词条洗到更高。'],
+  ring: ['储物戒', '你所有的东西都在这里：装备、材料、灵草、丹药、种子、丹方、功法。', ['点装备直接和身上的比一比，可换上或回收', '回收装备得洗练石，用来洗练词条'], '同一件装备，品阶越高词条越好，洗练能把词条洗到更高。'],
   profile: ['人物', '你的修士：四件装备、属性和战力。', ['强化等级跟着部位走，换新装备不浪费', '洗练可以重掷装备词条', '点储物戒里的装备可以直接对比'], '战力决定你能打多高段的历练。'],
 };
 function infoBadge(name) {
@@ -222,7 +223,7 @@ function playNews() {
 }
 
 const SCREENS = {};
-window.__yimai = {SCREENS, show: n => show(n)};   // 调试 / 截图用
+window.__yimai = {SCREENS, show: n => show(n), recipeDrop: ids => recipeDrop(ids), gongfaDrop: id => gongfaDrop(id), S: () => S};   // 调试 / 截图用
 function show(name) {
   stage.replaceChildren(); clearInterval(show.timer);
   current = SCREENS[name]; current.build();
@@ -930,13 +931,51 @@ const ITEM_DESC = {'ITEM-ENHANCE': '强化已穿戴的装备', 'ITEM-REFINE': '�
 const gearIcon = (slot, tier) => `${slot}_${tier >= 6 ? 3 : tier >= 3 ? 2 : 1}`;
 const matIcon = name => /强化/.test(name) ? 'icon_enhance_stone' : /洗练/.test(name) ? 'icon_refine_stone' : /残页/.test(name) ? 'icon_manual_page'
   : /碎片/.test(name) ? 'icon_fragment' : 'icon_monster_mat';
+// 新得的丹方 / 功法：储物戒里标"新"，点过一次就算看过（记在本机）
+const seenSet = (k, all) => { try { const v = localStorage.getItem(k); if (v) return new Set(JSON.parse(v));
+  if (S) localStorage.setItem(k, JSON.stringify(all)); return new Set(all); } catch { return new Set(all); } };
+const recipeSeen = () => seenSet('yimai-recipe-seen', S?.unlockedRecipes ?? []);
+const gfSeen = () => seenSet('yimai-gf-seen', Object.keys(S?.ownedManuals ?? {}));
+const newRecipes = () => { const seen = recipeSeen(); return (S?.unlockedRecipes ?? []).filter(id => !seen.has(id)); };
+const newGongfa = () => { const seen = gfSeen(); return Object.keys(S?.ownedManuals ?? {}).filter(id => !seen.has(id)); };
+const markSeen = (k, get, ids) => { try { const seen = get(); ids.forEach(id => seen.add(id)); localStorage.setItem(k, JSON.stringify([...seen])); } catch {} };
+const markRecipeSeen = ids => markSeen('yimai-recipe-seen', recipeSeen, ids), markGfSeen = ids => markSeen('yimai-gf-seen', gfSeen, ids);
+const gfOf = id => (CAT.manuals ?? []).find(x => (x.gongfa_id ?? x.id) === id);
+const gfIconKey = id => ART['gf_' + id] ? 'gf_' + id : 'entry_gongfa';
+// 得宝卡：发光的大图标 + 名字，点"收入储物戒"收下（东西早已到账，这一下是给手感）；多件依次弹
+const treasureQueue = [];
+function treasureCard(card) {
+  treasureQueue.push(card); if (treasureQueue.length > 1) return;
+  const next = () => { const c = treasureQueue[0]; if (!c) return;
+    const sh = sheet(560, 1080, c.title, c.from), b = sh.body;
+    const done = go => { sh.close(); c.seen?.(); treasureQueue.shift(); go?.(); setTimeout(next, 250); };
+    sh.mask.onclick = () => done();
+    b.append(div(330, 10, 300, 300, {borderRadius: '50%', background: `radial-gradient(circle, ${c.color}88, transparent 68%)`, animation: 'pulse 2.4s ease-in-out infinite'}),
+      img(c.icon, 360, 40, 240, 240, {objectFit: 'contain', animation: 'fxpop .7s ease-out'}),
+      text(c.name, 0, 320, 960, 64, {fontSize: '58px', height: '72px', lineHeight: '72px', color: c.color, fontWeight: 800, textShadow: `0 3px 6px #000, 0 0 24px ${c.color}`}),
+      text(c.sub, 0, 410, 960, 32, {color: '#cfe0d0'}),
+      text(c.desc, 80, 460, 800, 30, {color: '#a9c0d6', whiteSpace: 'normal', lineHeight: '40px', height: '84px'}),
+      smallBtn('收入储物戒', 90, 590, 360, () => done()), smallBtn(c.go[0], 510, 590, 360, () => done(c.go[1])));
+  };
+  next();
+}
+// 历练中掉了丹方
+const recipeDrop = ids => ids.forEach(id => { const r = recipeOf(id);
+  treasureCard({title: '获得丹方', from: '历练掉落 · 已放入储物戒「丹方」', icon: iconOfRecipe(r), name: r?.name ?? id, color: QCOLOR[qOfPill(r?.grade)] ?? '#c78cff',
+    sub: r ? `${r.band + 1}段 · ${r.grade} · ${r.effect_category}` : '', desc: shortEffect(pillOf(r?.pill_id)?.pill_effect) || '可在丹房开炉炼制',
+    go: ['去炼丹', () => show('alchemy')], seen: () => markRecipeSeen([id])}); });
+// 合成出了功法
+const gongfaDrop = id => { const m = gfOf(id) ?? {};
+  treasureCard({title: '合成功法', from: '十张残页化为一部 · 已放入储物戒「功法」', icon: gfIconKey(id), name: m.name ?? '未知功法', color: QCOLOR[qOfGf(m.quality)] ?? '#fff',
+    sub: `${m.quality ?? ''}品 · ${m.type ?? ''} · ${m.main_stat ?? ''}`, desc: m.skill?.skill_name ? `功法技能【${m.skill.skill_name}】历练中会施展` : '修炼时自动参悟，加成修为',
+    go: ['看功法', () => show('gongfa')], seen: () => markGfSeen([id])}); };
 // 储物戒里东西的总数，用来给人物页的入口亮红点
 const ringCount = () => { const L = S?.loot ?? {}, st = S?.storage ?? {};
-  return (st.equipment ?? []).filter(e => !e.worn).length + (L.gear?.length ?? 0) + (st.stacks ?? []).reduce((t, x) => t + x.quantity, 0)
+  return newRecipes().length + newGongfa().length + (st.equipment ?? []).filter(e => !e.worn).length + (L.gear?.length ?? 0) + (st.stacks ?? []).reduce((t, x) => t + x.quantity, 0)
     + (L.enhanceStones ?? 0) + (L.manualPages ?? 0) + Object.values(L.materials ?? {}).reduce((t, n) => t + n, 0) + Object.values(L.fragments ?? {}).reduce((t, n) => t + n, 0); };
 SCREENS.ring = {
   seal: '储物', back: 'profile', cat: 0, sel: null,
-  CATS: ['装备', '材料', '灵草', '丹药', '种子'],
+  CATS: ['装备', '材料', '灵草', '丹药', '种子', '丹方', '功法'],
   items() {
     const L = S.loot ?? {};
     if (this.cat === 0) {
@@ -969,6 +1008,17 @@ SCREENS.ring = {
       return {key: id, n, name: p?.name ?? id, icon: iconOfPill(id), q: qOfPill(p?.grade), title: p?.name ?? id, sub: `${p?.grade ?? ''} · ${PILL_USE[p?.kind] ?? '仅供收藏'}`,
         desc: shortEffect(p?.pill_effect),
         go: use ? ['服 用', () => run(async () => { toast(await act('usePill', {pillId: id})); })] : p?.kind === 'breakthrough' ? ['去修炼', () => show('cultivate')] : null}; });
+    if (this.cat === 5) { const fresh = new Set(newRecipes());
+      return (S.unlockedRecipes ?? []).map(id => ({id, r: recipeOf(id)})).filter(x => x.r).sort((a, b) => fresh.has(b.id) - fresh.has(a.id) || b.r.band - a.r.band)
+        .map(({id, r}) => ({key: 'r' + id, n: 1, name: r.name, icon: iconOfRecipe(r), q: qOfPill(r.grade), recipe: id, tag: fresh.has(id) ? '新' : null, tagColor: '#ff6a5a',
+          title: r.name, sub: `丹方 · ${r.band + 1}段 · ${r.grade} · ${r.effect_category}`, desc: shortEffect(pillOf(r.pill_id)?.pill_effect) || '可在丹房开炉炼制',
+          go: ['去炼丹', () => show('alchemy')]})); }
+    if (this.cat === 6) { const fresh = new Set(newGongfa());
+      return Object.entries(S.ownedManuals ?? {}).map(([id, xp]) => ({id, xp, m: gfOf(id) ?? {}})).sort((a, b) => fresh.has(b.id) - fresh.has(a.id) || qOfGf(b.m.quality) - qOfGf(a.m.quality))
+        .map(({id, xp, m}) => { const max = m.exp_table?.total_exp_to_max ?? m.maxXp ?? 1;
+          return {key: 'g' + id, n: 1, name: m.name ?? id, icon: gfIconKey(id), q: qOfGf(m.quality), gongfa: id, tag: fresh.has(id) ? '新' : null, tagColor: '#ff6a5a',
+            title: m.name ?? id, sub: `功法 · ${m.quality ?? ''}品 · ${m.type ?? ''} · ${m.main_stat ?? ''} · 参悟 ${Math.floor(Math.min(1, xp / max) * 100)}%`,
+            desc: m.skill?.skill_name ? `技能【${m.skill.skill_name}】历练中施展` : '修炼时自动参悟，加成修为', go: ['看功法', () => show('gongfa')]}; }); }
     return Object.entries(S.seeds ?? {}).filter(([, n]) => n > 0).flatMap(([t, n]) => {
       const bag = Object.entries(S.seedNames?.[t] ?? {}).filter(([, c]) => c > 0), named = bag.reduce((a, [, c]) => a + c, 0);
       const herb = id => CAT.herbs.find(h => h.id === id) ?? {id, name: id};
@@ -980,7 +1030,7 @@ SCREENS.ring = {
   build() {
     try { localStorage.setItem('yimai-ring-seen', String(ringCount())); } catch {}
     stage.append(img('bg_sky', 0, 0, W, H), img('bg_ring', 0, 480, W, null, {maskImage: 'linear-gradient(transparent, #000 220px)', WebkitMaskImage: 'linear-gradient(transparent, #000 220px)'}));
-    this.tabs = this.CATS.map((n, i) => { const t = tap(45 + i * 216, 630, 216, 110, () => { this.cat = i; this.sel = null; this.update(); }); stage.append(t); return t; });
+    const tw = 1080 / this.CATS.length; this.tabs = this.CATS.map((n, i) => { const t = tap(45 + i * tw, 630, tw, 110, () => { this.cat = i; this.sel = null; this.update(); }); stage.append(t); return t; });
     stage.append(img('bag_panel', 45, 740, 1080));
     this.grid = el('div', 'scroll', {left: '135px', top: '885px', width: '900px', height: '880px'});
     this.detail = div(105, 1800, 960, 300);
@@ -988,8 +1038,8 @@ SCREENS.ring = {
   },
   update() {
     if (!this.grid) return;
-    this.tabs.forEach((t, i) => { const on = i === this.cat, w = on ? 216 : 200, h = w * ASP[on ? 'tab_on' : 'tab_off'];
-      t.replaceChildren(img(on ? 'tab_on' : 'tab_off', (216 - w) / 2, 110 - h, w, h), text(this.CATS[i], 0, 110 - h / 2 - 20, 216, 34, {height: '40px', lineHeight: '40px', color: on ? '#ffe7a8' : '#b9c7c0'}, on ? 't gold' : 't')); });
+    const tw = 1080 / this.CATS.length; this.tabs.forEach((t, i) => { const on = i === this.cat, w = on ? tw : tw - 16, h = w * ASP[on ? 'tab_on' : 'tab_off'];
+      t.replaceChildren(img(on ? 'tab_on' : 'tab_off', (tw - w) / 2, 110 - h, w, h), text(this.CATS[i], 0, 110 - h / 2 - 20, tw, 34, {height: '40px', lineHeight: '40px', color: on ? '#ffe7a8' : '#b9c7c0'}, on ? 't gold' : 't')); });
     const items = this.items(), key = items.map(x => x.key + x.n).join() + this.cat + this.sel;
     if (key === this.key) return; this.key = key;
     const cs = 200, gap = 33, rh = 250;
@@ -997,15 +1047,17 @@ SCREENS.ring = {
     if (!this.sel || !items.some(x => x.key === this.sel)) this.sel = items[0]?.key ?? null;
     for (let i = 0; i < Math.max(16, Math.ceil(items.length / 4) * 4); i++) {
       const it = items[i], x = (i % 4) * (cs + gap), y = Math.floor(i / 4) * rh, sh = cs * ASP.item_slot;
-      const c = tap(x, y, cs, sh, () => { if (it) { this.sel = it.key; this.update(); if (it.gear) gearCompare(it.gear, () => { this.key = ''; this.update(); }); } });
+      const c = tap(x, y, cs, sh, () => { if (it) { this.sel = it.key; if (it.recipe) { markRecipeSeen([it.recipe]); this.key = ''; } if (it.gongfa) { markGfSeen([it.gongfa]); this.key = ''; } this.update(); if (it.gear) gearCompare(it.gear, () => { this.key = ''; this.update(); }); } });
       c.append(img('item_slot', 0, 0, cs, sh));
       if (it) {
         if (it.grade != null) c.append(img('frame_g' + (it.grade + 1), -6, -4, cs + 12, (cs + 12) * ASP['frame_g' + (it.grade + 1)]));
         else if (it.q >= 1) c.append(div(14, 12, cs - 28, sh - 26, {borderRadius: '22px', pointerEvents: 'none', boxShadow: `inset 0 0 18px ${QCOLOR[it.q]}, 0 0 ${it.q >= 3 ? 14 : 6}px ${QCOLOR[it.q]}`, border: `2px solid ${QCOLOR[it.q]}`, opacity: .85}));
         if (it.key === this.sel) c.append(img('item_slot_sel', -24, -12, cs + 48, (cs + 48) * ASP.item_slot_sel, {animation: 'pulse 2.4s ease-in-out infinite'}));
         c.append(img(it.icon, cs * .16, sh * .14, cs * .68, sh * .66, {objectFit: 'contain'}),
-          text('×' + fmtNum(it.n), cs * .3, sh - 58, cs * .6, 28, {textAlign: 'right'}));
-        if (it.tag) c.append(text(it.tag, 18, 20, 80, 24, {textAlign: 'left', color: it.tagColor}));
+          it.recipe || it.gongfa ? '' : text('×' + fmtNum(it.n), cs * .3, sh - 58, cs * .6, 28, {textAlign: 'right'}));
+        if (it.tag === '新') c.append(text('新', cs - 66, 6, 54, 54, {height: '54px', lineHeight: '54px', fontSize: '30px', fontWeight: 800, color: '#fff', borderRadius: '50%',
+          background: 'radial-gradient(circle at 35% 30%, #ff8a6a, #c81e1e)', boxShadow: '0 0 14px #ff4a3a', animation: 'pulse 1.6s ease-in-out infinite'}));
+        else if (it.tag) c.append(text(it.tag, 18, 20, 80, 24, {textAlign: 'left', color: it.tagColor}));
       }
       this.grid.append(c);
     }
@@ -1013,7 +1065,7 @@ SCREENS.ring = {
     this.detail.replaceChildren(img('stat_frame', 0, 0, 960));
     if (!it) return this.detail.append(text(`还没有${this.CATS[this.cat]}`, 0, 120, 960, 36, {color: '#a9c0d6'}));
     this.detail.append(img(it.icon, 80, 80, 160, 160, {objectFit: 'contain'}),
-      text(`${it.title} ×${fmtNum(it.n)}`, 270, 82, 640, 42, {textAlign: 'left', ...(it.q != null ? {color: QCOLOR[it.q], fontWeight: 700} : {})}, it.q != null ? 't' : 't gold'),
+      text(it.recipe || it.gongfa ? it.title : `${it.title} ×${fmtNum(it.n)}`, 270, 82, 640, 42, {textAlign: 'left', ...(it.q != null ? {color: QCOLOR[it.q], fontWeight: 700} : {})}, it.q != null ? 't' : 't gold'),
       text(it.sub, 270, 138, 640, 28, {textAlign: 'left', color: '#cfe0d0'}),
       text(it.desc, 270, 176, it.go ? 400 : 620, 26, {textAlign: 'left', color: '#a9c0d6', whiteSpace: 'normal', lineHeight: '34px', height: '70px', overflow: 'hidden'}));
     if (it.go) this.detail.append(smallBtn(it.go[0], 690, 150, 220, it.go[1]));
@@ -1215,7 +1267,8 @@ SCREENS.gongfa = {
       text(`功法加成 +${((S.manualBonus ?? 0) * 100).toFixed(2)}%`, 230, 80, 440, 40, {textAlign: 'left'}, 't gold'),
       text(`已得 ${owned.length} / ${CAT.manuals?.length ?? 0} 部 · 残页 ${pages} / 10`, 230, 136, 460, 28, {textAlign: 'left', color: '#cfe0d0'}),
       text('历练掉残页，10 张合成一部随机功法', 230, 180, 460, 24, {textAlign: 'left', color: '#a9c0d6'}),
-      smallBtn('合 成', 700, 140, 200, () => pages < 10 ? toast(`残页不足，还差 ${10 - pages} 张`) : run(async () => toast(await act('synthesizeManual'))), pages < 10));
+      smallBtn('合 成', 700, 140, 200, () => pages < 10 ? toast(`残页不足，还差 ${10 - pages} 张`) : run(async () => { const had = new Set(Object.keys(S.ownedManuals ?? {})); gfSeen(); const m = await act('synthesizeManual');
+        const got = Object.keys(S.ownedManuals ?? {}).filter(id => !had.has(id)); got.length ? got.forEach(gongfaDrop) : toast(m); }), pages < 10));
     if (key === this.key) return; this.key = key;
     const rows = owned.map(([id, xp]) => { const m = CAT.manuals.find(x => (x.gongfa_id ?? x.id) === id) ?? {}; return {m, xp, max: m.exp_table?.total_exp_to_max ?? m.maxXp ?? 1}; })
       .sort((a, b) => Q_ORDER.indexOf(b.m.quality) - Q_ORDER.indexOf(a.m.quality));
@@ -1242,7 +1295,7 @@ const advCanvas = () => {
   advScene = {canvas, ready: import('./adventure-scene.js').then(async m => {
     const art = await m.loadAdventureArt('assets/adventure/');
     m.createAdventureScene(canvas, art, () => current === SCREENS.adventure && S?.adventure ? {...m.runFromView(S.adventure), ...combatStats()} : null, now,
-      {onLog: parts => SCREENS.adventure.pushLog(parts)});
+      {onLog: parts => SCREENS.adventure.pushLog(parts), recipeName: id => recipeOf(id)?.name, onRecipe: ids => recipeDrop(ids)});
   }).catch(e => { advScene.error = e.message; })};
   return canvas;
 };

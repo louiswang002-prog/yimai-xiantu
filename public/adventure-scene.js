@@ -152,7 +152,7 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
   const dropParts = e => [e.seeds && {t: `种子 ×${e.seeds}`, c: Q[1]}, e.pages && {t: '功法残页', c: Q[2]}, e.enhanceStones && {t: `强化石 ×${e.enhanceStones}`, c: Q[0]},
     e.materials && {t: '妖材', c: Q[0]}, e.fragment && {t: '功法碎片', c: Q[3]},
     e.gear && {t: `${e.gear.tier}阶${['凡品', '良品', '精品', '灵品', '仙品'][e.gear.grade]}${{weapon: '武器', robe: '法衣', charm: '护符', shoes: '鞋履'}[e.gear.slot]}`, c: Q[e.gear.grade] ?? Q[0], rare: e.gear.grade >= 3},
-    ...(e.recipes ?? []).map(id => ({t: '丹方', c: Q[3], rare: true})), e.pill && {t: '稀有丹药', c: Q[4], rare: true}].filter(Boolean);
+    ...(e.recipes ?? []).map(id => ({t: '丹方·' + (hooks.recipeName?.(id) ?? '秘方'), c: Q[3], rare: true, recipe: id})), e.pill && {t: '稀有丹药', c: Q[4], rare: true}].filter(Boolean);
   const big = n => { n = Math.round(n); for (const [v, u] of [[1e12, '兆'], [1e8, '亿'], [1e4, '万']]) if (n >= v) return +(n / v).toPrecision(3) + u; return n.toLocaleString(); };
   // 第 k 只妖兽的出手表：每一击的时间、是否被闪避、暴击、功法、伤害（总伤害 = 真实血量）
   const plans = new Map();
@@ -316,6 +316,7 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
         const ev = (run.done ?? []).find(e => e.k === j), items = ev ? dropParts(ev) : [];
         if (items.some(x => x.rare)) floats.push({kind: 'stone', at: wall + .2, str: '稀有掉落！' + items.filter(x => x.rare).map(x => x.t).join('、')});
         log([{t: `击败 ${nm}`, c: '#e6d6a8'}, {t: '  战利品 ', c: '#9fb3bd'}, {t: `灵石 +${big(run.stonesPerKill)}`, c: '#ffe08a'}, ...items.flatMap(x => [{t: ' · ', c: '#6f8790'}, x])]);
+        if (ev?.recipes?.length) hooks.onRecipe?.(ev.recipes);
         if (items.length) floats.push({kind: 'loot', at: wall + .25, str: '获得 ' + items.map(x => x.t).join('、'), color: items.reduce((c, x) => x.rare ? x.c : c, items[0].c)});
       }
       lastKill = kills;
