@@ -1,5 +1,6 @@
-// 一脉仙途 历练动画（W-04 配套）。纯展示：顶部击杀数与灵石按服务器给的 startedAt / killMs / kills 推出；
-// 画面上每 5 秒一波妖兽只是节奏表现，不影响收益。坐标用 3 倍设计画布 1170 × 780（见美术任务书 §3）。
+// 一脉仙途 历练动画（W-04 配套）。画面与真实击杀一一对应：第 k 只妖兽占用 [startedAt + k·killMs, +killMs)，
+// 先赶路 travelMs，再战斗；血量是服务器给的真实血量（monsterHp），伤害数字加起来正好打空血条，倒下那一刻就是服务器记的击杀。
+// 攻击越高 killMs 越短（服务器按属性算），画面自然打得越快。坐标用 3 倍设计画布 1170 × 780（见美术任务书 §3）。
 export const STAGE = {w:1170, h:780, ground:660, heroX:330, monsterX:840};
 
 // 每个历练区的背景目录与怪物（按击杀序号轮换）。没有素材的区先用妖兽山脉。
@@ -35,7 +36,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export function createAdventureScene(canvas, img, getRun, clock = () => Date.now(), hooks = {}) {
   const ctx = canvas.getContext('2d');
   const W = STAGE.w, H = STAGE.h;
-  let wall0 = performance.now(), floats = [], lastKill = -1, fired = new Set();
+  let wall0 = performance.now(), floats = [], lastKill = -1, fired = new Set(); const logGate = {};
   const once = key => fired.has(key) ? false : (fired.add(key), fired.size > 200 && fired.delete(fired.values().next().value), true);
 
   function tile(image, offset, y = 0) {
@@ -115,8 +116,7 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     text(`灵石 +${(kills * run.stonesPerKill).toLocaleString()}`, W - 36, 86, {size: 28, align: 'right', color: '#bfe8ff'});
   }
 
-  // 画面节奏与收益分开：每 ENC 毫秒遇一波妖兽（纯表现）；顶部击杀数与灵石仍按服务器的真实击杀走
-  const ENC = 5000, ENTER = .7, DIE = .6;
+  // 每只妖兽：入场 ENTER 秒、倒下 DIE 秒（都在战斗段内），其余时间是交手
   // 妖兽类型（第一版按出场序号轮换；以后可在怪物表里配）：快攻 / 肉盾 / 闪避 / 群怪
   const TYPES = {
     fast: {label: '疾', fight: 2.2, swing: .45, scale: .95},
@@ -147,7 +147,26 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     e.materials && {t: '妖材', c: Q[0]}, e.fragment && {t: '功法碎片', c: Q[3]},
     e.gear && {t: `${e.gear.tier}阶${['凡品', '良品', '精品', '灵品', '仙品'][e.gear.grade]}${{weapon: '武器', robe: '法衣', charm: '护符', shoes: '鞋履'}[e.gear.slot]}`, c: Q[e.gear.grade] ?? Q[0], rare: e.gear.grade >= 3},
     ...(e.recipes ?? []).map(id => ({t: '丹方', c: Q[3], rare: true})), e.pill && {t: '稀有丹药', c: Q[4], rare: true}].filter(Boolean);
-  const SKILLS = [{n: '剑气', c: '#9ff3ff'}, {n: '雷击', c: '#d9c2ff'}, {n: '火焰', c: '#ffb15a'}, {n: '冰封', c: '#a8dcff'}];
+  const big = n => { n = Math.round(n); for (const [v, u] of [[1e12, '兆'], [1e8, '亿'], [1e4, '万']]) if (n >= v) return +(n / v).toPrecision(3) + u; return n.toLocaleString(); };
+  // 第 k 只妖兽的出手表：每一击的时间、是否被闪避、暴击、功法、伤害（总伤害 = 真实血量）
+  const plans = new Map();
+  function planFight(run, k, slot, fightS) {
+    const key = run.startedAt + ':' + k; if (plans.has(key)) return plans.get(key);
+    const type = TYPES[TYPE_ORDER[slot]], n = Math.max(1, Math.round(fightS / type.swing)), gap = fightS / n;
+    const skills = run.skills ?? [];
+    const hits = Array.from({length: n}, (_, i) => {
+      const miss = i < n - 1 && rnd(k, i, 1) < (type.miss ? .45 : .06);
+      const sk = (skills.length ? rnd(k, i, 2) < .3 : i % 3 === 2) ? (skills.length ? skills[Math.floor(rnd(k, i, 3) * skills.length)] : BASIC) : null;
+      const crit = !miss && rnd(k, i, 4) < (run.crit ?? .12);
+      const w = miss ? 0 : (sk ? sk.mult : 1) * (crit ? 2 : 1) * (.9 + .2 * rnd(k, i, 5));
+      return {at: i * gap, miss, sk: miss ? null : sk, crit, w};
+    });
+    const total = hits.reduce((a, h) => a + h.w, 0), hp = run.monsterHp ?? 1000;
+    let left = hp; for (const h of hits) { h.dmg = hp * h.w / total; left -= h.dmg; h.left = Math.max(0, left); }
+    const plan = {hits, gap, hp, type};
+    plans.set(key, plan); if (plans.size > 6) plans.delete(plans.keys().next().value);
+    return plan;
+  }
 
   function skillFx(kind, x, y, a) {   // a: 0→1
     const fxi = img['fx' + kind];
@@ -193,80 +212,87 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     const done = now >= run.endsAt;
     const kills = done ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs));
     const defeated = done && run.outcome === 'defeat';
-    // 当前这一波
-    const enc = Math.floor(elapsed / ENC), t = (elapsed % ENC) / 1000;
-    const slot = enc % TYPE_ORDER.length, type = TYPES[TYPE_ORDER[slot]];
-    const fightEnd = ENTER + type.fight, dieEnd = fightEnd + DIE;
-    const entering = !done && t < ENTER, fighting = !done && t >= ENTER && t < fightEnd, dying = !done && t >= fightEnd && t < dieEnd;
-    const travelling = !done && (entering || t >= dieEnd);
+    // 当前这一只：k = 第几只（从 0 起），t = 进入这一只的时间段多少秒
+    const killS = run.killMs / 1000, travelS = Math.min((run.travelMs ?? 0) / 1000, killS * .6), combatS = killS - travelS;
+    const ENTER = Math.min(.8, combatS * .2), DIE = Math.min(.7, combatS * .2), fightS = Math.max(.3, combatS - ENTER - DIE);
+    const k = Math.floor(elapsed / run.killMs), t = (elapsed - k * run.killMs) / 1000;
+    const resting = !done && k >= run.kills && run.outcome !== 'defeat';   // 本场击杀已满，等结算
+    const slot = k % TYPE_ORDER.length, type = TYPES[TYPE_ORDER[slot]];
+    const fightStart = travelS + ENTER, fightEnd = fightStart + fightS;
+    const phase = done || resting ? 'idle' : t < travelS ? 'travel' : t < fightStart ? 'enter' : t < fightEnd ? 'fight' : 'die';
+    const travelling = phase === 'travel' || resting;
+    const entering = phase === 'enter', fighting = phase === 'fight', dying = phase === 'die';
 
-    scroll.t += travelling ? (wall - scroll.last) : 0;
+    scroll.t += travelling || entering ? (wall - scroll.last) : 0;
     scroll.last = wall;
     const zone = img.zones?.[run.zoneId] ?? img.zones?.mountain ?? {far:img.far, mid:img.mid, ground:img.ground, fg:img.fg, monsters:[img.monster]};
     const pool = zone.bands?.[tierBand(run.tier ?? 1)] ?? zone.monsters;
-    const tm = tierMonsters(run.tier ?? 1), monster = tm ? tm[slot] : pool[((enc % pool.length) + pool.length) % pool.length];
+    const tm = tierMonsters(run.tier ?? 1), monster = tm ? tm[slot] : pool[((k % pool.length) + pool.length) % pool.length];
     ctx.drawImage(zone.far, 0, 0, W, H);
     tile(zone.mid, scroll.t * 40);
     tile(zone.ground, scroll.t * 140);
 
-    // 出手：每 swing 秒一击。闪避 / 暴击 / 施展功法都按 (波次, 第几击) 确定性随机，重绘不跳
-    const swingN = fighting ? Math.floor((t - ENTER) / type.swing) : -1, swingAge = fighting ? (t - ENTER) % type.swing : 9;
-    const totalSwings = Math.max(1, Math.floor(type.fight / type.swing));
-    const missed = n => rnd(enc, n, 1) < (type.miss ? .45 : .06);
-    const hitsSoFar = fighting ? Array.from({length: swingN + 1}, (_, n) => n).filter(n => !missed(n) && (n < swingN || swingAge > .25)).length : 0;
-    const totalHits = Math.max(1, Array.from({length: totalSwings}, (_, n) => n).filter(n => !missed(n)).length);
-    const skills = run.skills ?? [], skillOf = n => (skills.length ? rnd(enc, n, 2) < .3 : n % 3 === 2) ? (skills.length ? skills[Math.floor(rnd(enc, n, 3) * skills.length)] : BASIC) : null;
-    const curSkill = fighting && swingN >= 0 && !missed(swingN) ? skillOf(swingN) : null;
-    const skillOn = !!curSkill;
     const mName = (MONSTER_NAMES[(run.tier ?? 1) - 1] ?? [])[slot] ?? '妖兽';
+    const plan = entering || fighting || dying ? planFight(run, k, slot, fightS) : null;
+    const ft = t - fightStart;   // 交手了多少秒
+    const hitN = fighting ? Math.min(plan.hits.length - 1, Math.floor(ft / plan.gap)) : -1;
+    const swingAge = fighting ? ft - hitN * plan.gap : 9;
+    const landed = n => n >= 0 && (n < hitN || swingAge > .25);   // 第 n 击是否已经打中（出手 .25 秒后命中）
+    let lastLanded = -1; if (fighting) for (let n = hitN; n >= 0; n--) if (landed(n)) { lastLanded = n; break; }
+    const hpLeft = !plan ? 1 : dying ? 0 : lastLanded < 0 ? plan.hp : plan.hits[lastLanded].left;
+    const cur = fighting ? plan.hits[hitN] : null;
 
-    // 妖兽（群怪一次三只）
-    const count = type.count ?? 1, alive = dying ? 0 : count;
+    if (entering && once('e' + run.startedAt + ':' + k)) log([{t: `遭遇 ${mName}`, c: '#e6d6a8'}, {t: ` · 血量 ${big(plan.hp)}`, c: '#9fb3bd'}]);
+
+    // 妖兽（群怪一次三只，按血量依次倒下）
+    const count = type.count ?? 1;
     if (entering || fighting || dying) {
-      const enter = ease(t / ENTER), baseX = lerp(W + 320, STAGE.monsterX, enter);
-      const hitFlash = fighting && swingAge > .25 && swingAge < .4 && !missed(swingN) ? 1 : 0;
-      for (let k = 0; k < count; k++) {
-        const off = count > 1 ? (k - 1) * 150 : 0, fy = STAGE.ground + (count > 1 ? (k % 2) * 30 - 15 : 0);
-        // 群怪按血量依次倒下
-        const kDead = count > 1 && fighting && hitsSoFar / totalHits > (k + 1) / count;
-        if (kDead) continue;
-        const dodge = missed(swingN) && swingAge > .2 && swingAge < .5 ? Math.sin((swingAge - .2) / .3 * Math.PI) * 70 : 0;
+      const enter = ease((t - travelS) / ENTER), baseX = lerp(W + 320, STAGE.monsterX, enter);
+      const hitFlash = cur && !cur.miss && swingAge > .25 && swingAge < .4 ? 1 : 0;
+      const frac = plan ? 1 - hpLeft / plan.hp : 0;
+      for (let j = 0; j < count; j++) {
+        const off = count > 1 ? (j - 1) * 150 : 0, fy = STAGE.ground + (count > 1 ? (j % 2) * 30 - 15 : 0);
+        if (count > 1 && fighting && frac > (j + 1) / count) continue;
+        const dodge = cur?.miss && swingAge > .2 && swingAge < .5 ? Math.sin((swingAge - .2) / .3 * Math.PI) * 70 : 0;
         const mx = baseX + off + dodge + (hitFlash ? Math.sin(wall * 90) * 8 : 0);
-        if (dying) { sprite(monster, mx, fy + (t - fightEnd) / DIE * 40, {scale: type.scale, alpha: Math.max(0, 1 - (t - fightEnd) / DIE * 2), flash: 1 - (t - fightEnd) / DIE}); continue; }
+        if (dying) { const d = (t - fightEnd) / DIE; sprite(monster, mx, fy + d * 40, {scale: type.scale, alpha: Math.max(0, 1 - d * 2), flash: 1 - d}); continue; }
         shadow(mx, 170 * type.scale);
         sprite(monster, mx, fy, {scale: type.scale, sy: 1 + Math.sin(wall * (type === TYPES.fast ? 7 : 3)) * .015, flash: hitFlash * .8});
       }
-      if (!dying) {   // 血条 + 类型标记
-        const hp = fighting ? 1 - hitsSoFar / totalHits : 1, bx = baseX - 120, by = STAGE.ground - 330 * type.scale - 30;
-        ctx.fillStyle = 'rgba(10,15,30,.7)'; ctx.fillRect(bx, by, 240, 16);
-        ctx.fillStyle = hp > .3 ? '#d24b4b' : '#ff7b3a'; ctx.fillRect(bx + 2, by + 2, 236 * Math.max(0, hp), 12);
-        text(type.label + (count > 1 ? ' ×' + count : ''), bx - 30, by + 16, {size: 30, color: '#ffd27a'});
+      if (!dying) {   // 血条：真实血量
+        const r = hpLeft / plan.hp, bx = baseX - 150, by = STAGE.ground - 330 * type.scale - 40;
+        ctx.fillStyle = 'rgba(10,15,30,.75)'; ctx.fillRect(bx, by, 300, 20);
+        ctx.fillStyle = r > .3 ? '#d24b4b' : '#ff7b3a'; ctx.fillRect(bx + 2, by + 2, 296 * Math.max(0, r), 16);
+        text(type.label + (count > 1 ? ' ×' + count : ''), bx - 32, by + 19, {size: 30, color: '#ffd27a'});
+        text(`${big(hpLeft)} / ${big(plan.hp)}`, bx + 150, by - 10, {size: 24, color: '#f0e6d0'});
       }
-      if (dying && once('d' + enc)) floats.push({kind: 'death', at: wall, monster, scale: type.scale});
+      if (dying && once('d' + run.startedAt + ':' + k)) floats.push({kind: 'death', at: wall, monster, scale: type.scale});
     }
-    if (fighting && swingN >= 0 && swingAge > .25 && once('h' + enc + ':' + swingN)) {
-      if (missed(swingN)) floats.push({kind: 'text', at: wall, str: '闪避', color: '#c9d2dc'});
+    if (cur && swingAge > .25 && once('h' + run.startedAt + ':' + k + ':' + hitN)) {
+      if (cur.miss) floats.push({kind: 'text', at: wall, str: '闪避', color: '#c9d2dc'});
       else {
-        const crit = rnd(enc, swingN, 4) < (run.crit ?? .12), sk = curSkill;
-        const dmg = Math.round((run.atk ?? 50) * (sk ? sk.mult : 1) * (.9 + .2 * rnd(enc, swingN, 5)) * (crit ? 2 : 1));
-        floats.push({kind: 'dmg', at: wall, str: (crit ? '暴击 ' : '') + dmg.toLocaleString(), crit, color: sk ? (EL_COLOR[sk.el] ?? '#9ff3ff') : crit ? '#ffd24a' : '#ffffff', dx: (rnd(enc, swingN, 6) - .5) * 120});
-        if (sk) { floats.push({kind: 'skill', at: wall, n: EL_FX[sk.el] ?? 0, name: sk.skill, color: EL_COLOR[sk.el] ?? '#9ff3ff'});
-          log([{icon: sk.id ? 'gf_' + sk.id : null, c: ''}, {t: '施展', c: '#a9c0d6'}, {t: `【${sk.skill}】`, c: EL_COLOR[sk.el] ?? '#9ff3ff'}, {t: `→ ${mName} `, c: '#a9c0d6'}, {t: (crit ? '暴击 ' : '') + dmg.toLocaleString(), c: crit ? '#ffd24a' : '#fff'}]); }
-        else if (crit) log([{t: '一剑暴击 ', c: '#a9c0d6'}, {t: `${mName} -${dmg.toLocaleString()}`, c: '#ffd24a'}]);
+        const sk = cur.sk, crit = cur.crit, dmg = big(cur.dmg);
+        floats.push({kind: 'dmg', at: wall, str: (crit ? '暴击 ' : '') + dmg, crit, color: sk ? (EL_COLOR[sk.el] ?? '#9ff3ff') : crit ? '#ffd24a' : '#ffffff', dx: (rnd(k, hitN, 6) - .5) * 120});
+        if (sk) floats.push({kind: 'skill', at: wall, n: EL_FX[sk.el] ?? 0, name: sk.skill, color: EL_COLOR[sk.el] ?? '#9ff3ff'});
+        // 记录别刷屏：功法 / 暴击每 3 秒最多记一条
+        if ((sk || crit) && wall - (logGate.at ?? -9) > 3) { logGate.at = wall;
+          if (sk) log([{icon: sk.id ? 'gf_' + sk.id : null, c: ''}, {t: '施展', c: '#c9d6de'}, {t: `【${sk.skill}】`, c: EL_COLOR[sk.el] ?? '#9ff3ff'}, {t: `→ ${mName} `, c: '#c9d6de'}, {t: (crit ? '暴击 ' : '') + dmg, c: crit ? '#ffd24a' : '#fff'}]);
+          else log([{t: '一剑暴击 ', c: '#c9d6de'}, {t: `${mName} -${dmg}`, c: '#ffd24a'}]); }
       }
     }
-    if (dying && once('k' + enc)) log([{t: `击败 ${mName}`, c: '#8fa7a0'}]);
 
-    // 真实击杀到账：顶部飘灵石
+    // 真实击杀到账：与倒下同一刻
     if (kills > lastKill) {
-      if (lastKill >= 0) for (let k = lastKill; k < kills; k++) {
+      if (lastKill >= 0) for (let j = lastKill; j < kills; j++) {
+        const nm = (MONSTER_NAMES[(run.tier ?? 1) - 1] ?? [])[j % TYPE_ORDER.length] ?? '妖兽';
         floats.push({kind: 'stone', at: wall, str: `+${run.stonesPerKill.toLocaleString()} 灵石`});
-        const ev = (run.done ?? []).find(e => e.k === k), items = ev ? dropParts(ev) : [];
+        const ev = (run.done ?? []).find(e => e.k === j), items = ev ? dropParts(ev) : [];
         if (items.some(x => x.rare)) floats.push({kind: 'stone', at: wall + .2, str: '稀有掉落！' + items.filter(x => x.rare).map(x => x.t).join('、')});
-        log([{t: '战利品 ', c: '#ffe7a8'}, {t: `灵石 +${run.stonesPerKill.toLocaleString()}`, c: '#ffe08a'}, ...items.flatMap(x => [{t: ' · ', c: '#6f8790'}, x])]);
+        log([{t: `击败 ${nm}`, c: '#e6d6a8'}, {t: '  战利品 ', c: '#9fb3bd'}, {t: `灵石 +${run.stonesPerKill.toLocaleString()}`, c: '#ffe08a'}, ...items.flatMap(x => [{t: ' · ', c: '#6f8790'}, x])]);
       }
       lastKill = kills;
     }
+    if (resting && once('r' + run.startedAt)) log([{t: '本场击杀已满，修士踏云休整，等你领取结算', c: '#9fb3bd'}]);
 
     // 修士：赶路踏云；战斗中按节奏出手
     let hx = STAGE.heroX, hy = STAGE.ground, rot = 0;
@@ -277,9 +303,9 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     } else { shadow(hx, 90); hy += Math.sin(wall * 2) * 2; }
     if (fighting && swingAge < .45) {
       const age = swingAge;
-      if (age < .3) { const k = Math.sin(age / .3 * Math.PI); hx += k * 40; rot = k * .08; }
+      if (age < .3) { const kk = Math.sin(age / .3 * Math.PI); hx += kk * 40; rot = kk * .08; }
       centered(img.slash, lerp(hx + 140, STAGE.monsterX - 40, ease(age / .45)), STAGE.ground - 190, {scale: lerp(.5, .9, age / .45), alpha: 1 - age / .45, rot: -.12});
-      if (age > .25 && !missed(swingN)) centered(img.hit, STAGE.monsterX - 30, STAGE.ground - 160, {scale: lerp(.5, 1, (age - .25) / .2), alpha: Math.max(0, 1 - (age - .25) / .2)});
+      if (age > .25 && !cur.miss) centered(img.hit, STAGE.monsterX - 30, STAGE.ground - 160, {scale: lerp(.5, 1, (age - .25) / .2), alpha: Math.max(0, 1 - (age - .25) / .2)});
     }
     if (defeated) { rot = -.25; hx -= 60; }
     sprite(img.hero, hx, hy, {rot, alpha: defeated ? .6 : 1});
@@ -317,6 +343,6 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
 }
 
 // 接口 /core-api/state 的 adventure（adventureView）→ 动画用的 run
-export const runFromView = view => view && ({startedAt:view.startedAt, endsAt:view.endsAt, killMs:view.killMs,
+export const runFromView = view => view && ({startedAt:view.startedAt, endsAt:view.endsAt, killMs:view.killMs, monsterHp:view.monsterHp,
   travelMs:view.travelMs, kills:view.plannedKills, stonesPerKill:view.stonesPerKill, zoneId:view.zoneId, zoneName:view.zoneName,
   tier:view.tier, outcome:view.outcome, done:view.done});

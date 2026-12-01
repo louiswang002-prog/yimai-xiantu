@@ -17,7 +17,9 @@ export function loadAdventure() {
       maps.set(zone.id + ':' + tier, {zoneId:zone.id, tier, minRealm:(tier - 1) * 3, name:zone.name + '·' + tier + '段'});
     }
   }
-  return {maps, zones:[...zones.values()].map(({id,name,minBand,feeMult,dailyLimit}) => ({id,name,minBand,feeMult,dailyLimit}))};
+  // 掉落倍率也给界面，用来写"常出 / 也出"的模糊介绍（不显示具体概率）
+  return {maps, zones:[...zones.values()].map(({id,name,minBand,feeMult,dailyLimit,seedMult,page,recipe,equipment,enhanceStone,material,fragmentMult}) =>
+    ({id,name,minBand,feeMult,dailyLimit,drops:{seeds:seedMult,pages:page,recipes:recipe,equipment,enhanceStones:enhanceStone,materials:material,fragments:fragmentMult}}))};
 }
 
 function parseRequest(request) {
@@ -139,6 +141,7 @@ export function adventureView(state, now) {
     mapId:run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, tier:run.tier,
     startedAt:run.startedAt, endsAt:run.endsAt, fee:run.fee,
     // 动画时间轴（adventure-scene.js）：每杀用时、其中赶路用时、本场计划击杀、每杀灵石
+    monsterHp:adventureTerms(run.tier).health,   // 妖兽真实血量：每杀的战斗段打掉这么多
     killMs:run.killMs, travelMs:run.travelMs ?? Math.min(config.travelSeconds * 1000, run.killMs * .3), plannedKills:run.kills, stonesPerKill:run.stonesPerKill,
     kills:now >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs)),
     outcome:now >= run.endsAt ? run.outcome : null};

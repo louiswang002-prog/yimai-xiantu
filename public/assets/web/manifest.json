@@ -1174,5 +1174,25 @@
  "login_bg": {
   "src": "assets/web/login_bg.webp",
   "asp": 1.011111111111111
+ },
+ "zone_mountain": {
+  "src": "assets/web/zone_mountain.webp",
+  "asp": 0.5714285714285714
+ },
+ "zone_valley": {
+  "src": "assets/web/zone_valley.webp",
+  "asp": 0.5714285714285714
+ },
+ "zone_ruins": {
+  "src": "assets/web/zone_ruins.webp",
+  "asp": 0.5714285714285714
+ },
+ "zone_cave": {
+  "src": "assets/web/zone_cave.webp",
+  "asp": 0.5714285714285714
+ },
+ "zone_secret": {
+  "src": "assets/web/zone_secret.webp",
+  "asp": 0.5714285714285714
  }
 }

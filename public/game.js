@@ -177,14 +177,15 @@ function openInstall() {
 }
 // 面板：sheet_panel 九宫格拉伸，可滚动内容区
 function sheet(top, h, title, sub) {
+  h += 40;   // 标题整体下移，避开顶部花饰
   const mask = div(0, 0, W, H, {background: 'rgba(0,0,0,.45)', zIndex: 20}); mask.onclick = () => mask.remove();
   const box = div(45, top, 1080, h, {boxSizing: 'border-box', borderStyle: 'solid', borderWidth: '140px 170px',
     borderImage: `url(${ART.sheet_panel.src}) 140 170 fill / 140px 170px stretch`});
   box.onclick = e => e.stopPropagation();
   const panel = div(45, top, 1080, h); panel.onclick = e => e.stopPropagation();
-  panel.append(text(title, 0, 78, 1080, 46, {}, 't gold'));
-  if (sub) panel.append(text(sub, 60, 138, 960, 28, {color: '#a9c0d6', whiteSpace: 'normal'}));
-  const body = el('div', 'scroll', {left: '60px', top: '190px', width: '960px', height: h - 260 + 'px'});
+  panel.append(text(title, 0, 104, 1080, 50, {}, 't gold'));
+  if (sub) panel.append(text(sub, 60, 172, 960, 30, {color: '#c4d4dc', whiteSpace: 'normal'}));
+  const body = el('div', 'scroll', {left: '60px', top: '230px', width: '960px', height: h - 300 + 'px'});
   panel.append(body); mask.append(box, panel); stage.append(mask);
   return {mask, body, close: () => mask.remove()};
 }
@@ -1040,6 +1041,16 @@ const DROP_TEXT = d => [d.seeds && `种子 ${d.seeds}`, d.manualPages && `残页
   d.materials && `妖材 ${d.materials}`, d.fragments?.length && `碎片 ${d.fragments.length}`, d.equipment?.length && `装备 ${d.equipment.length} 件`,
   d.recipes?.length && `丹方 ${d.recipes.map(id => recipeOf(id)?.name ?? id).join('、')}`, d.pills?.length && `丹药 ${d.pills.length}`,
   d.pity && '（极品保底触发）'].filter(Boolean).join(' · ');
+// 副本介绍（展示文案）与掉落提示：按 w04 各区掉落倍率比较，本区在全部副本里排前（≥ 最高值八成）算"多出"
+const ZONE_FLAVOR = {mountain: '群兽盘踞的连绵山岭，磨砺身手之地', valley: '灵气氤氲，遍地灵草', ruins: '残垣断柱间藏着前人的传承',
+  cave: '古仙坐化之所，法宝遗珍尚存', secret: '天地造化所钟，每日只开一次'};
+const DROP_NAMES = {equipment: '装备', recipes: '丹方', pages: '功法残页', fragments: '功法碎片', enhanceStones: '强化石', seeds: '灵草种子', materials: '妖材'};
+function zoneDrops(z, zones) {
+  const often = [], also = [];
+  for (const [k, n] of Object.entries(DROP_NAMES)) { const v = z.drops?.[k] ?? 0; if (!v) continue;
+    (v >= .8 * Math.max(...zones.map(x => x.drops?.[k] ?? 0)) ? often : also).push(n); }
+  return often.length ? '多出 ' + often.join('、') + (also.length ? ' 等' : '') : '也出 ' + also.slice(0, 3).join('、') + ' 等';
+}
 SCREENS.adventure = {
   seal: '历练', mode: 'start', tier: null, exitArm: false,
   build() {
@@ -1065,8 +1076,10 @@ SCREENS.adventure = {
         Object.assign(i.style, {position: 'absolute', left: '0px', top: '0px', height: '780px', width: 'auto'}); return i; }) : [])); }
     this.idle.style.display = 'none';
     const kills = run ? (t >= run.endsAt ? run.plannedKills : Math.min(run.plannedKills, Math.floor(Math.max(0, t - run.startedAt) / run.killMs))) : 0;
-    const key = [run?.startedAt, kills, run && Math.ceil(Math.max(0, run.endsAt - t) / 1000), this.mode, this.tier, this.zone, this.exitArm, S.revision].join();
-    if (key === this.key) return; this.key = key;
+    // 每秒只改数字，不重建面板（重建会让记录框和按钮一闪一闪）
+    if (this.dynT) this.dynT.textContent = run ? `击杀 ${kills} / ${run.plannedKills} · 灵石 +${fmtNum(kills * run.stonesPerKill)}` + (t >= run.endsAt ? '' : ` · 剩余 ${fmtTime(run.endsAt - t)}`) : '';
+    const key = [run?.startedAt, run && t >= run.endsAt, this.mode, this.tier, this.zone, this.exitArm, S.revision, JSON.stringify(S.adventureQueue?.queue ?? [])].join();
+    if (key === this.key) return; this.key = key; this.dynT = null;
     if (run && t >= run.endsAt && !this.pulled) { this.pulled = true; refresh(); }
     if (!run || t < run.endsAt) this.pulled = false;
     const P = this.panel; P.replaceChildren();
@@ -1076,21 +1089,21 @@ SCREENS.adventure = {
   pushLog(parts) {
     (this.logLines ??= []).push(parts); if (this.logLines.length > 30) this.logLines.shift();
     if (!this.logBox) return;
-    const row = el('div', null, {fontSize: '26px', lineHeight: '40px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', animation: 'fadein .3s'});
-    for (const p of parts) { if (p.icon && ART[p.icon]) { const ic = new Image(); ic.src = ART[p.icon].src; Object.assign(ic.style, {position: 'static', width: '34px', height: '34px', verticalAlign: '-8px', marginRight: '6px'}); row.append(ic); }
+    const row = el('div', null, {fontSize: '30px', lineHeight: '46px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', animation: 'fadein .4s ease-out', textShadow: '0 1px 3px #000'});
+    for (const p of parts) { if (p.icon && ART[p.icon]) { const ic = new Image(); ic.src = ART[p.icon].src; Object.assign(ic.style, {position: 'static', width: '40px', height: '40px', verticalAlign: '-10px', marginRight: '8px'}); row.append(ic); }
       if (p.t) row.append(el('span', null, {color: p.c, fontWeight: p.rare ? 700 : 400, textShadow: p.rare ? `0 0 8px ${p.c}` : 'none'}, p.t)); }
-    this.logBox.append(row); while (this.logBox.childElementCount > 8) this.logBox.firstChild.remove();
+    this.logBox.append(row); while (this.logBox.childElementCount > 7) this.logBox.firstChild.remove();
   },
   showRun(P, adv, kills, t) {
     const done = t >= adv.endsAt, q = S.adventureQueue ?? {queue: []};
-    P.append(text(`${adv.zoneName} · ${adv.tier}段`, 0, 70, 1080, 46, {}, 't gold'),
-      text(`击杀 ${kills} / ${adv.plannedKills} · 灵石 +${fmtNum(kills * adv.stonesPerKill)}` + (done ? '' : ` · 剩余 ${fmtTime(adv.endsAt - t)}`), 0, 134, 1080, 30, {color: '#cfe0d0'}));
+    P.append(text(`${adv.zoneName} · ${adv.tier}段`, 0, 96, 1080, 48, {}, 't gold'),
+      this.dynT = text(`击杀 ${kills} / ${adv.plannedKills} · 灵石 +${fmtNum(kills * adv.stonesPerKill)}` + (done ? '' : ` · 剩余 ${fmtTime(adv.endsAt - t)}`), 0, 156, 1080, 32, {color: '#e6efe2'}));
     // 战斗记录：施展了什么功法、打出多少、掉了什么（按品质着色）
     if (!this.logFrame) {
-      this.logFrame = div(110, 186, 860, 352, {borderRadius: '14px', background: 'rgba(2,10,14,.55)', boxShadow: 'inset 0 0 0 1px rgba(201,165,90,.45),inset 0 4px 14px rgba(0,0,0,.6)', overflow: 'hidden'});
+      this.logFrame = div(110, 206, 860, 336, {borderRadius: '14px', background: 'rgba(2,10,14,.55)', boxShadow: 'inset 0 0 0 1px rgba(201,165,90,.45),inset 0 4px 14px rgba(0,0,0,.6)', overflow: 'hidden'});
       this.logBox = el('div', 'abs', {left: '22px', right: '22px', bottom: '10px', fontFamily: 'XianSerif,serif'});
       this.logFrame.append(this.logBox);
-      for (const parts of (this.logLines ?? []).slice(-8)) { this.pushLog.call({logLines: [], logBox: this.logBox}, parts); }
+      for (const parts of (this.logLines ?? []).slice(-7)) { this.pushLog.call({logLines: [], logBox: this.logBox}, parts); }
       if (!this.logBox.childElementCount) this.pushLog([{t: combatStats().skills.length ? '修士出发，所学攻击功法会随机施展' : '还没学会攻击类功法，先用基础剑诀；合成功法后可在战斗中施展', c: '#8fa7a0'}]);
     }
     P.append(this.logFrame);
@@ -1099,33 +1112,41 @@ SCREENS.adventure = {
       this.exitArm = false; toast(await act(done ? 'claimAdventure' : 'exitAdventure')); this.key = ''; })),
       smallBtn('排 队', 570, 560, 340, () => (q.queue.length >= (q.queueMax ?? 2) || !q.queueOpen) ? toast(q.queueOpen ? '排队已满' : '今日排队场次已用完') : (this.mode = 'queue', this.key = '', this.update()),
         q.queue.length >= (q.queueMax ?? 2) || !q.queueOpen));
-    P.append(text(`排队 ${q.queue.length} / ${q.queueMax ?? 2}` + (q.queue.length ? '：' + q.queue.map(x => `${x.zoneName}${x.tier}段`).join('、') : '') + ` · 今日还可排 ${q.queueOpen ?? 0} 场`, 80, 660, 920, 26, {color: '#a9c0d6', whiteSpace: 'normal'}),
-      text('历练中攻击功法修炼加快 · 离开或下线也会继续打 · 掉落在结算时发放', 80, 708, 920, 24, {color: '#7f9890', whiteSpace: 'normal', lineHeight: '34px'}));
+    P.append(text(`排队 ${q.queue.length} / ${q.queueMax ?? 2}` + (q.queue.length ? '：' + q.queue.map(x => `${x.zoneName}${x.tier}段`).join('、') : '') + ` · 今日还可排 ${q.queueOpen ?? 0} 场`, 80, 660, 920, 28, {color: '#c4d4dc', whiteSpace: 'normal'}),
+      text('攻击越高打得越快 · 离开或下线也会继续打 · 掉落在结算时发放', 80, 708, 920, 26, {color: '#9fb3bd', whiteSpace: 'normal', lineHeight: '34px'}));
   },
   showPicker(P) {
     const queue = this.mode === 'queue', maps = FAC?.maps ?? [], zones = FAC?.zones ?? [];
     const open = maps.filter(m => S.realm >= m.minRealm), top = Math.max(1, ...open.map(m => m.tier));
     const tier = Math.min(this.tier ?? top, top);
     const free = Math.max(0, (FAC?.freeRuns ?? 0) - (S.adventureStarts ?? 0));
-    P.append(text(queue ? '排队下一场' : '选择历练之地', 0, 66, 1080, 44, {}, 't gold'),
-      text((free ? `新手前 ${free} 场免入场费 · ` : '') + '段位越高，妖兽越强、掉落越好', 0, 124, 1080, 26, {color: '#a9c0d6'}));
-    for (let i = 1; i <= top; i++) { const on = i === tier, c = tap(140 + (i - 1) * 118, 170, 104, 60, () => { this.tier = i; this.key = ''; this.update(); });
-      c.append(div(0, 0, 104, 60, {borderRadius: '30px', background: on ? 'linear-gradient(#f3d58a,#b8873a)' : 'rgba(10,30,40,.6)', border: '2px solid #c9a55a'}),
-        text(i + '段', 0, 12, 104, 30, {color: on ? '#3a2208' : '#e6efe2'})); P.append(c); }
+    P.append(text(queue ? '排队下一场' : '选择历练之地', 0, 96, 1080, 48, {}, 't gold'),
+      text((free ? `新手前 ${free} 场免入场费 · ` : '') + '段位越高，妖兽越强、掉落越好', 0, 156, 1080, 28, {color: '#c4d4dc'}));
+    for (let i = 1; i <= top; i++) { const on = i === tier, c = tap(540 - top * 59 + (i - 1) * 118, 204, 104, 58, () => { this.tier = i; this.key = ''; this.update(); });
+      c.append(div(0, 0, 104, 58, {borderRadius: '29px', background: on ? 'linear-gradient(#f3d58a,#b8873a)' : 'rgba(10,30,40,.6)', border: '2px solid #c9a55a'}),
+        text(i + '段', 0, 11, 104, 32, {color: on ? '#3a2208' : '#e6efe2'})); P.append(c); }
+    // 副本卡片：缩略图 + 名字 + 一句介绍 + 大概掉什么（只说"多出 / 也出"，不写概率）
+    const list = el('div', 'scroll', {left: '95px', top: '282px', width: '890px', height: queue ? '480px' : '520px'}); P.append(list);
+    const CH = 196; list.append(div(0, 0, 10, zones.length * CH));
     zones.forEach((z, i) => {
-      const m = maps.find(x => x.zoneId === z.id && x.tier === tier), y = 260 + i * 104, locked = !m || S.realm < m.minRealm || z.minBand > tier - 1;
-      const fee = m ? (S.adventureStarts ?? 0) < (FAC?.freeRuns ?? 0) ? 0 : m.fee : 0;
-      const on = (this.zone ?? 'mountain') === z.id;
-      const row = tap(110, y, 600, 92, () => { this.zone = z.id; this.key = ''; this.update(); });
-      P.append(row, div(110, y, 860, 92, {borderRadius: '14px', pointerEvents: 'none', background: locked ? 'rgba(0,0,0,.25)' : on ? 'rgba(40,90,90,.6)' : 'rgba(20,60,70,.45)', border: on ? '2px solid #f3d58a' : '1px solid rgba(201,165,90,.5)'}),
-        text(z.name, 140, y + 12, 300, 38, {textAlign: 'left', color: locked ? '#7d8a86' : '#ffe7a8'}, 't gold'),
-        text(locked ? `${z.minBand + 1}段起开放` : `入场 ${fmtNum(fee)} · 每杀 ${fmtNum(m.stonesPerKill)} 灵石${z.dailyLimit ? ` · 每日 ${z.dailyLimit} 次` : ''}`, 140, y + 56, 560, 24, {textAlign: 'left', color: '#a9c0d6'}));
-      if (!locked) P.append(smallBtn(queue ? '排 队' : '出 发', 740, y + 14, 210, () => run(async () => {
+      const m = maps.find(x => x.zoneId === z.id && x.tier === tier), y = i * CH, locked = !m || S.realm < m.minRealm || z.minBand > tier - 1;
+      const fee = m ? (S.adventureStarts ?? 0) < (FAC?.freeRuns ?? 0) ? 0 : m.fee : 0, on = (this.zone ?? 'mountain') === z.id;
+      const card = tap(0, y, 890, CH - 16, () => { this.zone = z.id; this.key = ''; this.update(); }, {borderRadius: '16px', overflow: 'hidden',
+        background: on ? 'linear-gradient(90deg, rgba(60,110,100,.75), rgba(20,50,60,.6))' : 'rgba(12,36,46,.62)', border: on ? '2px solid #f3d58a' : '1px solid rgba(201,165,90,.55)',
+        boxShadow: on ? '0 0 18px rgba(243,213,138,.35)' : 'none', filter: locked ? 'grayscale(.75) brightness(.7)' : 'none'});
+      card.append(img('zone_' + z.id, 10, 10, 270, 160, {borderRadius: '10px', objectFit: 'cover', boxShadow: '0 2px 8px rgba(0,0,0,.6)'}),
+        text(z.name, 300, 14, 360, 42, {textAlign: 'left'}, 't gold'),
+        text(ZONE_FLAVOR[z.id] ?? '', 300, 66, 420, 26, {textAlign: 'left', color: '#dfe8e2'}),
+        text(zoneDrops(z, zones), 300, 104, 570, 26, {textAlign: 'left', color: '#ffe08a', overflow: 'hidden', textOverflow: 'ellipsis'}),
+        text(locked ? `${z.minBand + 1}段起开放` : `入场 ${fee ? fmtNum(fee) + ' 灵石' : '免费'} · 每杀 ${fmtNum(m.stonesPerKill)} 灵石${z.dailyLimit ? ` · 每日 ${z.dailyLimit} 次` : ''}`,
+          300, 142, 400, 24, {textAlign: 'left', color: '#a9c0d6'}));
+      if (!locked) card.append(smallBtn(queue ? '排 队' : '出 发', 700, 22, 170, () => run(async () => {
         toast(await act(queue ? 'queueAdventure' : 'startAdventure', {zoneId: z.id, tier})); this.mode = 'start'; this.key = ''; })));
+      list.append(card);
     });
-    if (queue) P.append(smallBtn('返 回', 400, 790, 280, () => { this.mode = 'start'; this.key = ''; this.update(); }));
+    if (queue) P.append(smallBtn('返 回', 400, 780, 280, () => { this.mode = 'start'; this.key = ''; this.update(); }));
     else if (S.lastAdventure) P.append(text('上一场：击杀 ' + S.lastAdventure.kills + ` · 灵石 +${fmtNum(S.lastAdventure.earned)}` + (DROP_TEXT(S.lastAdventure.drops ?? {}) ? ' · ' + DROP_TEXT(S.lastAdventure.drops ?? {}) : ''),
-      110, 790, 860, 24, {color: '#a9c0d6', whiteSpace: 'normal', lineHeight: '32px'}));
+      110, 812, 860, 24, {color: '#a9c0d6', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}));
   },
 };
 
@@ -1326,10 +1347,10 @@ function welcomeBack() {
   if (!lines.length) return;
   const gap = S.now - o.t, d = Math.floor(gap / 86400000), h = Math.floor(gap % 86400000 / 3600000), m = Math.floor(gap % 3600000 / 60000);
   const away = d ? `${d} 天${h ? h + ' 小时' : ''}` : h ? `${h} 小时${m ? m + ' 分' : ''}` : `${m} 分钟`;
-  const sh = sheet(760, 520 + lines.length * 110, '离开这段时间', `你离开了 ${away}，洞府一直在运转`);
-  lines.forEach(([k, v], i) => sh.body.append(text(k, 40, i * 110 + 20, 160, 40, {textAlign: 'left'}, 't gold'),
-    text(v, 200, i * 110 + 24, 740, 30, {textAlign: 'left', whiteSpace: 'normal', lineHeight: '40px', color: '#e6efe2'})));
-  sh.body.append(smallBtn('知道了', 330, lines.length * 110 + 50, 300, () => sh.close()));
+  const sh = sheet(Math.max(560, (H - 470 - lines.length * 124) / 2 - 60), 430 + lines.length * 124, '离开这段时间', `你离开了 ${away}，洞府一直在运转`);
+  lines.forEach(([k, v], i) => sh.body.append(text(k, 50, i * 124 + 26, 170, 46, {textAlign: 'left'}, 't gold'),
+    text(v, 220, i * 124 + 30, 720, 34, {textAlign: 'left', whiteSpace: 'normal', lineHeight: '46px', color: '#f1ead6'})));
+  sh.body.append(smallBtn('知道了', 330, lines.length * 124 + 40, 300, () => sh.close()));
 }
 
 // ---------- 启动 ----------
