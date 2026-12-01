@@ -1,17 +1,71 @@
 {
-  "plotsByRealm": [3, 5, 7, 9],
-  "seedTierByRealm": [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7],
+  "plotsByRealm": [
+    3,
+    5,
+    7,
+    9
+  ],
+  "seedTierByRealm": [
+    1,
+    1,
+    1,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3,
+    4,
+    4,
+    4,
+    5,
+    5,
+    5,
+    6,
+    6,
+    6,
+    7,
+    7,
+    7
+  ],
   "seedsPerPlot": 1,
   "seedChoice": "random",
   "_seedChoice": "player：播种时玩家传 herbId 自选本段品种；random：一律随机。2026-11-29 夜 Claude 改回 random：跟随 Muse 第 10 批新正式基线 P3（sow_random），随机开出品种更有期待感。player 分支代码保留，可随时切回",
   "yieldPerSeed": 10,
   "years": [
-    {"key": "bainian", "year": 100, "growthMultiplier": 1},
-    {"key": "qiannian", "year": 1000, "growthMultiplier": 1.5},
-    {"key": "wannian", "year": 10000, "growthMultiplier": 2}
+    {
+      "key": "bainian",
+      "year": 100,
+      "growthMultiplier": 1
+    },
+    {
+      "key": "qiannian",
+      "year": 1000,
+      "growthMultiplier": 1.5
+    },
+    {
+      "key": "wannian",
+      "year": 10000,
+      "growthMultiplier": 2
+    }
   ],
-  "harvestFate": {"chance": 0.01, "doubleYieldChance": 0.5, "yieldMultiplier": 2, "qualitySteps": 1},
-  "fieldLevelThresholds": [800, 2000, 3600, 5600, 8000, 11000, 14500, 18500, 23000],
+  "harvestFate": {
+    "chance": 0.01,
+    "doubleYieldChance": 0.5,
+    "yieldMultiplier": 2,
+    "qualitySteps": 1
+  },
+  "fieldLevelThresholds": [
+    800,
+    2000,
+    3600,
+    5600,
+    8000,
+    11000,
+    14500,
+    18500,
+    23000
+  ],
   "fieldLevelEffects": {
     "maxLevel": 10,
     "growthSpeedPerLevel": 0.01,
@@ -19,20 +73,66 @@
     "maintenanceDiscountPerLevel": 0.02
   },
   "maintenance": {
-    "dailyPerPlotByTier": [5, 20, 80, 400, 2000, 8000, 30000],
+    "dailyPerPlotByTier": [
+      5,
+      20,
+      80,
+      400,
+      2000,
+      8000,
+      30000
+    ],
     "insufficientFundsPolicy": "暂停"
   },
-  "inventory": {"perSpeciesLimit": 999, "overflowPolicy": "暂停"},
+  "inventory": {
+    "perSpeciesLimit": 999,
+    "overflowPolicy": "暂停"
+  },
   "quality": {
     "baseScore": 100,
     "growthScoreCap": 150,
-    "careBonus": {"water": 15, "fertilize": 20, "weed": 15},
+    "careBonus": {
+      "water": 15,
+      "fertilize": 20,
+      "weed": 15
+    },
     "levels": [
-      {"name": "凡", "minimumScore": 0},
-      {"name": "灵", "minimumScore": 90},
-      {"name": "仙", "minimumScore": 120},
-      {"name": "神", "minimumScore": 150},
-      {"name": "道", "minimumScore": 180, "chance": 0.5}
+      {
+        "name": "凡",
+        "minimumScore": 0
+      },
+      {
+        "name": "灵",
+        "minimumScore": 90
+      },
+      {
+        "name": "仙",
+        "minimumScore": 120
+      },
+      {
+        "name": "神",
+        "minimumScore": 150
+      },
+      {
+        "name": "道",
+        "minimumScore": 180,
+        "chance": 0.5
+      }
     ]
+  },
+  "careEvents": {
+    "water": [
+      0,
+      0.3
+    ],
+    "weed": [
+      0.25,
+      0.6
+    ],
+    "fertilize": [
+      0.45,
+      0.85
+    ],
+    "_note": "Claude 2026-12-01（Louis 要求照料随机出现）：每块灵田种下时，服务器按随机数决定干旱(浇水)、虫害(除虫)、缺肥(施肥)各在生长进度的哪个区间出现；出现后一直等到处理，处理照样加 quality.careBonus，不影响产量。区间是表现用暂定值，待 Muse 确认。"
   }
 }

@@ -144,6 +144,49 @@ function shellUpdate() {
   SH.lvl.textContent = String(S.realm + 1);
   if (S.name) SH.nameT.textContent = S.name;
 }
+// 每个页面右上角的「玄机」小标志：点开看这里是做什么的、怎么玩、藏着什么惊喜（第一次没看过时会发光）
+const INFO = {
+  home: ['洞府', '你在修仙界的根基。各处设施都在这里：灵田种草、丹房炼丹、坊市买卖、营造扩建、灵脉蓄气、门庭收徒。',
+    ['点岛屿进入对应设施', '离线时洞府照常运转，回来会告诉你这段时间发生了什么'], '洞府越大，能收的弟子越多；境界越高，能扩建得越高。'],
+  field: ['灵田', '种下灵草种子，等它长成。灵草是炼丹的主料，也能拿去坊市卖灵石。',
+    ['种子随机长出百年、千年或万年灵草，年份越高越珍贵', '生长中会随机缺水、起虫、缺肥，及时照料品质就高（凡 → 灵 → 仙 → 神 → 道）', '收获得越多，灵田等级越高：长得更快、产得更多、养护费更低'],
+    '每次收获都有一丝机缘：可能产量翻倍，也可能品质再升一档。道品灵草要靠运气才出得来。'],
+  alchemy: ['丹房', '用灵草按丹方炼丹。丹药能加修为、回灵气、提升悟性，或帮你冲破境界瓶颈。',
+    ['丹方开局送几张，更多的靠历练掉落', '灵草年份和品质越好，炼出的丹越好', '丹炉用得越久等级越高'], '有些丹方极为稀有，只在高段历练里偶然掉落；打得够多，总会遇上一张。'],
+  market: ['坊市', '买种子、卖灵草的地方。', ['货架上的种子每天限购', '每天前若干株灵草原价收购，之后只给一成价'], '把万年、高品质的灵草留着炼丹，往往比卖掉更划算。'],
+  build: ['营造', '扩建洞府。每扩一级，多一座建筑，门庭也能多收弟子。', ['扩建花灵石，越往上越贵', '能扩到多高取决于你的境界'], '建筑一座座亮起来，洞府会越来越气派。'],
+  vein: ['灵脉', '洞府地下的灵脉，决定你能存多少灵气、回得多快。', ['突破境界要消耗灵气', '灵脉等级越高，灵气上限越高、恢复越快', '灵脉等级受境界限制'], '灵气不够时别硬等，先把灵脉升上去。'],
+  gate: ['门庭', '收弟子、派弟子外出办事，带回灵石和种子。', ['每天可招募一名弟子，资质随机', '派遣几个时辰后回来领赏', '资质越好，带回的越多'],
+    '资质从凡骨、灵根、地灵根到天灵根，天灵根可遇不可求。'],
+  cultivate: ['修炼', '吐纳不停，修为自己会涨；修为够了就能突破，层数、境界越来越高。',
+    ['离线也在吐纳，只是慢一些', '突破要消耗灵气，有几率失败，失败会掉一点修为', '大境界突破可以服丹提高成功率'], '每突破一个大境界，攻防气血大涨，也能进更高段的历练和灵田。'],
+  adventure: ['历练', '出门打妖兽，赚灵石、装备、丹方、功法残页、强化石。',
+    ['每个副本掉的东西侧重不同，卡片上写着"多出"什么', '攻击越高打得越快；打不过会战败，已打的照样结算', '离开、下线也会继续打，最多能排队两场'], '天地秘境每天只开一次，机缘最盛；稀有掉落出现时战斗记录会金光一闪。'],
+  gongfa: ['功法', '修炼功法能全面提升属性。', ['历练掉功法残页，攒够 10 张合成一部随机功法', '功法会自己慢慢修炼，越修越强', '攻击类功法在历练中会被施展，修得更快'], '功法有凡、良、精、灵、玄、地、天、仙、神多个品级，越高越难得。'],
+  ring: ['储物戒', '你所有的东西都在这里：装备、材料、灵草、丹药、种子。', ['点装备直接和身上的比一比，可换上或回收', '回收装备得洗练石，用来洗练词条'], '同一件装备，品阶越高词条越好，洗练能把词条洗到更高。'],
+  profile: ['人物', '你的修士：四件装备、属性和战力。', ['强化等级跟着部位走，换新装备不浪费', '洗练可以重掷装备词条', '点储物戒里的装备可以直接对比'], '战力决定你能打多高段的历练。'],
+};
+function infoBadge(name) {
+  const info = INFO[name]; if (!info) return null;
+  let seen = false; try { seen = localStorage.getItem('yimai-info-' + name) === '1'; } catch {}
+  const b = tap(684, 352, 76, 76, () => { try { localStorage.setItem('yimai-info-' + name, '1'); } catch {} b.classList.remove('fresh'); openInfo(info); });
+  b.className = 'tap ibadge' + (seen ? '' : ' fresh');
+  b.append(el('div', 'ibadge-in', null, '玄'));
+  return b;
+}
+function openInfo([title, what, how, surprise]) {
+  const lines = how.length;
+  const sh = sheet(Math.max(520, (H - 820 - lines * 70) / 2 - 80), 760 + lines * 70, title, what);
+  const B = sh.body;
+  B.append(text('怎么玩', 0, 0, 960, 36, {}, 't gold'));
+  how.forEach((h, i) => B.append(el('div', 'abs', {left: '60px', top: 62 + i * 70 + 'px', width: '16px', height: '16px', transform: 'rotate(45deg)', background: '#d6b46c', boxShadow: '0 0 8px #d6b46c'}),
+    text(h, 96, 48 + i * 70, 840, 30, {textAlign: 'left', whiteSpace: 'normal', lineHeight: '40px', color: '#f1ead6'})));
+  const y = 70 + lines * 70;
+  B.append(div(40, y, 880, 150, {borderRadius: '16px', background: 'linear-gradient(90deg, rgba(120,80,20,.35), rgba(60,40,10,.15))', border: '1px solid rgba(255,214,140,.45)'}),
+    text('✦ 惊喜', 70, y + 16, 300, 32, {textAlign: 'left', color: '#ffd27a', fontWeight: 700}),
+    text(surprise, 70, y + 60, 820, 28, {textAlign: 'left', whiteSpace: 'normal', lineHeight: '38px', color: '#ffe7b8'}),
+    smallBtn('知道了', 330, y + 190, 300, () => sh.close()));
+}
 const SCREENS = {};
 function show(name) {
   stage.replaceChildren(); clearInterval(show.timer);
@@ -153,6 +196,7 @@ function show(name) {
   SH = buildShell(stage, img, el, ASP, {seal: current.seal, tab, name: S?.name ?? '凌云子', onInstall: isStandalone() ? null : openInstall,
     back: current.back ? () => show(current.back) : null,
     onTab: i => show(['home', 'cultivate', 'adventure', 'gongfa', 'profile'][i])});
+  const ib = infoBadge(name); if (ib) stage.append(ib);
   toastEl = el('div', 'toast t'); stage.append(toastEl);
   shellUpdate(); current.update?.();
   show.timer = setInterval(() => { current.tick?.(); guide(); }, 1000);
@@ -196,7 +240,9 @@ const mist = (top, dur, op, flip) => { const m = el('div', 'mistr', {top: top + 
 
 // ---------- 灵田的共用判断 ----------
 const plotStage = p => { const t = (now() - p.plantedAt) / (p.readyAt - p.plantedAt); return t >= 1 ? 4 : t >= .6 ? 3 : t >= .3 ? 2 : t >= .1 ? 1 : 0; };
-const needOf = p => ['water', 'weed', 'fertilize'].find(c => !p.care.includes(c) && (c !== 'weed' || plotStage(p) >= 2));
+// 照料是否到了：新种的田由服务器随机定好干旱 / 虫害 / 缺肥出现的时刻（p.events）；老田沿用旧规则
+const careDue = (p, c) => p.events ? (p.events.find(e => e.kind === c)?.at ?? Infinity) <= now() : (c !== 'weed' || plotStage(p) >= 2);
+const needOf = p => ['water', 'weed', 'fertilize'].find(c => !p.care.includes(c) && careDue(p, c));
 // 有单独插画的灵草用自己的图（herb_011… 到了自动生效）；还没画的先用通用灵苗，别冒充成青芝草
 const herbKeyOf = id => { const k = 'herb_' + String(Number(String(id ?? '').slice(-3)) || 0).padStart(3, '0'); return ART[k] ? k : 'stage_seedling'; };
 const fieldBusy = () => S && S.plots.slice(0, S.unlocked).some(p => p && (plotStage(p) === 4 || needOf(p)));
@@ -314,8 +360,8 @@ SCREENS.field = {
       g.append(img('nameplate', s.w / 2 - nw / 2, s.h - nh * .55, nw, nh), text('空闲 · 点此播种', 0, s.h - nh * .55 + nh * .14, s.w, nh * .45));
       return cell; }
     const st = plotStage(p), ripe = st === 4, T = tierOf(p.year), late = st >= 3;
-    if (p.care.includes('water')) g.append(img('soil_wet', 0, 0, s.w, s.h));
-    if (!p.care.includes('weed') && st >= 2) g.append(img('bugs', s.w * .15, s.h * .2, s.w * .7));
+    if (p.care.includes('water') || (p.events && !careDue(p, 'water'))) g.append(img('soil_wet', 0, 0, s.w, s.h));
+    if (!p.care.includes('weed') && careDue(p, 'weed') && st < 4) g.append(img('bugs', s.w * .15, s.h * .2, s.w * .7));
     const key = st === 0 ? 'stage_seed' : st === 1 ? 'stage_sprout' : st === 2 ? 'stage_seedling' : herbKeyOf(p.herbId), r = ASP[key];
     const k = st === 0 ? .42 * s.w : st === 1 ? .48 * s.w : (st === 2 ? .48 : st === 3 ? .62 : .8) * s.w / r;
     const base = s.h * (st >= 2 ? .58 : .52), top = base - k * r + (st === 0 ? k * r * .35 : 0), ph = k * r;
@@ -818,9 +864,8 @@ SCREENS.ring = {
     if (this.cat === 0) {
       const own = (S.storage?.equipment ?? []).filter(e => !e.worn && e.slot).map(e => ({key: e.id, n: 1, name: e.name, icon: gearIcon(e.slot, e.tier), grade: e.grade,
         title: e.name, sub: `${e.tier}阶 · ${GRADE_NAME[e.grade] ?? ''} · ${STAT_NAME[MAIN_KEY[e.slot]]} ${fmtStat(MAIN_KEY[e.slot], e.stats?.[MAIN_KEY[e.slot]] ?? 0)}`,
-        desc: (e.affixCap ? `词条 +${(e.affix * 100).toFixed(1)}%；` : '') + `回收得洗练石 ${e.recycleYield ?? 0}；换装在人物页`,
-        go: ['回 收', () => { if (this.confirm !== e.id) { this.confirm = e.id; return toast(`再点一次确认回收，得洗练石 ${e.recycleYield ?? 0}`); }
-          this.confirm = null; run(async () => toast(await act('recycle', {equipmentId: e.id}))); }]}));
+        desc: (e.affixCap ? `词条 +${(e.affix * 100).toFixed(1)}%；` : '') + '点开和身上的比一比，可直接换上或回收',
+        gear: e, go: ['对 比', () => gearCompare(e, () => { this.key = ''; this.update(); })]}));
       const pend = {}; for (const g of L.gear ?? []) { const k = `${g.slot}-${g.tier}-${g.grade}`; pend[k] = (pend[k] ?? 0) + 1; }
       return [...own, ...Object.entries(pend).map(([k, n]) => { const [slot, tier, grade] = k.split('-'); return {key: 'p' + k, n, icon: gearIcon(slot, +tier), grade: +grade,
         name: `${tier}阶${SLOT_NAME[slot]}`, title: `${tier}阶${GRADE_NAME[grade]}${SLOT_NAME[slot]}`, sub: '历练掉落 · 已记录', desc: '装备配置导入后自动转为可穿戴装备'}; })];
@@ -869,7 +914,7 @@ SCREENS.ring = {
     if (!this.sel || !items.some(x => x.key === this.sel)) this.sel = items[0]?.key ?? null;
     for (let i = 0; i < Math.max(16, Math.ceil(items.length / 4) * 4); i++) {
       const it = items[i], x = (i % 4) * (cs + gap), y = Math.floor(i / 4) * rh, sh = cs * ASP.item_slot;
-      const c = tap(x, y, cs, sh, () => { if (it) { this.sel = it.key; this.update(); } });
+      const c = tap(x, y, cs, sh, () => { if (it) { this.sel = it.key; this.update(); if (it.gear) gearCompare(it.gear, () => { this.key = ''; this.update(); }); } });
       c.append(img('item_slot', 0, 0, cs, sh));
       if (it) {
         if (it.grade != null) c.append(img('frame_g' + (it.grade + 1), -6, -4, cs + 12, (cs + 12) * ASP['frame_g' + (it.grade + 1)]));
@@ -890,6 +935,53 @@ SCREENS.ring = {
     if (it.go) this.detail.append(smallBtn(it.go[0], 690, 150, 220, it.go[1]));
   },
 };
+
+// 装备对比：不管在储物戒还是人物页，点一件装备就弹出来——左边身上穿的，右边这一件，逐项比属性、强化、词条、战力
+const STAT_ORDER = ['attack', 'defense', 'health', 'evasion'];
+const GRADE_COLOR = ['#e6e6e6', '#7be07b', '#6fb8ff', '#c78cff', '#ffad4a'];
+function gearCompare(e, after = () => {}) {
+  const st = S.storage ?? {}, slot = e.slot, name = SLOT_NAME[slot], main = MAIN_KEY[slot];
+  const worn = (st.equipment ?? []).find(x => x.slot === slot && x.worn), self = worn?.id === e.id, left = self ? null : worn;
+  const lv = st.enhance?.[slot]?.level ?? 0, debt = (st.debt ?? 0) + (st.owed ?? 0);
+  const keys = STAT_ORDER.filter(k => (e.stats?.[k] ?? 0) || (left?.stats?.[k] ?? 0));
+  const rows = [['品阶', g => `${g.tier}阶 ${GRADE_NAME[g.grade] ?? ''}`, null],
+    ['强化', () => lv ? `+${lv}` : '+0', null],
+    ...keys.map(k => [STAT_NAME[k], g => fmtStat(k, g.stats?.[k] ?? 0), g => g.stats?.[k] ?? 0, k]),
+    ['词条', g => g.affixCap ? `+${(g.affix * 100).toFixed(1)}%` : '无', g => g.affixCap ? g.affix : 0, 'affix'],
+    ['战力', g => fmtNum(g.power ?? 0), g => g.power ?? 0, 'power']];
+  const H0 = 680 + rows.length * 74;
+  const sh = sheet(Math.max(520, (H - H0 - 200) / 2), H0, self ? `${name} · 穿戴中` : `${name}对比`, self ? '强化等级跟着部位走，换装不浪费' : left ? '左边是身上穿的，右边是这一件' : `身上还没有${name}`);
+  const B = sh.body;
+  const card = (g, x, label, hl) => {
+    B.append(text(label, x, 0, 400, 28, {color: hl ? '#ffe08a' : '#a9c0d6'}));
+    if (!g) return B.append(div(x + 125, 48, 150, 150, {border: '2px dashed rgba(201,165,90,.5)', borderRadius: '18px'}), text('未穿戴', x, 104, 400, 32, {color: '#7f9890'}));
+    const fg = 'frame_g' + (g.grade + 1);
+    B.append(img('item_slot', x + 125, 44, 150, 150 * ASP.item_slot), img(fg, x + 120, 40, 160, 160 * ASP[fg]), img(gearIcon(slot, g.tier), x + 145, 62, 110, 120, {objectFit: 'contain'}),
+      text(g.name + (lv ? ` +${lv}` : ''), x, 212, 400, 36, {color: GRADE_COLOR[g.grade] ?? '#fff', fontWeight: 700}));
+  };
+  card(left, 0, '身上穿的', false); card(e, 560, self ? '穿戴中' : '这一件', true);
+  B.append(text('VS', 400, 104, 160, 44, {}, 't gold'));
+  rows.forEach(([label, show, val, k], i) => {
+    const y = 280 + i * 74;
+    B.append(div(0, y - 8, 960, 64, {background: i % 2 ? 'transparent' : 'rgba(255,255,255,.05)', borderRadius: '10px'}),
+      text(left ? show(left) : '—', 0, y, 380, 32, {textAlign: 'right', color: '#dfe8e2'}),
+      text(label, 400, y, 160, 30, {color: '#a9c0d6'}),
+      text(show(e), 580, y, 220, 32, {textAlign: 'left', color: '#fff4d6', fontWeight: 700}));
+    if (val && left) { const d = val(e) - val(left);
+      if (Math.abs(d) > 1e-9) B.append(text((d > 0 ? '▲ ' : '▼ ') + (k === 'affix' ? (Math.abs(d) * 100).toFixed(1) + '%' : k === 'power' ? fmtNum(Math.abs(d)) : fmtStat(k, Math.abs(d))),
+        790, y + 2, 170, 28, {textAlign: 'left', color: d > 0 ? '#7fe08a' : '#ff8a7a'})); }
+  });
+  const by = 300 + rows.length * 74;
+  if (self) {
+    B.append(smallBtn('强化 / 洗练', 300, by, 360, () => { sh.close(); SCREENS.profile.openSlot(slot, name); }));
+  } else {
+    const why = !e.wearable ? '境界不足，还穿不上' : e.downgrade ? '不能换成更低阶的' : null;
+    B.append(text(why ?? (e.swapDebt ? `换上需补差价 ${fmtNum(e.swapDebt)} 灵石（记账）` : debt ? `欠账 ${fmtNum(debt)}` : ''), 0, by - 46, 960, 26, {color: why ? '#ff8a7a' : '#ffd27a'}));
+    B.append(smallBtn('换 上', 140, by, 300, () => why ? toast(why) : run(async () => { toast(await act('equip', {equipmentId: e.id})); sh.close(); after(); }), !!why),
+      smallBtn('回 收', 520, by, 300, () => { if (gearCompare.arm !== e.id) { gearCompare.arm = e.id; return toast(`再点一次确认回收，得洗练石 ${e.recycleYield ?? 0}`); }
+        gearCompare.arm = null; run(async () => { toast(await act('recycle', {equipmentId: e.id})); sh.close(); after(); }); }));
+  }
+}
 
 // ======================================================================
 // 人物：立绘 + 四件装备 + 储物戒 / 功法入口 + 属性（境界属性 + 装备加成）
@@ -965,11 +1057,12 @@ SCREENS.profile = {
     sh.body.append(text(cands.length ? '储物戒里可换的' : '储物戒里没有其他' + name, 0, y, 960, 32, {}, 't gold')); y += 60;
     for (const e of cands) {
       gearRow(e, y);
+      sh.body.append(tap(0, y, 740, 160, () => { sh.close(); gearCompare(e, () => this.openSlot(slot, name)); }));
       const d = (e.stats?.[key] ?? 0) - (worn?.stats?.[key] ?? 0);
       if (worn) sh.body.append(img(d >= 0 ? 'arrow_up' : 'arrow_down', 600, y + 4, 30, null), text(fmtStat(key, Math.abs(d)), 636, y + 6, 160, 30, {textAlign: 'left', color: d >= 0 ? '#7fe08a' : '#ff8a7a'}));
       const why = !e.wearable ? '境界不足' : e.downgrade ? '不能换低阶' : null;
       sh.body.append(text(why ?? (e.swapDebt ? `补差价 ${fmtNum(e.swapDebt)}（记账）` : ''), 185, y + 132, 560, 24, {textAlign: 'left', color: why ? '#ff8a7a' : '#ffd27a'}),
-        smallBtn('换 上', 770, y + 40, 180, () => why ? toast(why) : run(async () => { toast(await act('equip', {equipmentId: e.id})); reopen(); }), !!why));
+        smallBtn('对 比', 770, y + 40, 180, () => { sh.close(); gearCompare(e, () => this.openSlot(slot, name)); }));
       y += 190;
     }
     sh.body.append(div(0, 0, 10, y + 40));

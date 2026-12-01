@@ -16,6 +16,8 @@ import {
 } from './w01-rules.mjs';
 import { createFarmRules, fieldBaseHours, fieldProgress, maxFieldPlots, unlockedPlots, seedChoice } from './farm-rules.mjs';
 import species from './species.json' with {type: 'json'};
+import herbRules from './w02/herbs.json' with {type: 'json'};
+const careEvents = herbRules.careEvents;
 const roll = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 const token = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), v => v.toString(16).padStart(2, '0')).join('');
 const digest = async value => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), v => v.toString(16).padStart(2, '0')).join('');
@@ -465,8 +467,16 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
               const fallbackPool = species[tier - 1];
               state.plots[index].herbName = fallbackPool[Math.floor(random() * fallbackPool.length)];
             }
+            const plot = state.plots[index], span = plot.readyAt - plot.plantedAt;
+            if (careEvents) plot.events = Object.entries(careEvents).filter(([k]) => !k.startsWith('_'))
+              .map(([kind,[a,b]]) => ({kind, at:plot.plantedAt + Math.round(span * (a + (b - a) * random()))}));
           }
-          else if (action === 'tend') tend(state, index, kind);
+          else if (action === 'tend') {
+            // 照料事件随机出现（w02 careEvents）：还没出现的不能提前做
+            const ev = state.plots[index]?.events?.find(e => e.kind === kind);
+            if (ev && ev.at > now) throw fail({water:'这块灵田还不缺水',weed:'这块灵田还没起虫',fertilize:'这块灵田还不缺肥'}[kind] ?? '还不需要照料');
+            tend(state, index, kind);
+          }
           else {
             const pool = species[state.plots[index]?.tier - 1];
             if (!pool) throw fail('尚未播种或已经收获');
