@@ -102,14 +102,29 @@ export function queueAdventure(state, catalog, request, now, random) {
   return '已排队，第 ' + queue.length + ' 场';
 }
 
+const killsAt = (run, at) => at >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(Math.max(0, Math.min(at, run.endsAt) - run.startedAt) / run.killMs));
+const mergeDrops = (a, b) => { const o = {...a}; for (const [k, v] of Object.entries(b)) o[k] = Array.isArray(v) ? [...(a[k] ?? []), ...v] : typeof v === 'number' ? (a[k] ?? 0) + v : v ?? a[k]; return o; };
+// 边打边发（Louis 2026-12-01：掉落直接进储物戒、显示在战斗记录里）：每杀倒下即发这一杀的掉落和灵石；结算时只补剩下的和极品保底
+export function trickleAdventure(state, catalog, at, pageId) {
+  const run = state.adventure; if (!run) return;
+  const kills = killsAt(run, at), from = run.grantedK ?? 0;
+  if (kills <= from) return;
+  const drops = grantLoot(state, catalog, run, kills, pageId, {from, pity:false});
+  const paid = Math.round(kills * run.stonesPerKill) - Math.round(from * run.stonesPerKill);
+  if (paid > 0) creditIncome(state, paid, Math.min(at, run.endsAt));
+  run.grantedK = kills;
+  run.dropsSoFar = mergeDrops(run.dropsSoFar ?? {}, drops);
+}
+
 function close(state, catalog, at, exit, pageId) {
   const run = state.adventure;
-  const elapsed = Math.max(0, Math.min(at, run.endsAt) - run.startedAt);
-  const kills = at >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs));
-  const earned = Math.round(kills * run.stonesPerKill);   // 每杀灵石可能是小数（节奏 ×3 后 ÷3），按整场取整
+  const kills = killsAt(run, at);
+  const earned = Math.round(kills * run.stonesPerKill);   // 每杀灵石可能是小数（节奏放大后），按整场取整
   if (!Number.isSafeInteger(earned) || !Number.isSafeInteger(state.spiritStones + earned)) throw new Error('历练余额异常');
-  const drops = grantLoot(state, catalog, run, kills, pageId);
-  creditIncome(state, earned, at);
+  const from = run.grantedK ?? 0;
+  const drops = mergeDrops(run.dropsSoFar ?? {}, grantLoot(state, catalog, run, kills, pageId, {from}));
+  const rest = earned - Math.round(from * run.stonesPerKill);
+  if (rest > 0) creditIncome(state, rest, at);
   const result = {mapId:run.zoneId + ':' + run.tier, zoneId:run.zoneId, tier:run.tier, startedAt:run.startedAt,
     endedAt:Math.min(at, run.endsAt), kills, earned, fee:run.fee, drops, outcome:exit && at < run.endsAt ? 'exit' : run.outcome};
   state.lastAdventure = result;
@@ -125,6 +140,7 @@ export function settleAdventures(state, now, catalog, pageId) {
   while (state.adventure && state.adventure.endsAt <= now && state.adventureQueue?.length) {
     close(state, catalog, state.adventure.endsAt, false, pageId);
   }
+  trickleAdventure(state, catalog, now, pageId);
 }
 
 export function finishAdventure(state, now, exit, catalog, pageId) {

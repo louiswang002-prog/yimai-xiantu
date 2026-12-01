@@ -225,7 +225,10 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     const kills = done ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs));
     const defeated = done && run.outcome === 'defeat';
     // 当前这一只：k = 第几只（从 0 起），t = 进入这一只的时间段多少秒
-    const killS = run.killMs / 1000, travelS = Math.min((run.travelMs ?? 0) / 1000, killS * .6), combatS = killS - travelS;
+    const killS = run.killMs / 1000, kIdx = Math.floor(elapsed / run.killMs);
+    // 遇敌间隔 5–10 秒随机（Louis 2026-12-01）；每只总用时仍是服务器的 killMs，留至少 1.2 秒交手
+    const baseTravel = (run.travelMs ?? 0) / 1000;
+    const travelS = baseTravel >= 5 && killS > 6.2 ? Math.min(killS - 1.2, 5 + 5 * rnd(kIdx, 3, 11)) : Math.min(baseTravel, killS * .6), combatS = killS - travelS;
     const ENTER = Math.min(.8, combatS * .2), DIE = Math.min(.7, combatS * .2), fightS = Math.max(.3, combatS - ENTER - DIE);
     const k = Math.floor(elapsed / run.killMs), t = (elapsed - k * run.killMs) / 1000;
     const resting = !done && k >= run.kills && run.outcome !== 'defeat';   // 本场击杀已满，等结算
@@ -313,6 +316,7 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
         const ev = (run.done ?? []).find(e => e.k === j), items = ev ? dropParts(ev) : [];
         if (items.some(x => x.rare)) floats.push({kind: 'stone', at: wall + .2, str: '稀有掉落！' + items.filter(x => x.rare).map(x => x.t).join('、')});
         log([{t: `击败 ${nm}`, c: '#e6d6a8'}, {t: '  战利品 ', c: '#9fb3bd'}, {t: `灵石 +${big(run.stonesPerKill)}`, c: '#ffe08a'}, ...items.flatMap(x => [{t: ' · ', c: '#6f8790'}, x])]);
+        if (items.length) floats.push({kind: 'loot', at: wall + .25, str: '获得 ' + items.map(x => x.t).join('、'), color: items.reduce((c, x) => x.rare ? x.c : c, items[0].c)});
       }
       lastKill = kills;
     }
@@ -344,9 +348,9 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
       text(`${big(heroFrac * heroMax)} / ${big(heroMax)}`, STAGE.heroX, by - 10, {size: 24, color: '#e8fff0'});
     }
 
-    floats = floats.filter(f => wall - f.at < (f.kind === 'skill' ? .7 : f.kind === 'dmg' || f.kind === 'hurt' ? 1.1 : 1.6));
+    floats = floats.filter(f => wall - f.at < (f.kind === 'skill' ? .7 : f.kind === 'dmg' || f.kind === 'hurt' ? 1.1 : f.kind === 'loot' ? 2.4 : 1.6));
     for (const f of floats) {
-      const a = Math.max(0, (wall - f.at) / (f.kind === 'skill' ? .7 : f.kind === 'dmg' || f.kind === 'hurt' ? 1.1 : 1.6));
+      const a = Math.max(0, (wall - f.at) / (f.kind === 'skill' ? .7 : f.kind === 'dmg' || f.kind === 'hurt' ? 1.1 : f.kind === 'loot' ? 2.4 : 1.6));
       if (f.kind === 'death') {
         centered(img.aura, STAGE.monsterX, STAGE.ground - 20, {scale: lerp(.4, 1.3, a), alpha: 1 - a, sx: 1.4});
         centered(img.hit, STAGE.monsterX, STAGE.ground - 150, {scale: lerp(.6, 1.4, a), alpha: Math.max(0, 1 - a * 1.8)});
@@ -362,6 +366,9 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
       } else if (f.kind === 'hurt') {
         const pop = a < .12 ? lerp(1.9, 1, a / .12) : 1;
         text(f.str, STAGE.heroX + f.dx, STAGE.ground - 330 - ease(a) * 120, {size: 52 * pop, weight: 900, grad: ['#ffd0c8', '#ff5a4a', '#c41f1f'], stroke: '#3a0606', alpha: a < .7 ? 1 : (1 - a) / .3});
+      } else if (f.kind === 'loot') {
+        const pop = a < .12 ? lerp(1.7, 1, a / .12) : 1;
+        text(f.str, W / 2, 230 - a * 40, {size: 48 * pop, weight: 900, color: f.color, glow: f.color, stroke: '#1a1206', alpha: a < .75 ? 1 : (1 - a) / .25});
       } else if (f.kind === 'heal') {
         text(f.str, STAGE.heroX, STAGE.ground - 330 - a * 100, {size: 46, weight: 900, grad: ['#e6ffe9', '#5fe08a'], stroke: '#06331a', alpha: 1 - a});
       } else if (f.kind === 'heroText') {

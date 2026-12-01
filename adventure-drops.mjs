@@ -59,12 +59,14 @@ export function rollLoot(state,catalog,plan,random) {
   return events;
 }
 
-export function grantLoot(state,catalog,run,kills,pageId) {
+// from：从第几杀开始发（之前的已在战斗中即时发过）；pity：是否做本场结束时的极品保底（只有结算时做）
+export function grantLoot(state,catalog,run,kills,pageId,{from = 0, pity: doPity = true} = {}) {
   const result = {seeds:0,manualPages:0,enhanceStones:0,materials:0,fragments:[],recipes:[],equipment:[],pills:[]};
   const loot = state.loot ??= {};
   const owned = new Set(state.unlockedRecipes ?? []);
   const stone = catalog.equipmentMaterials?.enhancementStone;
   for (const event of run.events ?? []) {
+    if (event.k < from) continue;
     if (event.k >= kills) break;
     result.seeds += event.seeds ?? 0;
     result.manualPages += event.pages ?? 0;
@@ -119,7 +121,7 @@ export function grantLoot(state,catalog,run,kills,pageId) {
   // 极品丹方保底（Muse 第 10 批 P3，epicPity.kills）：本场没得极品丹方就累加实际击杀数，够数后从未得的同段及以下极品丹方里给一张并清零；
   // 本场得了任意极品丹方即清零；池空时不给，计数停在上限
   const pity = config.epicPity;
-  if (pity?.kills > 0) {
+  if (doPity && pity?.kills > 0) {
     const isEpic = id => catalog.pills.get(catalog.recipes.get(id)?.pillId)?.grade === '极品';
     if (result.recipes.some(isEpic)) state.epicPity = 0;
     else {

@@ -1330,7 +1330,7 @@ SCREENS.adventure = {
       smallBtn('排 队', 570, 560, 340, () => (q.queue.length >= (q.queueMax ?? 2) || !q.queueOpen) ? toast(q.queueOpen ? '排队已满' : '今日排队场次已用完') : (this.mode = 'queue', this.key = '', this.update()),
         q.queue.length >= (q.queueMax ?? 2) || !q.queueOpen));
     P.append(text(`排队 ${q.queue.length} / ${q.queueMax ?? 2}` + (q.queue.length ? '：' + q.queue.map(x => `${x.zoneName}${x.tier}段`).join('、') : '') + ` · 今日还可排 ${q.queueOpen ?? 0} 场`, 80, 660, 920, 28, {color: '#c4d4dc', whiteSpace: 'normal'}),
-      text('攻击越高打得越快 · 离开或下线也会继续打 · 掉落在结算时发放', 80, 708, 920, 26, {color: '#9fb3bd', whiteSpace: 'normal', lineHeight: '34px'}));
+      text('攻击越高打得越快 · 离开或下线也会继续打 · 掉落即时放入储物戒', 80, 708, 920, 26, {color: '#9fb3bd', whiteSpace: 'normal', lineHeight: '34px'}));
   },
   showPicker(P) {
     const queue = this.mode === 'queue', maps = FAC?.maps ?? [], zones = FAC?.zones ?? [];
