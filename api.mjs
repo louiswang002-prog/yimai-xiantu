@@ -201,11 +201,22 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
   };
   const maxTier = Math.max(1, ...[...adventure.maps.values()].map(map => map.tier));
   const sql = () => { if (!db?.db) throw fail('账号服务未接入', 503); return db.db; };
+  // 新手礼：一把一阶凡品法剑并直接穿上（Louis 2026-12-01 玩家反馈"刚上来不出装备打不过"）。
+  // 裸装一段每只要 6 分多钟，一小时只能打 9 只；有这把剑约 2.5 分钟一只、能打满 20 只。只在线上开（options.starterKit），老号补发一次。
+  const giveStarterKit = state => {
+    if (!options.starterKit || state.starterKit) return;
+    state.starterKit = 1;
+    const r = ring(state), def = [...catalog.equipment.values()].find(d => d.slot === 'weapon' && d.tier === 1);
+    if (!def || r.worn.weapon) return;
+    if (!Object.hasOwn(r.gear, 'starter-weapon')) r.gear['starter-weapon'] = {definitionId:def.id, grade:0};
+    r.worn.weapon = 'starter-weapon';
+  };
   // 建一个新存档（和原 register 相同的开局），返回 key 的摘要 id
   const createSave = async (now, extra = {}) => {
     const state = initial(now);
     state.unlockedRecipes = starterRecipes(catalog);
     Object.assign(state, extra.state ?? {});
+    giveStarterKit(state);
     const id = await digest(token());
     await db.insert(id, {state, receipts:[], sessions:[], profile:extra.profile});
     return id;
@@ -429,6 +440,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       if (revision !== row.revision) throw fail('状态已更新，请重试', 409);
       const before = snapshot(state);
       advance(row.data,now);
+      giveStarterKit(state);
       let message = '';
       switch (action) {
         case 'tick':

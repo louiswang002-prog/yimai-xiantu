@@ -1015,6 +1015,15 @@ SCREENS.ring = {
   },
 };
 
+// 每个部位比身上更好的那件（按战力；能穿、不降阶、不用补差价）
+function bestGear() {
+  const eq = S.storage?.equipment ?? [], out = [];
+  for (const slot of Object.keys(SLOT_NAME)) {
+    const worn = eq.find(e => e.slot === slot && e.worn), cand = eq.filter(e => e.slot === slot && !e.worn && e.wearable && !e.downgrade && !e.swapDebt && (e.power ?? 0) > (worn?.power ?? 0));
+    if (cand.length) out.push(cand.reduce((a, b) => (b.power ?? 0) > (a.power ?? 0) ? b : a));
+  }
+  return out;
+}
 // 装备对比：不管在储物戒还是人物页，点一件装备就弹出来——左边身上穿的，右边这一件，逐项比属性、强化、词条、战力
 const STAT_ORDER = ['attack', 'defense', 'health', 'evasion'];
 const GRADE_COLOR = ['#e6e6e6', '#7be07b', '#6fb8ff', '#c78cff', '#ffad4a'];
@@ -1081,10 +1090,19 @@ SCREENS.profile = {
     this.dot = img('notify_dot', 150, 0, 44, 44, {display: 'none'}); this.ringBtn.append(this.dot);
     stage.append(this.realm = text('', 0, 1768, W, 34, {color: '#e6efe2', textShadow: '0 2px 6px #000'}), this.debt = img('icon_debt', 960, 1620, 130, 130, {display: 'none', transform: 'rotate(-12deg)'}));
     this.stats = div(105, 1830, 960, 300); stage.append(this.stats);
+    // 一键穿戴：每个部位换上储物戒里战力更高、能穿、不用补差价的那件
+    this.best = smallBtn('一键穿戴', 395, 1650, 380, () => run(async () => {
+      const list = bestGear(); if (!list.length) return toast('身上已经是最好的了');
+      for (const e of list) await act('equip', {equipmentId: e.id});
+      toast('已换上：' + list.map(e => e.name).join('、'));
+    }));
+    this.bestDot = div(745, 1650, 26, 26, {borderRadius: '13px', background: '#e0453a', border: '2px solid #ffe7a8', display: 'none'});
+    stage.append(this.best, this.bestDot);
     const lo = tap(960, 520, 180, 64, logout, {borderRadius: '32px', border: '2px solid rgba(214,180,108,.7)', background: 'rgba(8,16,30,.6)'});
     lo.append(text('退出登录', 0, 13, 180, 30, {color: '#e8cf91'})); stage.append(lo);
   },
   update() {
+    if (this.bestDot) this.bestDot.style.display = bestGear().length ? '' : 'none';
     if (!this.stats) return;
     let seen = 0; try { seen = Number(localStorage.getItem('yimai-ring-seen') ?? 0); } catch {}
     this.dot.style.display = ringCount() > seen ? 'block' : 'none';

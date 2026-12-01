@@ -11,7 +11,7 @@ export class GameStore extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     for (const statement of SCHEMA.split(';').map(x => x.trim()).filter(Boolean)) ctx.storage.sql.exec(statement);
-    this.api = createHandler(repository(sqlAdapter(ctx.storage.sql)), Date.now, undefined, {config: loadMuseCatalog(), adminPassword: env.ADMIN_PASSWORD ?? '', openRegister: false});
+    this.api = createHandler(repository(sqlAdapter(ctx.storage.sql)), Date.now, undefined, {config: loadMuseCatalog(), adminPassword: env.ADMIN_PASSWORD ?? '', openRegister: false, starterKit: true});
   }
   fetch(request) { return this.api(request); }
 }
