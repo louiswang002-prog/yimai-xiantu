@@ -1,5 +1,5 @@
-// 一脉仙途 历练动画（W-04 配套）。纯展示：时间轴完全由服务器给的 startedAt / killMs / kills 推出，
-// 玩家离开再回来按当前时间接着演，和真实击杀数永远对得上。坐标用 3 倍设计画布 1170 × 780（见美术任务书 §3）。
+// 一脉仙途 历练动画（W-04 配套）。纯展示：顶部击杀数与灵石按服务器给的 startedAt / killMs / kills 推出；
+// 画面上每 5 秒一波妖兽只是节奏表现，不影响收益。坐标用 3 倍设计画布 1170 × 780（见美术任务书 §3）。
 export const STAGE = {w:1170, h:780, ground:660, heroX:330, monsterX:840};
 
 // 每个历练区的背景目录与怪物（按击杀序号轮换）。没有素材的区先用妖兽山脉。
@@ -32,7 +32,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export function createAdventureScene(canvas, img, getRun, clock = () => Date.now()) {
   const ctx = canvas.getContext('2d');
   const W = STAGE.w, H = STAGE.h;
-  let wall0 = performance.now(), floats = [], lastKill = -1, lastSwing = -1;
+  let wall0 = performance.now(), floats = [], lastKill = -1, fired = new Set();
+  const once = key => fired.has(key) ? false : (fired.add(key), fired.size > 200 && fired.delete(fired.values().next().value), true);
 
   function tile(image, offset, y = 0) {
     // 左右镜像拼接成无缝长条：A | 翻转A | A …，素材两端不用手工接缝
@@ -111,6 +112,42 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     text(`灵石 +${(kills * run.stonesPerKill).toLocaleString()}`, W - 36, 86, {size: 28, align: 'right', color: '#bfe8ff'});
   }
 
+  // 画面节奏与收益分开：每 ENC 毫秒遇一波妖兽（纯表现）；顶部击杀数与灵石仍按服务器的真实击杀走
+  const ENC = 5000, ENTER = .7, DIE = .6;
+  // 妖兽类型（第一版按出场序号轮换；以后可在怪物表里配）：快攻 / 肉盾 / 闪避 / 群怪
+  const TYPES = {
+    fast: {label: '疾', fight: 2.2, swing: .45, scale: .95},
+    tank: {label: '坚', fight: 3.3, swing: .8, scale: 1.15},
+    evade: {label: '幻', fight: 2.8, swing: .55, scale: 1, miss: true},
+    swarm: {label: '群', fight: 3.0, swing: .5, scale: .68, count: 3},
+  };
+  const TYPE_ORDER = ['fast', 'tank', 'evade', 'swarm'];
+  const SKILLS = [{n: '剑气', c: '#9ff3ff'}, {n: '雷击', c: '#d9c2ff'}, {n: '火焰', c: '#ffb15a'}, {n: '冰封', c: '#a8dcff'}];
+
+  function skillFx(kind, x, y, a) {   // a: 0→1
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    if (kind === 0) {   // 剑气：三道新月弧飞过
+      for (let k = 0; k < 3; k++) { const px = lerp(STAGE.heroX + 120, x + 40, ease(a + k * .08)); ctx.globalAlpha = (1 - a) * .9;
+        ctx.strokeStyle = '#9ff3ff'; ctx.lineWidth = 14 - k * 3; ctx.shadowColor = '#9ff3ff'; ctx.shadowBlur = 30;
+        ctx.beginPath(); ctx.arc(px, y - 40 + k * 40, 90, -1.1, 1.1); ctx.stroke(); }
+    } else if (kind === 1) {   // 雷击：从天而降的折线闪电
+      ctx.globalAlpha = a < .5 ? 1 : (1 - a) * 2; ctx.strokeStyle = '#efe6ff'; ctx.shadowColor = '#b48cff'; ctx.shadowBlur = 40; ctx.lineWidth = 10;
+      ctx.beginPath(); let px = x, py = 0; ctx.moveTo(px, py);
+      for (let k = 1; k <= 7; k++) { py = y * k / 7; px = x + (k === 7 ? 0 : Math.sin(k * 12.9 + Math.floor(a * 8)) * 60); ctx.lineTo(px, py); } ctx.stroke();
+      ctx.globalAlpha *= .5; ctx.fillStyle = '#d9c2ff'; ctx.beginPath(); ctx.arc(x, y, 120 * a + 40, 0, 7); ctx.fill();
+    } else if (kind === 2) {   // 火焰：向外炸开的火球
+      for (let k = 0; k < 14; k++) { const ang = k / 14 * 6.283, r = 40 + a * 190; ctx.globalAlpha = (1 - a);
+        const g = ctx.createRadialGradient(x + Math.cos(ang) * r, y + Math.sin(ang) * r * .6, 0, x + Math.cos(ang) * r, y + Math.sin(ang) * r * .6, 46);
+        g.addColorStop(0, '#fff2b0'); g.addColorStop(.4, '#ff9a3a'); g.addColorStop(1, 'rgba(255,60,0,0)'); ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(x + Math.cos(ang) * r, y + Math.sin(ang) * r * .6, 46, 0, 7); ctx.fill(); }
+    } else {   // 冰封：冰晶围住妖兽
+      ctx.globalAlpha = a < .7 ? .9 : (1 - a) * 3; ctx.fillStyle = 'rgba(168,220,255,.85)'; ctx.shadowColor = '#bfe8ff'; ctx.shadowBlur = 24;
+      for (let k = 0; k < 8; k++) { const ang = k / 8 * 6.283, r = 150, cx = x + Math.cos(ang) * r, cy = y + Math.sin(ang) * r * .7, hgt = 60 + (k % 3) * 30;
+        ctx.beginPath(); ctx.moveTo(cx, cy - hgt * Math.min(1, a * 3)); ctx.lineTo(cx - 18, cy); ctx.lineTo(cx + 18, cy); ctx.closePath(); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+
   function frame() {
     const now = clock();
     const wall = (performance.now() - wall0) / 1000;
@@ -119,81 +156,92 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     if (!run) { requestAnimationFrame(frame); return; }
     const elapsed = Math.max(0, Math.min(now, run.endsAt) - run.startedAt);
     const done = now >= run.endsAt;
-    const killIdx = Math.floor(elapsed / run.killMs);
-    const kills = done ? run.kills : Math.min(run.kills, killIdx);
-    const within = elapsed - killIdx * run.killMs;
-    const fighting = !done && killIdx < run.kills && within >= run.travelMs;
-    const travelling = !done && killIdx < run.kills && !fighting;
-    const combatT = fighting ? (within - run.travelMs) / (run.killMs - run.travelMs) : 0;
+    const kills = done ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs));
     const defeated = done && run.outcome === 'defeat';
+    // 当前这一波
+    const enc = Math.floor(elapsed / ENC), t = (elapsed % ENC) / 1000;
+    const type = TYPES[TYPE_ORDER[(enc * 7 + 3) % TYPE_ORDER.length]];
+    const fightEnd = ENTER + type.fight, dieEnd = fightEnd + DIE;
+    const entering = !done && t < ENTER, fighting = !done && t >= ENTER && t < fightEnd, dying = !done && t >= fightEnd && t < dieEnd;
+    const travelling = !done && (entering || t >= dieEnd);
 
-    // 背景视差：只有赶路时滚动（墙钟驱动，和快进倍率无关）
     scroll.t += travelling ? (wall - scroll.last) : 0;
     scroll.last = wall;
-    // 按区取背景与怪物；旧调用方式（img.far / img.monster）照常可用
     const zone = img.zones?.[run.zoneId] ?? img.zones?.mountain ?? {far:img.far, mid:img.mid, ground:img.ground, fg:img.fg, monsters:[img.monster]};
     const pool = zone.bands?.[tierBand(run.tier ?? 1)] ?? zone.monsters;
-    const monsterOf = i => pool[((i % pool.length) + pool.length) % pool.length];
+    const monster = pool[((enc % pool.length) + pool.length) % pool.length];
     ctx.drawImage(zone.far, 0, 0, W, H);
     tile(zone.mid, scroll.t * 40);
     tile(zone.ground, scroll.t * 140);
 
-    // 怪物：战斗开始时从右侧滑入；死亡时淡出下沉
-    if (fighting) {
-      const enter = ease(combatT * 12);
-      const mx = lerp(W + 320, STAGE.monsterX, enter);
-      const hitAge = wall - lastSwing - .32;
-      const flash = hitAge > 0 && hitAge < .15 ? 1 - hitAge / .15 : 0;
-      const shake = flash ? Math.sin(wall * 90) * 8 : 0;
-      shadow(mx, 170);
-      sprite(monsterOf(killIdx), mx + shake, STAGE.ground, {sy: 1 + Math.sin(wall * 3) * .012, flash: flash * .8});
-      // 血条
-      const hp = 1 - combatT;
-      ctx.fillStyle = 'rgba(10,15,30,.7)';
-      ctx.fillRect(mx - 120, STAGE.ground - 330, 240, 16);
-      ctx.fillStyle = hp > .3 ? '#d24b4b' : '#ff7b3a';
-      ctx.fillRect(mx - 118, STAGE.ground - 328, 236 * hp, 12);
-    }
+    // 出手节奏：每 swing 秒一击；每第 3 击放一次功法技能
+    const swingN = fighting ? Math.floor((t - ENTER) / type.swing) : -1, swingAge = fighting ? (t - ENTER) % type.swing : 9;
+    const totalSwings = Math.max(1, Math.floor(type.fight / type.swing));
+    const missed = n => type.miss && n % 2 === 1;
+    const hitsSoFar = fighting ? Array.from({length: swingN + 1}, (_, n) => n).filter(n => !missed(n) && (n < swingN || swingAge > .25)).length : 0;
+    const totalHits = Array.from({length: totalSwings}, (_, n) => n).filter(n => !missed(n)).length;
+    const skillOn = fighting && swingN >= 0 && swingN % 3 === 2 && !missed(swingN);
 
-    // 刚击杀：记一次飘字和死亡特效
-    if (kills > lastKill) {
-      if (lastKill >= 0) {
-        floats.push({kind: 'death', at: wall, monster: monsterOf(kills - 1)});
-        floats.push({kind: 'text', at: wall, str: `+${run.stonesPerKill} 灵石`, color: '#bfe8ff'});
+    // 妖兽（群怪一次三只）
+    const count = type.count ?? 1, alive = dying ? 0 : count;
+    if (entering || fighting || dying) {
+      const enter = ease(t / ENTER), baseX = lerp(W + 320, STAGE.monsterX, enter);
+      const hitFlash = fighting && swingAge > .25 && swingAge < .4 && !missed(swingN) ? 1 : 0;
+      for (let k = 0; k < count; k++) {
+        const off = count > 1 ? (k - 1) * 150 : 0, fy = STAGE.ground + (count > 1 ? (k % 2) * 30 - 15 : 0);
+        // 群怪按血量依次倒下
+        const kDead = count > 1 && fighting && hitsSoFar / totalHits > (k + 1) / count;
+        if (kDead) continue;
+        const dodge = missed(swingN) && swingAge > .2 && swingAge < .5 ? Math.sin((swingAge - .2) / .3 * Math.PI) * 70 : 0;
+        const mx = baseX + off + dodge + (hitFlash ? Math.sin(wall * 90) * 8 : 0);
+        if (dying) { sprite(monster, mx, fy + (t - fightEnd) / DIE * 40, {scale: type.scale, alpha: Math.max(0, 1 - (t - fightEnd) / DIE * 2), flash: 1 - (t - fightEnd) / DIE}); continue; }
+        shadow(mx, 170 * type.scale);
+        sprite(monster, mx, fy, {scale: type.scale, sy: 1 + Math.sin(wall * (type === TYPES.fast ? 7 : 3)) * .015, flash: hitFlash * .8});
       }
+      if (!dying) {   // 血条 + 类型标记
+        const hp = fighting ? 1 - hitsSoFar / totalHits : 1, bx = baseX - 120, by = STAGE.ground - 330 * type.scale - 30;
+        ctx.fillStyle = 'rgba(10,15,30,.7)'; ctx.fillRect(bx, by, 240, 16);
+        ctx.fillStyle = hp > .3 ? '#d24b4b' : '#ff7b3a'; ctx.fillRect(bx + 2, by + 2, 236 * Math.max(0, hp), 12);
+        text(type.label + (count > 1 ? ' ×' + count : ''), bx - 30, by + 16, {size: 30, color: '#ffd27a'});
+      }
+      if (dying && once('d' + enc)) floats.push({kind: 'death', at: wall, monster, scale: type.scale});
+    }
+    if (fighting && missed(swingN) && swingAge > .2 && once('m' + enc + ':' + swingN)) floats.push({kind: 'text', at: wall, str: '闪避', color: '#c9d2dc'});
+    if (skillOn && once('s' + enc + ':' + swingN)) floats.push({kind: 'skill', at: wall, n: Math.floor(swingN / 3) % SKILLS.length});
+
+    // 真实击杀到账：顶部飘灵石
+    if (kills > lastKill) {
+      if (lastKill >= 0) floats.push({kind: 'stone', at: wall, str: `+${run.stonesPerKill.toLocaleString()} 灵石`});
       lastKill = kills;
     }
 
-    // 修士：赶路踏云浮动；战斗中每 1.4 秒出一剑
+    // 修士：赶路踏云；战斗中按节奏出手
     let hx = STAGE.heroX, hy = STAGE.ground, rot = 0;
     if (travelling) {
       const bob = Math.sin(wall * 2.2) * 8;
       hy -= 34 + bob;
       centered(img.cloud, hx + 10, STAGE.ground - 30 - bob, {scale: 1.15, alpha: .95});
-    } else {
-      shadow(hx, 90);
-      hy += Math.sin(wall * 2) * 2;
-    }
-    if (fighting && combatT > .06) {
-      const swing = Math.floor(wall / 1.4);
-      if (swing !== Math.floor((wall - 1 / 60) / 1.4)) lastSwing = wall;
-      const age = wall - lastSwing;
+    } else { shadow(hx, 90); hy += Math.sin(wall * 2) * 2; }
+    if (fighting && swingAge < .45) {
+      const age = swingAge;
       if (age < .3) { const k = Math.sin(age / .3 * Math.PI); hx += k * 40; rot = k * .08; }
-      if (age < .45) centered(img.slash, lerp(hx + 140, STAGE.monsterX - 40, ease(age / .45)), STAGE.ground - 190,
-        {scale: lerp(.5, .9, age / .45), alpha: 1 - age / .45, rot: -.12});
-      if (age > .3 && age < .6) centered(img.hit, STAGE.monsterX - 30, STAGE.ground - 160, {scale: lerp(.5, 1, (age - .3) / .3), alpha: 1 - (age - .3) / .3});
+      centered(img.slash, lerp(hx + 140, STAGE.monsterX - 40, ease(age / .45)), STAGE.ground - 190, {scale: lerp(.5, .9, age / .45), alpha: 1 - age / .45, rot: -.12});
+      if (age > .25 && !missed(swingN)) centered(img.hit, STAGE.monsterX - 30, STAGE.ground - 160, {scale: lerp(.5, 1, (age - .25) / .2), alpha: Math.max(0, 1 - (age - .25) / .2)});
     }
     if (defeated) { rot = -.25; hx -= 60; }
     sprite(img.hero, hx, hy, {rot, alpha: defeated ? .6 : 1});
 
-    // 特效与飘字
-    floats = floats.filter(f => wall - f.at < 1.6);
+    floats = floats.filter(f => wall - f.at < (f.kind === 'skill' ? .7 : 1.6));
     for (const f of floats) {
-      const a = (wall - f.at) / 1.6;
+      const a = (wall - f.at) / (f.kind === 'skill' ? .7 : 1.6);
       if (f.kind === 'death') {
-        sprite(f.monster, STAGE.monsterX, STAGE.ground + a * 40, {alpha: Math.max(0, 1 - a * 2.5), flash: 1 - a});
         centered(img.aura, STAGE.monsterX, STAGE.ground - 20, {scale: lerp(.4, 1.3, a), alpha: 1 - a, sx: 1.4});
         centered(img.hit, STAGE.monsterX, STAGE.ground - 150, {scale: lerp(.6, 1.4, a), alpha: Math.max(0, 1 - a * 1.8)});
+      } else if (f.kind === 'skill') {
+        skillFx(f.n, STAGE.monsterX, STAGE.ground - 170, a);
+        text(SKILLS[f.n].n, STAGE.monsterX, STAGE.ground - 400 - a * 40, {size: 48, color: SKILLS[f.n].c, alpha: 1 - a * a});
+      } else if (f.kind === 'stone') {
+        text(f.str, W / 2, 150 + a * -20, {size: 40, color: '#ffe08a', alpha: 1 - a});
       } else {
         text(f.str, STAGE.monsterX, STAGE.ground - 340 - a * 90, {size: 36, color: f.color, alpha: 1 - a});
       }
