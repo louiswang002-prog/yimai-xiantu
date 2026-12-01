@@ -88,7 +88,7 @@ th{color:var(--dim);font-weight:400;font-size:12px}
       <button id="install" class="ghost">＋ 添加桌面</button>
       <button id="out" class="ghost">退出</button>
     </div>
-    <div class="pillbar"><button data-tab="players" class="on">玩家</button><button data-tab="invites">邀请码</button></div>
+    <div class="pillbar"><button data-tab="players" class="on">玩家</button><button data-tab="invites">邀请码</button><button data-tab="chat">聊天</button></div>
   </header>
   <main>
     <section id="players">
@@ -115,6 +115,20 @@ th{color:var(--dim);font-weight:400;font-size:12px}
         <div class="row" style="margin-bottom:8px"><h3 class="grow" style="margin:0">全部邀请码</h3><select id="ifilter"><option value="all">全部</option><option value="free">未使用</option><option value="used">已注册</option><option value="revoked">已作废</option></select></div>
         <div id="itable"></div>
       </div>
+    </section>
+    <section id="chat" style="display:none">
+      <div class="panel">
+        <div class="row"><h3 class="grow" style="margin:0">世界频道</h3><span class="sub" id="chatstate"></span><button id="chaton">关闭频道</button></div>
+        <div class="sub" style="margin-top:6px">关掉后玩家看不到聊天、也发不了。消息保留 3 天。</div>
+      </div>
+      <div class="panel" id="mutepanel"><h3>禁言中</h3><div id="mutes"></div></div>
+      <div class="panel">
+        <h3>自定义屏蔽词</h3>
+        <div class="sub" style="margin-bottom:6px">一行一个，发出的消息里这些字会变成 *。常见脏话、广告、涉政词已经内置，这里只加额外的。</div>
+        <textarea id="words" rows="4" style="width:100%;box-sizing:border-box;background:#10151b;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:15px"></textarea>
+        <div class="row" style="margin-top:6px"><span class="grow"></span><button class="gold" id="savewords">保存屏蔽词</button></div>
+      </div>
+      <div class="panel"><h3>最近消息</h3><div id="cmsgs"></div></div>
     </section>
   </main>
 </div>
@@ -163,8 +177,9 @@ $('out').onclick = async () => { try { await api('admin-logout', {}); } catch {}
 
 document.querySelectorAll('.pillbar button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.pillbar button').forEach(x => x.classList.toggle('on', x === b));
-  $('players').style.display = b.dataset.tab === 'players' ? '' : 'none'; $('invites').style.display = b.dataset.tab === 'invites' ? '' : 'none';
+  for (const t of ['players', 'invites', 'chat']) $(t).style.display = b.dataset.tab === t ? '' : 'none';
   if (b.dataset.tab === 'invites') loadInvites();
+  if (b.dataset.tab === 'chat') loadChat();
 });
 
 async function loadPlayers() {
@@ -242,6 +257,33 @@ $('gen').onclick = async () => {
 };
 $('note').onkeydown = e => { if (e.key === 'Enter') $('gen').click(); };
 
+// 聊天：开关、删消息、禁言、屏蔽词
+let C = null;
+async function loadChat() { try { C = await api('admin-chat'); renderChat(); } catch (e) { if (token) toast(e.message); } }
+function renderChat() {
+  $('chatstate').innerHTML = C.on ? '<span class="ok">开启中</span>' : '<span class="red">已关闭</span>';
+  $('chaton').textContent = C.on ? '关闭频道' : '打开频道'; $('chaton').className = C.on ? 'ghost' : 'gold';
+  if (document.activeElement !== $('words')) $('words').value = C.words.join('\n');
+  $('mutes').innerHTML = C.mutes.length ? C.mutes.map(m => `<div class="row" style="padding:4px 0"><b class="grow">${esc(m.name)}</b><span class="sub">${m.until > serverNow + 365 * 864e5 ? '永久' : '到 ' + when(m.until)}</span><button class="ghost" data-unmute="${esc(m.pid)}">解除</button></div>`).join('') : '<div class="sub">没有人被禁言</div>';
+  $('cmsgs').innerHTML = C.msgs.length ? C.msgs.slice().reverse().map(m => `<div class="irow"${m.deleted ? ' style="opacity:.45"' : ''}>
+    <div class="row"><b class="grow">【${esc(m.realmName)}】${esc(m.name)}</b><span class="sub">${when(m.at)}</span></div>
+    <div>${esc(m.text)}${m.share ? ` <span class="tag">炫耀：${esc(m.share.name)}</span>` : ''}${m.deleted ? ' <span class="red">（已删除）</span>' : ''}</div>
+    <div class="row" style="margin-top:4px">${m.deleted ? '' : `<button class="ghost" data-del="${m.id}">删除</button>`}
+      <button class="ghost" data-mute="${esc(m.pid)}" data-name="${esc(m.name)}" data-min="60">禁言 1 小时</button>
+      <button class="ghost" data-mute="${esc(m.pid)}" data-name="${esc(m.name)}" data-min="1440">禁言 1 天</button>
+      <button class="ghost" data-mute="${esc(m.pid)}" data-name="${esc(m.name)}" data-min="-1">永久禁言</button></div></div>`).join('') : '<div class="empty">还没有人说话</div>';
+}
+$('chaton').onclick = async () => { if (C.on && !confirm('关闭世界频道？所有玩家都看不到也发不了。')) return; try { await api('admin-chat-on', {on: !C.on}); loadChat(); } catch (e) { toast(e.message); } };
+$('savewords').onclick = async () => { try { await api('admin-chat-words', {words: $('words').value.split(/\n/).map(w => w.trim()).filter(Boolean)}); toast('已保存'); $('words').blur(); loadChat(); } catch (e) { toast(e.message); } };
+$('chat').onclick = async e => {
+  const d = e.target.dataset;
+  try {
+    if (d.del && confirm('删除这条消息？')) { await api('admin-chat-del', {id: Number(d.del)}); toast('已删除'); loadChat(); }
+    if (d.mute && confirm(`禁言 ${d.name}？`)) { await api('admin-chat-mute', {pid: d.mute, minutes: Number(d.min), name: d.name}); toast('已禁言'); loadChat(); }
+    if (d.unmute) { await api('admin-chat-mute', {pid: d.unmute, minutes: 0}); toast('已解除'); loadChat(); }
+  } catch (err) { toast(err.message); }
+};
+
 // 添加桌面：安卓/电脑用系统安装弹窗；iPhone 给步骤说明；已从桌面打开时隐藏按钮
 let deferred = null;
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -251,7 +293,7 @@ $('install').onclick = async () => { if (deferred) { deferred.prompt(); deferred
 
 function start() {
   $('login').style.display = 'none'; $('app').style.display = 'block';
-  loadPlayers(); if (location.hash === '#invites') document.querySelector('[data-tab=invites]').click(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) loadPlayers(); }, 20000);
+  loadPlayers(); if (location.hash === '#invites') document.querySelector('[data-tab=invites]').click(); clearInterval(timer); timer = setInterval(() => { if (document.hidden) return; loadPlayers(); if ($('chat').style.display !== 'none') loadChat(); }, 20000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && token) loadPlayers(); });
 token ? start() : showLogin();

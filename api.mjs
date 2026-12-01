@@ -6,6 +6,7 @@ import { validateAlchemy, openFurnace, claimFurnace, usePill, debitPill, furnace
 import { loadCatalog, ring, ringView, wear, remove, addStack, enhance, recycle, refine, migrateLoot } from './inventory.mjs';
 import { readJson } from './request.mjs';
 import { checkinView, claimCheckin } from './checkin.mjs';
+import { chatStore, cleanText } from './chat-service.mjs';
 import { hashPassword, sameText, checkSignup, newInviteCode, limiter, playerSummary } from './account-service.mjs';
 import { serverDay, dayStartMs, adventureConfig, runFee, adventureTerms } from './adventure-rules.mjs';
 import {advanceSession, disconnect, reminderView, setReminders, acknowledgeReminder,
@@ -200,6 +201,32 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
     const rows = await db.db.prepare('SELECT id, at, data FROM core_lab_news WHERE at >= ? ORDER BY id DESC LIMIT 12').bind(now - NEWS_KEEP).all();
     return rows.reverse().map(r => ({id:r.id, at:r.at, ...JSON.parse(r.data)}));
   };
+  // 世界频道（chat-service.mjs）
+  const chat = chatStore(db?.db ?? null);
+  const chatView = (m, me) => ({id:m.id, at:m.at, name:m.name, realm:m.realm, realmName:m.realmName, text:m.text, share:m.share ?? null, mine:m.pid === me});
+  // 炫耀：只能发自己有的东西，服务器照存档生成快照（别人看到的属性是真的）
+  const shareOf = (state, share) => {
+    if (share == null) return null;
+    const {kind, id} = share ?? {};
+    if (typeof id !== 'string') throw fail('要炫耀的东西不对');
+    if (kind === 'gear') {
+      const g = ringView(state, catalog).equipment.find(e => e.id === id && e.slot);
+      if (!g) throw fail('储物戒里没有这件装备');
+      return {kind, name:g.name, tier:g.tier, grade:g.grade, slot:g.slot, stats:g.stats, power:g.power, affix:g.affix, affixCap:g.affixCap,
+        level:g.worn ? ring(state).upgrade[g.slot] ?? 0 : 0};
+    }
+    if (kind === 'recipe') {
+      const r = catalog.recipes.get(id);
+      if (!r || !(state.unlockedRecipes ?? []).includes(id)) throw fail('你还没有这张丹方');
+      return {kind, id, name:r.name, grade:r.grade, band:r.band, effect:r.effect_category};
+    }
+    if (kind === 'gongfa') {
+      const m = catalog.manuals.get(id);
+      if (!m || !Object.hasOwn(state.ownedManuals ?? {}, id)) throw fail('你还没有这部功法');
+      return {kind, id, name:m.name, quality:m.quality, type:m.type, stat:m.main_stat, skill:m.skill?.skill_name ?? null};
+    }
+    throw fail('要炫耀的东西不对');
+  };
   const maxTier = Math.max(1, ...[...adventure.maps.values()].map(map => map.tier));
   const sql = () => { if (!db?.db) throw fail('账号服务未接入', 503); return db.db; };
   // 新手礼：一把一阶凡品法剑并直接穿上（Louis 2026-12-01 玩家反馈"刚上来不出装备打不过"）。
@@ -341,6 +368,34 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           await sql().prepare('UPDATE core_lab_invites SET revoked = 1 WHERE code = ?').bind(code).run();
           return response({ok:true});
         }
+        if (path === 'admin-chat' && method === 'GET') {
+          const set = await chat.settings(), names = new Map((await db.list()).map(r => [r.id, r.data.state?.name ?? r.data.profile?.name ?? '']));
+          const msgs = (await chat.list(0, now, {all:true, limit:300})).map(m => ({...chatView(m, ''), pid:m.pid, deleted:!!m.deleted}));
+          const mutes = Object.entries(set.mutes).filter(([, v]) => v.until > now).map(([pid, v]) => ({pid, name:names.get(pid) || v.name || pid.slice(0, 8), until:v.until}));
+          return response({on:set.on, words:set.words, mutes, msgs});
+        }
+        if (path === 'admin-chat-del' && method === 'POST') {
+          const {id} = await readJson(request,['id']);
+          if (!Number.isInteger(id)) throw fail('消息编号不对');
+          await chat.remove(id); return response({ok:true});
+        }
+        if (path === 'admin-chat-mute' && method === 'POST') {
+          const {pid, minutes, name = ''} = await readJson(request,['pid','minutes','name']);
+          if (typeof pid !== 'string' || !/^[a-f0-9]{64}$/.test(pid)) throw fail('玩家不对');
+          if (!Number.isInteger(minutes) || minutes < -1) throw fail('禁言时长不对');
+          await chat.mute(pid, minutes === 0 ? 0 : minutes === -1 ? 8.64e15 : now + minutes * 60000, String(name).slice(0, 20));
+          return response({ok:true});
+        }
+        if (path === 'admin-chat-on' && method === 'POST') {
+          const {on} = await readJson(request,['on']);
+          if (typeof on !== 'boolean') throw fail('开关不对');
+          await chat.setOn(on); return response({ok:true});
+        }
+        if (path === 'admin-chat-words' && method === 'POST') {
+          const {words} = await readJson(request,['words']);
+          if (!Array.isArray(words) || words.length > 500 || !words.every(w => typeof w === 'string' && w.trim() && w.length <= 20)) throw fail('屏蔽词每个最多 20 字，最多 500 个');
+          await chat.setWords([...new Set(words.map(w => w.trim()))]); return response({ok:true});
+        }
         if (path === 'admin-logout' && method === 'POST') {
           const m = /^Bearer adm\.([a-f0-9]{48})$/.exec(request.headers.get('Authorization'));
           await sql().prepare('DELETE FROM core_lab_admin_sessions WHERE hash = ?').bind(await digest(m[1])).run();
@@ -404,6 +459,22 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           minRealm:map.minRealm,name:map.name,fee:runFee(map.tier,map.zoneId),stonesPerKill:adventureTerms(map.tier).stonesPerKill})),freeRuns:adventureConfig.freeRuns,herbPrices,herbSellDaily:30,zones:adventure.zones,manualPageId:manualRules?.pageId??null,seedChoice,epicPityKills:adventureConfig.epicPity?.kills ?? null});
       }
       if (path==='reminders' && method==='GET') return response(reminderView(state,now));
+      if (path === 'chat' && method === 'GET') {
+        const set = await chat.settings(), mute = set.mutes[id]?.until > now ? set.mutes[id].until : 0;
+        if (!set.on) return response({on:false, msgs:[], removed:[], muteUntil:mute});
+        const after = Math.max(0, Number(new URL(request.url).searchParams.get('after')) || 0);
+        return response({on:true, msgs:(await chat.list(after, now)).map(m => chatView(m, id)), removed:await chat.deletedSince(now), muteUntil:mute});
+      }
+      if (path === 'chat-send' && method === 'POST') {
+        const body = await readJson(request,['text','share']), set = await chat.settings();
+        if (!set.on) throw fail('世界频道已关闭');
+        if (set.mutes[id]?.until > now) throw fail('你被禁言了，' + (set.mutes[id].until > now + 365 * 24 * HOUR ? '永久' : '到 ' + new Date(set.mutes[id].until + 8 * HOUR).toISOString().slice(5, 16).replace('T', ' ')), 403);
+        const text = cleanText(body.text, set.words), share = shareOf(state, body.share);
+        if (!text && !share) throw fail('说点什么吧');
+        const msg = {name:state.name ?? row.data.profile?.name ?? '无名道友', realm:state.realm ?? 0, realmName:realmNames[state.realm ?? 0] ?? '', text, ...(share ? {share} : {})};
+        const newId = await chat.post(id, msg, now);
+        return response({ok:true, id:newId}, 201);
+      }
       if (method === 'GET' && ['state','offline'].includes(path)) {
         const before=snapshot(state);
         const resumed=advance(row.data,now,false);

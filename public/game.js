@@ -233,6 +233,7 @@ function show(name) {
     back: current.back ? () => show(current.back) : null,
     onTab: i => show(['home', 'cultivate', 'adventure', 'gongfa', 'profile'][i])});
   const ib = infoBadge(name); if (ib) stage.append(ib);
+  const cb = chatBar(); if (cb) stage.append(cb);
   toastEl = el('div', 'toast t'); stage.append(toastEl);
   shellUpdate(); current.update?.();
   show.timer = setInterval(() => { current.tick?.(); guide(); }, 1000);
@@ -969,6 +970,101 @@ const gongfaDrop = id => { const m = gfOf(id) ?? {};
   treasureCard({title: '合成功法', from: '十张残页化为一部 · 已放入储物戒「功法」', icon: gfIconKey(id), name: m.name ?? '未知功法', color: QCOLOR[qOfGf(m.quality)] ?? '#fff',
     sub: `${m.quality ?? ''}品 · ${m.type ?? ''} · ${m.main_stat ?? ''}`, desc: m.skill?.skill_name ? `功法技能【${m.skill.skill_name}】历练中会施展` : '修炼时自动参悟，加成修为',
     go: ['看功法', () => show('gongfa')], seen: () => markGfSeen([id])}); };
+// ======================================================================
+// 世界频道：底部菜单上方一条横条显示最新一句，点开是聊天窗；可炫耀装备 / 丹方 / 功法
+// ======================================================================
+const CHAT = {msgs: [], last: 0, on: true, muteUntil: 0, open: null, timer: null, bar: null, unread: 0};
+const realmColor = r => QCOLOR[Math.min(6, Math.floor((r ?? 0) / 3))] ?? '#e6e6e6';
+const hhmm = at => { const d = new Date(at + 8 * 3600e3); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+const shareColor = sh => sh.kind === 'gear' ? QCOLOR[sh.grade] : sh.kind === 'recipe' ? QCOLOR[qOfPill(sh.grade)] : QCOLOR[qOfGf(sh.quality)];
+const shareTitle = sh => sh.kind === 'gear' ? `${GRADE_NAME[sh.grade] ?? ''}·${sh.name}${sh.level ? ' +' + sh.level : ''}` : sh.kind === 'recipe' ? `丹方·${sh.name}` : `功法·${sh.name}`;
+async function chatPoll() {
+  if (!session || !S) return;
+  try {
+    const r = await req('chat?after=' + CHAT.last);
+    CHAT.on = r.on; CHAT.muteUntil = r.muteUntil;
+    const gone = new Set(r.removed ?? []); const before = CHAT.msgs.length;
+    CHAT.msgs = [...CHAT.msgs.filter(m => !gone.has(m.id)), ...r.msgs.filter(m => !gone.has(m.id))].slice(-100);
+    if (r.msgs.length) { if (CHAT.last && !CHAT.open) CHAT.unread += r.msgs.filter(m => !m.mine).length; CHAT.last = r.msgs.at(-1).id; }
+    if (r.msgs.length || CHAT.msgs.length !== before + r.msgs.length) { chatBarUpdate(); CHAT.open?.render(); }
+  } catch {}
+}
+function chatLoop() { clearTimeout(CHAT.timer); CHAT.timer = setTimeout(async () => { if (!document.hidden) await chatPoll(); chatLoop(); }, CHAT.open ? 3000 : 8000); }
+function chatBar() {
+  if (!CHAT.on) return null;
+  const b = tap(70, 2168, 1030, 62, () => openChat(), {background: 'linear-gradient(90deg, rgba(6,14,26,.25), rgba(6,14,26,.82) 8%, rgba(6,14,26,.82) 92%, rgba(6,14,26,.25))',
+    borderRadius: '31px', border: '1px solid rgba(255,220,140,.35)', zIndex: 15, overflow: 'hidden'});
+  CHAT.bar = b; chatBarUpdate(); return b;
+}
+function chatBarUpdate() {
+  const b = CHAT.bar; if (!b || !b.isConnected) return;
+  const m = CHAT.msgs.at(-1);
+  b.replaceChildren(el('div', 'abs t', {left: '26px', top: '8px', height: '46px', lineHeight: '46px', fontSize: '28px', color: '#f3d58a', fontWeight: 700}, '世界'),
+    el('div', 'abs', {left: '108px', top: '8px', width: '850px', height: '46px', lineHeight: '46px', fontSize: '30px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#e8e2d0'},
+      m ? `【${m.realmName}】${m.name}：${m.text || ''}${m.share ? ' [' + shareTitle(m.share) + ']' : ''}` : '道友们都在这里，点开说两句'));
+  if (CHAT.unread) b.append(el('div', 'abs t', {right: '18px', top: '11px', minWidth: '40px', height: '40px', lineHeight: '40px', borderRadius: '20px', padding: '0 8px',
+    background: 'radial-gradient(circle at 35% 30%, #ff8a6a, #c81e1e)', color: '#fff', fontSize: '26px', textAlign: 'center'}, CHAT.unread > 99 ? '99+' : String(CHAT.unread)));
+}
+function shareDetail(sh) {
+  const c = shareColor(sh), d = sheet(700, 760, shareTitle(sh), '道友炫耀'), b = d.body;
+  const icon = sh.kind === 'gear' ? gearIcon(sh.slot, sh.tier) : sh.kind === 'recipe' ? iconOfRecipe(recipeOf(sh.id)) : gfIconKey(sh.id);
+  const lines = sh.kind === 'gear' ? [...Object.entries(sh.stats ?? {}).filter(([k, v]) => STAT_NAME[k] && v).map(([k, v]) => `${STAT_NAME[k]} ${fmtStat(k, v)}`),
+      sh.affixCap ? `词条 +${(sh.affix * 100).toFixed(1)}%` : null, `战力 ${fmtNum(Math.round(sh.power ?? 0))}`]
+    : sh.kind === 'recipe' ? [`${sh.band + 1}段 · ${sh.grade} · ${sh.effect}`] : [`${sh.quality}品 · ${sh.type} · ${sh.stat}`, sh.skill ? `技能【${sh.skill}】` : null];
+  b.append(img(icon, 380, 0, 200, 200, {objectFit: 'contain'}), text(sh.name, 0, 210, 960, 50, {color: c, fontWeight: 800, textShadow: `0 2px 4px #000, 0 0 18px ${c}`}),
+    ...lines.filter(Boolean).map((t, i) => text(t, 0, 280 + i * 46, 960, 32, {color: '#cfe0d0'})));
+}
+function sharePicker(done) {
+  const st = S.storage ?? {}, list = [
+    ...(st.equipment ?? []).filter(e => e.slot).sort((a, b) => (b.power ?? 0) - (a.power ?? 0)).map(e => ({share: {kind: 'gear', id: e.id}, icon: gearIcon(e.slot, e.tier), name: e.name, c: QCOLOR[e.grade], sub: `${e.tier}阶${GRADE_NAME[e.grade]}${e.worn ? ' · 穿戴中' : ''}`})),
+    ...(S.unlockedRecipes ?? []).map(id => ({id, r: recipeOf(id)})).filter(x => x.r).sort((a, b) => b.r.band - a.r.band).map(({id, r}) => ({share: {kind: 'recipe', id}, icon: iconOfRecipe(r), name: r.name, c: QCOLOR[qOfPill(r.grade)], sub: `丹方 · ${r.grade}`})),
+    ...Object.keys(S.ownedManuals ?? {}).map(id => ({id, m: gfOf(id) ?? {}})).map(({id, m}) => ({share: {kind: 'gongfa', id}, icon: gfIconKey(id), name: m.name ?? id, c: QCOLOR[qOfGf(m.quality)], sub: `功法 · ${m.quality ?? ''}品`}))];
+  const sh = sheet(300, 1800, '炫耀', '挑一件发到世界频道，别人能点开看属性');
+  if (!list.length) sh.body.append(text('储物戒里还没有能炫耀的东西', 0, 60, 960, 34, {color: '#a9c0d6'}));
+  list.forEach((it, i) => { const x = (i % 4) * 240, y = Math.floor(i / 4) * 250, c = tap(x, y, 220, 240, () => { sh.close(); done(it.share); });
+    c.append(img('item_slot', 10, 0, 200, 200 * ASP.item_slot), img(it.icon, 40, 24, 140, 140, {objectFit: 'contain'}),
+      text(it.name, -10, 186, 240, 28, {color: it.c, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden'}), text(it.sub, -10, 216, 240, 22, {color: '#a9c0d6'}));
+    sh.body.append(c); });
+  sh.body.append(div(0, Math.ceil(list.length / 4) * 250 + 20, 10, 10));
+}
+function openChat() {
+  CHAT.unread = 0; chatBarUpdate();
+  const sh = sheet(260, 1900, '世界频道', '文明论道 · 每条 60 字内 · 5 秒一条');
+  sh.body.style.height = '1500px';
+  const box = el('div', 'scroll', {left: '0px', top: '0px', width: '960px', height: '1350px'}); sh.body.append(box);
+  const input = el('input', 'chatinput', {}); input.maxLength = 60; input.placeholder = '说点什么…'; input.enterKeyHint = 'send';
+  const send = async share => {
+    if (CHAT.muteUntil > Date.now()) return toast('你被禁言了');
+    const t = input.value.trim(); if (!t && !share) return;
+    try { await req('chat-send', {text: t, ...(share ? {share} : {})}); input.value = ''; await chatPoll(); } catch (e) { toast(e.message); }
+  };
+  input.onkeydown = e => { if (e.key === 'Enter') send(); };
+  sh.body.append(input, smallBtn('发 送', 650, 1380, 150, () => send()), smallBtn('炫 耀', 810, 1380, 150, () => sharePicker(share => send(share))));
+  const render = () => {
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.replaceChildren();
+    if (!CHAT.on) return box.append(text('世界频道已关闭', 0, 300, 960, 40, {color: '#a9c0d6'}));
+    if (!CHAT.msgs.length) box.append(text('还没有人说话，来当第一个吧', 0, 300, 960, 36, {color: '#a9c0d6'}));
+    for (const m of CHAT.msgs) {
+      const row = el('div', null, {position: 'relative', padding: '14px 10px 16px', borderBottom: '1px solid rgba(255,220,140,.12)'});
+      row.append(el('div', null, {fontSize: '28px', color: '#9fb3bd', lineHeight: '40px'}),
+        el('div', null, {fontSize: '34px', lineHeight: '48px', color: '#efe8d6', wordBreak: 'break-all'}));
+      const [head, body] = row.children;
+      head.append(el('span', null, {color: realmColor(m.realm), fontWeight: 700}, `【${m.realmName}】${m.name}`), el('span', null, {marginLeft: '14px'}, hhmm(m.at)));
+      if (m.mine) head.firstChild.style.textShadow = '0 0 10px rgba(255,220,140,.6)';
+      if (m.text) body.append(el('span', null, {}, m.text));
+      if (m.share) { const c = shareColor(m.share), chip = el('span', null, {display: 'inline-block', marginLeft: m.text ? '12px' : '0', padding: '0 18px', borderRadius: '24px',
+          border: `2px solid ${c}`, color: c, fontWeight: 700, background: 'rgba(0,0,0,.35)', boxShadow: `0 0 12px ${c}66`, cursor: 'pointer'}, `「${shareTitle(m.share)}」`);
+        chip.onclick = e => { e.stopPropagation(); shareDetail(m.share); }; body.append(chip); }
+      box.append(row);
+    }
+    if (atBottom || !render.done) box.scrollTop = box.scrollHeight; render.done = true;
+  };
+  const closeIt = () => { CHAT.open = null; chatLoop(); };
+  const close0 = sh.close; sh.close = () => { close0(); closeIt(); };
+  const mo = new MutationObserver(() => { if (!sh.mask.isConnected) { mo.disconnect(); closeIt(); } }); mo.observe(stage, {childList: true});
+  CHAT.open = {render}; render(); chatPoll(); chatLoop();
+}
 // 储物戒里东西的总数，用来给人物页的入口亮红点
 const ringCount = () => { const L = S?.loot ?? {}, st = S?.storage ?? {};
   return newRecipes().length + newGongfa().length + (st.equipment ?? []).filter(e => !e.worn).length + (L.gear?.length ?? 0) + (st.stacks ?? []).reduce((t, x) => t + x.quantity, 0)
@@ -1069,6 +1165,8 @@ SCREENS.ring = {
       text(it.sub, 270, 138, 640, 28, {textAlign: 'left', color: '#cfe0d0'}),
       text(it.desc, 270, 176, it.go ? 400 : 620, 26, {textAlign: 'left', color: '#a9c0d6', whiteSpace: 'normal', lineHeight: '34px', height: '70px', overflow: 'hidden'}));
     if (it.go) this.detail.append(smallBtn(it.go[0], 690, 150, 220, it.go[1]));
+    const share = it.gear ? {kind: 'gear', id: it.gear.id} : it.recipe ? {kind: 'recipe', id: it.recipe} : it.gongfa ? {kind: 'gongfa', id: it.gongfa} : null;
+    if (share && CHAT.on) this.detail.append(smallBtn('炫 耀', 690, it.go ? 232 : 150, 220, () => run(async () => { await req('chat-send', {text: '', share}); toast('已发到世界频道'); chatPoll(); })));
   },
 };
 
@@ -1639,7 +1737,7 @@ function welcomeBack() {
     if (!S.active) await act('breathing');   // 吐纳常开：玩家一进游戏就在修炼，不提供停止开关
   } catch (e) { stage.replaceChildren(text('连接失败：' + e.message, 0, 1200, W, 40)); return; }
   show(SCREENS[location.hash.slice(1)] ? location.hash.slice(1) : 'home');
-  welcomeBack(); saveSnap(); feedNews(S.news);
+  welcomeBack(); saveSnap(); feedNews(S.news); chatPoll().then(() => { CHAT.unread = 0; chatBarUpdate(); }); chatLoop();
   setInterval(async () => { await refresh(); if (!document.hidden) saveSnap(); }, 15000);
   document.addEventListener('visibilitychange', async () => { if (document.hidden) return saveSnap(); await refresh(); welcomeBack(); saveSnap(); });
 })();

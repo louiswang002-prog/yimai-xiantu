@@ -34,6 +34,17 @@ CREATE TABLE IF NOT EXISTS core_lab_news (
   at INTEGER NOT NULL,
   data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS core_lab_chat (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  pid TEXT NOT NULL,
+  data TEXT NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS core_lab_kv (
+  k TEXT PRIMARY KEY,
+  v TEXT NOT NULL
+);
 `;
 export const sqlAdapter = sql => ({
   prepare: query => ({
