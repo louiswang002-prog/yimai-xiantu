@@ -31,7 +31,7 @@ const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
 const lerp = (a, b, t) => a + (b - a) * t;
 
 // run = {startedAt, endsAt, killMs, kills, travelMs, stonesPerKill, zoneId, zoneName, tier, outcome}
-export function createAdventureScene(canvas, img, getRun, clock = () => Date.now()) {
+export function createAdventureScene(canvas, img, getRun, clock = () => Date.now(), hooks = {}) {
   const ctx = canvas.getContext('2d');
   const W = STAGE.w, H = STAGE.h;
   let wall0 = performance.now(), floats = [], lastKill = -1, fired = new Set();
@@ -132,6 +132,20 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     }
     if (!tierArt[t].ready) tierArt[t].ready = tierArt[t].list.every(i => i.complete && i.naturalWidth > 0);   // 没加载完先用旧怪物图顶上
     return tierArt[t].ready ? tierArt[t].list : null; };
+  const BASIC = {skill: '基础剑诀', mult: 1.3, el: null};
+  const EL_FX = {金: 0, 风: 0, 光: 0, 雷: 1, 暗: 1, 混沌: 1, 火: 2, 冰: 3};
+  const EL_COLOR = {金: '#ffe9a0', 风: '#b6f7cf', 光: '#fff3b0', 雷: '#d9c2ff', 暗: '#c58cff', 混沌: '#ff9ad5', 火: '#ffb15a', 冰: '#a8dcff'};
+  const MONSTER_NAMES = [['青狼', '獠牙野猪', '赤尾狐', '山野毒蜂群', '黑风熊王'], ['影豹', '铁甲蜥', '青鳞蛇', '尸蝠群', '碧眼蟒王'],
+    ['骨狼', '石傀儡', '游魂', '蚀金蚁群', '遗迹守护者'], ['雷翼鹰', '玄龟', '云中鹤妖', '幻蝶群', '雷鹏王'], ['炎狮', '熔岩巨人', '冰魄狐', '火鸦群', '赤炎麒麟'],
+    ['魔将', '天兵傀儡', '虚空鳐', '天魔虫群', '堕天魔君'], ['噬星蛟', '混沌兽', '虚无之影', '太古凶虫群', '饕餮']];
+  const rnd = (a, b, c) => { let h = (a * 73856093) ^ (b * 19349663) ^ (c * 83492791); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const log = parts => hooks.onLog?.(parts);
+  // 掉落按品质着色：白 凡 / 绿 良 / 蓝 精 / 紫 灵 / 橙 仙；丹方、丹药按稀有度
+  const Q = ['#e6e6e6', '#7be07b', '#6fb8ff', '#c78cff', '#ffad4a'];
+  const dropParts = e => [e.seeds && {t: `种子 ×${e.seeds}`, c: Q[1]}, e.pages && {t: '功法残页', c: Q[2]}, e.enhanceStones && {t: `强化石 ×${e.enhanceStones}`, c: Q[0]},
+    e.materials && {t: '妖材', c: Q[0]}, e.fragment && {t: '功法碎片', c: Q[3]},
+    e.gear && {t: `${e.gear.tier}阶${['凡品', '良品', '精品', '灵品', '仙品'][e.gear.grade]}${{weapon: '武器', robe: '法衣', charm: '护符', shoes: '鞋履'}[e.gear.slot]}`, c: Q[e.gear.grade] ?? Q[0], rare: e.gear.grade >= 3},
+    ...(e.recipes ?? []).map(id => ({t: '丹方', c: Q[3], rare: true})), e.pill && {t: '稀有丹药', c: Q[4], rare: true}].filter(Boolean);
   const SKILLS = [{n: '剑气', c: '#9ff3ff'}, {n: '雷击', c: '#d9c2ff'}, {n: '火焰', c: '#ffb15a'}, {n: '冰封', c: '#a8dcff'}];
 
   function skillFx(kind, x, y, a) {   // a: 0→1
@@ -191,13 +205,16 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     tile(zone.mid, scroll.t * 40);
     tile(zone.ground, scroll.t * 140);
 
-    // 出手节奏：每 swing 秒一击；每第 3 击放一次功法技能
+    // 出手：每 swing 秒一击。闪避 / 暴击 / 施展功法都按 (波次, 第几击) 确定性随机，重绘不跳
     const swingN = fighting ? Math.floor((t - ENTER) / type.swing) : -1, swingAge = fighting ? (t - ENTER) % type.swing : 9;
     const totalSwings = Math.max(1, Math.floor(type.fight / type.swing));
-    const missed = n => type.miss && n % 2 === 1;
+    const missed = n => rnd(enc, n, 1) < (type.miss ? .45 : .06);
     const hitsSoFar = fighting ? Array.from({length: swingN + 1}, (_, n) => n).filter(n => !missed(n) && (n < swingN || swingAge > .25)).length : 0;
-    const totalHits = Array.from({length: totalSwings}, (_, n) => n).filter(n => !missed(n)).length;
-    const skillOn = fighting && swingN >= 0 && swingN % 3 === 2 && !missed(swingN);
+    const totalHits = Math.max(1, Array.from({length: totalSwings}, (_, n) => n).filter(n => !missed(n)).length);
+    const skills = run.skills ?? [], skillOf = n => (skills.length ? rnd(enc, n, 2) < .3 : n % 3 === 2) ? (skills.length ? skills[Math.floor(rnd(enc, n, 3) * skills.length)] : BASIC) : null;
+    const curSkill = fighting && swingN >= 0 && !missed(swingN) ? skillOf(swingN) : null;
+    const skillOn = !!curSkill;
+    const mName = (MONSTER_NAMES[(run.tier ?? 1) - 1] ?? [])[slot] ?? '妖兽';
 
     // 妖兽（群怪一次三只）
     const count = type.count ?? 1, alive = dying ? 0 : count;
@@ -223,12 +240,27 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
       }
       if (dying && once('d' + enc)) floats.push({kind: 'death', at: wall, monster, scale: type.scale});
     }
-    if (fighting && missed(swingN) && swingAge > .2 && once('m' + enc + ':' + swingN)) floats.push({kind: 'text', at: wall, str: '闪避', color: '#c9d2dc'});
-    if (skillOn && once('s' + enc + ':' + swingN)) floats.push({kind: 'skill', at: wall, n: Math.floor(swingN / 3) % SKILLS.length});
+    if (fighting && swingN >= 0 && swingAge > .25 && once('h' + enc + ':' + swingN)) {
+      if (missed(swingN)) floats.push({kind: 'text', at: wall, str: '闪避', color: '#c9d2dc'});
+      else {
+        const crit = rnd(enc, swingN, 4) < (run.crit ?? .12), sk = curSkill;
+        const dmg = Math.round((run.atk ?? 50) * (sk ? sk.mult : 1) * (.9 + .2 * rnd(enc, swingN, 5)) * (crit ? 2 : 1));
+        floats.push({kind: 'dmg', at: wall, str: (crit ? '暴击 ' : '') + dmg.toLocaleString(), crit, color: sk ? (EL_COLOR[sk.el] ?? '#9ff3ff') : crit ? '#ffd24a' : '#ffffff', dx: (rnd(enc, swingN, 6) - .5) * 120});
+        if (sk) { floats.push({kind: 'skill', at: wall, n: EL_FX[sk.el] ?? 0, name: sk.skill, color: EL_COLOR[sk.el] ?? '#9ff3ff'});
+          log([{t: '施展', c: '#a9c0d6'}, {t: `【${sk.skill}】`, c: EL_COLOR[sk.el] ?? '#9ff3ff'}, {t: `→ ${mName} `, c: '#a9c0d6'}, {t: (crit ? '暴击 ' : '') + dmg.toLocaleString(), c: crit ? '#ffd24a' : '#fff'}]); }
+        else if (crit) log([{t: '一剑暴击 ', c: '#a9c0d6'}, {t: `${mName} -${dmg.toLocaleString()}`, c: '#ffd24a'}]);
+      }
+    }
+    if (dying && once('k' + enc)) log([{t: `击败 ${mName}`, c: '#8fa7a0'}]);
 
     // 真实击杀到账：顶部飘灵石
     if (kills > lastKill) {
-      if (lastKill >= 0) floats.push({kind: 'stone', at: wall, str: `+${run.stonesPerKill.toLocaleString()} 灵石`});
+      if (lastKill >= 0) for (let k = lastKill; k < kills; k++) {
+        floats.push({kind: 'stone', at: wall, str: `+${run.stonesPerKill.toLocaleString()} 灵石`});
+        const ev = (run.done ?? []).find(e => e.k === k), items = ev ? dropParts(ev) : [];
+        if (items.some(x => x.rare)) floats.push({kind: 'stone', at: wall + .2, str: '稀有掉落！' + items.filter(x => x.rare).map(x => x.t).join('、')});
+        log([{t: '战利品 ', c: '#ffe7a8'}, {t: `灵石 +${run.stonesPerKill.toLocaleString()}`, c: '#ffe08a'}, ...items.flatMap(x => [{t: ' · ', c: '#6f8790'}, x])]);
+      }
       lastKill = kills;
     }
 
@@ -248,15 +280,18 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     if (defeated) { rot = -.25; hx -= 60; }
     sprite(img.hero, hx, hy, {rot, alpha: defeated ? .6 : 1});
 
-    floats = floats.filter(f => wall - f.at < (f.kind === 'skill' ? .7 : 1.6));
+    floats = floats.filter(f => wall - f.at < (f.kind === 'skill' ? .7 : f.kind === 'dmg' ? 1.1 : 1.6));
     for (const f of floats) {
-      const a = (wall - f.at) / (f.kind === 'skill' ? .7 : 1.6);
+      const a = (wall - f.at) / (f.kind === 'skill' ? .7 : f.kind === 'dmg' ? 1.1 : 1.6);
       if (f.kind === 'death') {
         centered(img.aura, STAGE.monsterX, STAGE.ground - 20, {scale: lerp(.4, 1.3, a), alpha: 1 - a, sx: 1.4});
         centered(img.hit, STAGE.monsterX, STAGE.ground - 150, {scale: lerp(.6, 1.4, a), alpha: Math.max(0, 1 - a * 1.8)});
       } else if (f.kind === 'skill') {
         skillFx(f.n, STAGE.monsterX, STAGE.ground - 170, a);
-        text(SKILLS[f.n].n, STAGE.monsterX, STAGE.ground - 400 - a * 40, {size: 48, color: SKILLS[f.n].c, alpha: 1 - a * a});
+        text(f.name, STAGE.monsterX, STAGE.ground - 420 - a * 40, {size: 46, color: f.color, alpha: 1 - a * a});
+      } else if (f.kind === 'dmg') {
+        const pop = a < .15 ? lerp(1.6, 1, a / .15) : 1;
+        text(f.str, STAGE.monsterX + f.dx, STAGE.ground - 300 - a * 120, {size: (f.crit ? 58 : 42) * pop, color: f.color, alpha: a < .7 ? 1 : (1 - a) / .3});
       } else if (f.kind === 'stone') {
         text(f.str, W / 2, 150 + a * -20, {size: 40, color: '#ffe08a', alpha: 1 - a});
       } else {
@@ -280,4 +315,4 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
 // 接口 /core-api/state 的 adventure（adventureView）→ 动画用的 run
 export const runFromView = view => view && ({startedAt:view.startedAt, endsAt:view.endsAt, killMs:view.killMs,
   travelMs:view.travelMs, kills:view.plannedKills, stonesPerKill:view.stonesPerKill, zoneId:view.zoneId, zoneName:view.zoneName,
-  tier:view.tier, outcome:view.outcome});
+  tier:view.tier, outcome:view.outcome, done:view.done});

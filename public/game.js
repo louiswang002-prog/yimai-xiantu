@@ -935,10 +935,20 @@ const advCanvas = () => {
   const canvas = el('canvas', 'abs', {left: '0px', top: '0px', width: '1170px', height: '780px'}); canvas.width = 1170; canvas.height = 780;
   advScene = {canvas, ready: import('./adventure-scene.js').then(async m => {
     const art = await m.loadAdventureArt('assets/adventure/');
-    m.createAdventureScene(canvas, art, () => current === SCREENS.adventure ? m.runFromView(S?.adventure) : null, now);
+    m.createAdventureScene(canvas, art, () => current === SCREENS.adventure && S?.adventure ? {...m.runFromView(S.adventure), ...combatStats()} : null, now,
+      {onLog: parts => SCREENS.adventure.pushLog(parts)});
   }).catch(e => { advScene.error = e.message; })};
   return canvas;
 };
+// 历练表现用的战斗数据：攻击取境界攻击；技能 = 已学的攻击类功法（主属性攻击/暴击），没有技能配置的按名字猜元素、按品级给倍率（只影响画面数字）
+const ATTACK_STATS = ['攻击', '暴击'];
+const guessEl = n => /火|炎|焚/.test(n) ? '火' : /雷|霄/.test(n) ? '雷' : /冰|寒/.test(n) ? '冰' : /剑|金|兵/.test(n) ? '金' : /幽|冥|魂|死/.test(n) ? '暗' : /光|明|照/.test(n) ? '光' : /混沌|开天|本源/.test(n) ? '混沌' : null;
+function combatStats() {
+  const owned = Object.keys(S.ownedManuals ?? {}), rows = (CAT.manuals ?? []).filter(r => owned.includes(r.id) && ATTACK_STATS.includes(r.main_stat));
+  const skills = rows.map(r => ({gongfa: r.name, skill: r.skill?.skill_name ?? r.name, mult: r.skill?.mult ?? 1.3 + .3 * Math.max(0, Q_ORDER.indexOf(r.grade)), el: r.skill?.element_name ?? guessEl(r.name)}));
+  const crit = Math.min(.3, .12 + .03 * rows.filter(r => r.main_stat === '暴击').length);
+  return {atk: S.realmAttributes?.attack ?? 50, crit, skills};
+}
 const DROP_TEXT = d => [d.seeds && `种子 ${d.seeds}`, d.manualPages && `残页 ${d.manualPages}`, d.enhanceStones && `强化石 ${d.enhanceStones}`,
   d.materials && `妖材 ${d.materials}`, d.fragments?.length && `碎片 ${d.fragments.length}`, d.equipment?.length && `装备 ${d.equipment.length} 件`,
   d.recipes?.length && `丹方 ${d.recipes.map(id => recipeOf(id)?.name ?? id).join('、')}`, d.pills?.length && `丹药 ${d.pills.length}`,
@@ -976,18 +986,33 @@ SCREENS.adventure = {
     if (run && this.mode !== 'queue') return this.showRun(P, run, kills, t);
     this.showPicker(P);
   },
+  pushLog(parts) {
+    (this.logLines ??= []).push(parts); if (this.logLines.length > 30) this.logLines.shift();
+    if (!this.logBox) return;
+    const row = el('div', null, {fontSize: '26px', lineHeight: '40px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', animation: 'fadein .3s'});
+    for (const p of parts) row.append(el('span', null, {color: p.c, fontWeight: p.rare ? 700 : 400, textShadow: p.rare ? `0 0 8px ${p.c}` : 'none'}, p.t));
+    this.logBox.append(row); while (this.logBox.childElementCount > 8) this.logBox.firstChild.remove();
+  },
   showRun(P, adv, kills, t) {
     const done = t >= adv.endsAt, q = S.adventureQueue ?? {queue: []};
     P.append(text(`${adv.zoneName} · ${adv.tier}段`, 0, 70, 1080, 46, {}, 't gold'),
-      text(`击杀 ${kills} / ${adv.plannedKills} · 灵石 +${fmtNum(kills * adv.stonesPerKill)}` + (done ? '' : ` · 剩余 ${fmtTime(adv.endsAt - t)}`), 0, 140, 1080, 32, {color: '#cfe0d0'}),
-      text(`排队 ${q.queue.length} / ${q.queueMax ?? 2}` + (q.queue.length ? '：' + q.queue.map(x => `${x.zoneName}${x.tier}段`).join('、') : '') + ` · 今日还可排 ${q.queueOpen ?? 0} 场`, 80, 200, 920, 28, {color: '#a9c0d6', whiteSpace: 'normal'}));
-    P.append(text('离开页面或下线也会继续打；排队的场次会接着自动开打。掉落在每场结算时发放。', 80, 330, 920, 26, {color: '#8fa7a0', whiteSpace: 'normal', lineHeight: '36px'}));
-    if (S.lastAdventure) P.append(text('上一场：' + (DROP_TEXT(S.lastAdventure.drops ?? {}) || '无掉落') + ` · 灵石 +${fmtNum(S.lastAdventure.earned)}`, 80, 250, 920, 26, {color: '#a9c0d6', whiteSpace: 'normal', lineHeight: '36px'}));
+      text(`击杀 ${kills} / ${adv.plannedKills} · 灵石 +${fmtNum(kills * adv.stonesPerKill)}` + (done ? '' : ` · 剩余 ${fmtTime(adv.endsAt - t)}`), 0, 134, 1080, 30, {color: '#cfe0d0'}));
+    // 战斗记录：施展了什么功法、打出多少、掉了什么（按品质着色）
+    if (!this.logFrame) {
+      this.logFrame = div(110, 186, 860, 352, {borderRadius: '14px', background: 'rgba(2,10,14,.55)', boxShadow: 'inset 0 0 0 1px rgba(201,165,90,.45),inset 0 4px 14px rgba(0,0,0,.6)', overflow: 'hidden'});
+      this.logBox = el('div', 'abs', {left: '22px', right: '22px', bottom: '10px', fontFamily: 'XianSerif,serif'});
+      this.logFrame.append(this.logBox);
+      for (const parts of (this.logLines ?? []).slice(-8)) { this.pushLog.call({logLines: [], logBox: this.logBox}, parts); }
+      if (!this.logBox.childElementCount) this.pushLog([{t: combatStats().skills.length ? '修士出发，所学攻击功法会随机施展' : '还没学会攻击类功法，先用基础剑诀；合成功法后可在战斗中施展', c: '#8fa7a0'}]);
+    }
+    P.append(this.logFrame);
     P.append(smallBtn(done ? '领取结算' : this.exitArm ? '确认退出' : '提前退出', 170, 560, 340, () => run(async () => {
       if (!done && !this.exitArm) { this.exitArm = true; this.key = ''; return toast('提前退出只结算已完成的击杀，再点一次确认'); }
       this.exitArm = false; toast(await act(done ? 'claimAdventure' : 'exitAdventure')); this.key = ''; })),
       smallBtn('排 队', 570, 560, 340, () => (q.queue.length >= (q.queueMax ?? 2) || !q.queueOpen) ? toast(q.queueOpen ? '排队已满' : '今日排队场次已用完') : (this.mode = 'queue', this.key = '', this.update()),
         q.queue.length >= (q.queueMax ?? 2) || !q.queueOpen));
+    P.append(text(`排队 ${q.queue.length} / ${q.queueMax ?? 2}` + (q.queue.length ? '：' + q.queue.map(x => `${x.zoneName}${x.tier}段`).join('、') : '') + ` · 今日还可排 ${q.queueOpen ?? 0} 场`, 80, 660, 920, 26, {color: '#a9c0d6', whiteSpace: 'normal'}),
+      text('历练中攻击功法修炼加快 · 离开或下线也会继续打 · 掉落在结算时发放', 80, 708, 920, 24, {color: '#7f9890', whiteSpace: 'normal', lineHeight: '34px'}));
   },
   showPicker(P) {
     const queue = this.mode === 'queue', maps = FAC?.maps ?? [], zones = FAC?.zones ?? [];

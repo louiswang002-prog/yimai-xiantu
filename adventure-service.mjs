@@ -134,7 +134,9 @@ export function adventureView(state, now) {
   const run = state.adventure;
   if (!run) return null;
   const elapsed = Math.max(0, Math.min(now, run.endsAt) - run.startedAt);
-  return {mapId:run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, tier:run.tier,
+  const kills = now >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs));
+  return {done:(run.events ?? []).filter(e => e.k < kills),   // 已打完的击杀里掉了什么（还没打到的不给，免得剧透）
+    mapId:run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, tier:run.tier,
     startedAt:run.startedAt, endsAt:run.endsAt, fee:run.fee,
     // 动画时间轴（adventure-scene.js）：每杀用时、其中赶路用时、本场计划击杀、每杀灵石
     killMs:run.killMs, travelMs:run.travelMs ?? Math.min(config.travelSeconds * 1000, run.killMs * .3), plannedKills:run.kills, stonesPerKill:run.stonesPerKill,

@@ -227,5 +227,13 @@
     "max": 2,
     "dailyRunCap": 4,
     "rule": "每会话结束可排队最多 max 场；排队场只在当日已有场次 < dailyRunCap 时补，补到 dailyRunCap 为止：每日排队场 = min(2 × 会话数, max(0, dailyRunCap − 当日手动场次))。dailyRunCap 不限制手动场"
+  },
+  "manualFocus": {
+    "attackWeight": 3,
+    "attackStats": [
+      "攻击",
+      "暴击"
+    ],
+    "note": "历练进行中，攻击类功法（主属性攻击/暴击）分到的功法修炼经验权重；总经验不变，只是往攻击功法倾斜。数值待 Muse 定（Claude 2026-11-30 暂定 3）"
   }
 }

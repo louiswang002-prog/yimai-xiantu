@@ -1,5 +1,6 @@
 import {addStack} from './inventory.mjs';
 import {HOUR} from './rules.mjs';
+import {adventureConfig} from './adventure-rules.mjs';
 
 const grades = ['凡','良','精','灵','玄','地','天','仙','神'];
 const cumulative = [.30,.55,.70,.82,.90,.92,.96,.99,1];
@@ -11,7 +12,7 @@ export function loadManualRules(catalog,pageId) {
   if (pools.flat().length !== catalog.manuals.size || pools.some(pool=>!pool.length ||
       pool.some(row=>!Number.isInteger(row.minRealm) || row.minRealm<0 || row.minRealm>20 ||
         !Number.isSafeInteger(row.maxXp) || row.maxXp<=0))) throw new Error('功法档位与经验配置不完整');
-  return {pools,pageId,catalog};
+  return {pools,pageId,catalog,focus:adventureConfig.manualFocus};
 }
 
 export function synthesizeManual(state,rules,random) {
@@ -32,13 +33,17 @@ export function synthesizeManual(state,rules,random) {
   return row.name;
 }
 
-export function trainManuals(state,rules,elapsedMs) {
+export function trainManuals(state,rules,elapsedMs,now=Date.now()) {
   if (!rules || !state.ownedManuals || elapsedMs<=0) return;
   const training=Object.entries(state.ownedManuals).map(([id,xp])=>[rules.catalog.manuals.get(id),xp])
     .filter(([row,xp])=>row && xp<row.maxXp);
   if (!training.length) return;
-  const share=100*2**(state.realm/2)*elapsedMs/HOUR/training.length;
+  // 历练中：攻击类功法按 focus.attackWeight 倾斜分经验，总量不变（w04 manualFocus）
+  const focus=rules.focus, adventuring=focus && state.adventure && state.adventure.endsAt>now;
+  const weight=row=>adventuring && focus.attackStats.includes(row.main_stat) ? focus.attackWeight : 1;
+  const total=100*2**(state.realm/2)*elapsedMs/HOUR, sumW=training.reduce((t,[row])=>t+weight(row),0);
   for (const [row,xp] of training) {
+    const share=total*weight(row)/sumW;
     const gained=share/(1+.5*Math.max(0,row.minRealm-state.realm));
     state.ownedManuals[row.id]=Math.min(row.maxXp,xp+gained);
   }

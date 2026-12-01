@@ -50,7 +50,7 @@ export function settle(s, now, manualRules) {
     const boostedUntil=Math.min(now,s.insightUntil??s.since);
     const onlineBoost=Math.max(0,Math.min(boostedUntil,onlineUntil)-s.since);
     const offlineBoost=counted.reduce((t,[a,b])=>t+Math.max(0,Math.min(b,boostedUntil)-a),0);
-    trainManuals(s,manualRules,online+offline*offlineRate+.5*(onlineBoost+offlineBoost*offlineRate));
+    trainManuals(s,manualRules,online+offline*offlineRate+.5*(onlineBoost+offlineBoost*offlineRate),now);
     s.xp += cultivationRate(s.realm) * (online + offline * offlineRate) / 1000;
   }
   s.since = now;
