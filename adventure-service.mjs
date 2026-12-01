@@ -40,7 +40,7 @@ export function playerStats(state, catalog) {
   const base = realmAttributes(state.realm, state.layer);
   const bonus = 1 + manualBonus(state);
   const gear = equipmentBonuses(state, catalog);
-  return {attack:base.attack * bonus + gear.attack, defense:base.defense * bonus + gear.defense, evasion:gear.evasion};
+  return {attack:base.attack * bonus + gear.attack, defense:base.defense * bonus + gear.defense, evasion:gear.evasion, health:(base.health ?? 0) * bonus + (gear.health ?? 0)};
 }
 
 // 开场或排队都在这一步定局：校验、预扣入场费、按当时属性算本场击杀与时长、预掷掉落。
@@ -58,7 +58,7 @@ function planRun(state, catalog, request, now, random) {
   const serial = state.adventureStarts ?? 0;
   const fee = serial < config.freeRuns ? 0 : runFee(tier, zoneId);
   if (!Number.isSafeInteger(state.spiritStones) || state.spiritStones < fee) reject('灵石不足');
-  const fight = combatOutcome(tier, playerStats(state, catalog));
+  const stats = playerStats(state, catalog), fight = combatOutcome(tier, stats);
   let {kills, durationMs, outcome} = fight;
   let killMs = fight.killSeconds * 1000;
   let travelMs = config.travelSeconds * 1000;
@@ -71,7 +71,10 @@ function planRun(state, catalog, request, now, random) {
     outcome = 'complete';
   }
   const low = tier < band + 1;
-  const plan = {serial, zoneId, zoneName:zone.name, tier, low, fee, kills, durationMs, killMs, travelMs, outcome,
+  // 画面用：修士气血与每杀承伤（同 combatOutcome 的承伤式），让妖兽也"打回来"
+  const mAtk = adventureTerms(tier).attack, dodge = Math.min(1, Math.max(0, stats.evasion ?? 0));
+  const hero = {hp:Math.round(stats.health), gross:config.damageShare * mAtk / (mAtk + stats.defense) * (1 - dodge), regen:config.regenPerKill, evasion:dodge};
+  const plan = {serial, zoneId, zoneName:zone.name, tier, low, fee, kills, durationMs, killMs, travelMs, outcome, hero,
     stonesPerKill:adventureTerms(tier).stonesPerKill * (low ? config.lowBandMult : 1)};
   plan.events = rollLoot(state, catalog, {...plan, zone}, random);
   state.spiritStones -= fee;
@@ -103,7 +106,7 @@ function close(state, catalog, at, exit, pageId) {
   const run = state.adventure;
   const elapsed = Math.max(0, Math.min(at, run.endsAt) - run.startedAt);
   const kills = at >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs));
-  const earned = kills * run.stonesPerKill;
+  const earned = Math.round(kills * run.stonesPerKill);   // 每杀灵石可能是小数（节奏 ×3 后 ÷3），按整场取整
   if (!Number.isSafeInteger(earned) || !Number.isSafeInteger(state.spiritStones + earned)) throw new Error('历练余额异常');
   const drops = grantLoot(state, catalog, run, kills, pageId);
   creditIncome(state, earned, at);
@@ -141,7 +144,7 @@ export function adventureView(state, now) {
     mapId:run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, tier:run.tier,
     startedAt:run.startedAt, endsAt:run.endsAt, fee:run.fee,
     // 动画时间轴（adventure-scene.js）：每杀用时、其中赶路用时、本场计划击杀、每杀灵石
-    monsterHp:adventureTerms(run.tier).health,   // 妖兽真实血量：每杀的战斗段打掉这么多
+    monsterHp:adventureTerms(run.tier).health, hero:run.hero ?? null,   // 妖兽真实血量：每杀的战斗段打掉这么多
     killMs:run.killMs, travelMs:run.travelMs ?? Math.min(config.travelSeconds * 1000, run.killMs * .3), plannedKills:run.kills, stonesPerKill:run.stonesPerKill,
     kills:now >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs)),
     outcome:now >= run.endsAt ? run.outcome : null};

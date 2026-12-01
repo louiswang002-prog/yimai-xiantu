@@ -87,15 +87,21 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     ctx.restore();
   }
 
-  function text(str, x, y, {size = 30, color = '#fff', align = 'center', alpha = 1, stroke = 'rgba(10,20,45,.85)'} = {}) {
+  // 圆润粗体：数字用 Arial Rounded，中文用苹方中粗；描边圆角
+  const ROUND = '"Arial Rounded MT Bold","SF Pro Rounded","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+  function text(str, x, y, {size = 30, color = '#fff', align = 'center', alpha = 1, stroke = 'rgba(10,20,45,.85)', weight = 700, grad = null, glow = null} = {}) {
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.font = `600 ${size}px "PingFang SC","Microsoft YaHei",sans-serif`;
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.font = `${weight} ${size}px ${ROUND}`;
     ctx.textAlign = align;
-    ctx.lineWidth = size / 5;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = size / 4.2;
     ctx.strokeStyle = stroke;
+    if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = size * .5; }
     ctx.strokeText(str, x, y);
-    ctx.fillStyle = color;
+    ctx.shadowBlur = 0;
+    if (grad) { const g = ctx.createLinearGradient(0, y - size * .9, 0, y + size * .1); grad.forEach((c, i) => g.addColorStop(i / (grad.length - 1), c)); ctx.fillStyle = g; }
+    else ctx.fillStyle = color;
     ctx.fillText(str, x, y);
     ctx.restore();
   }
@@ -163,7 +169,13 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     });
     const total = hits.reduce((a, h) => a + h.w, 0), hp = run.monsterHp ?? 1000;
     let left = hp; for (const h of hits) { h.dmg = hp * h.w / total; left -= h.dmg; h.left = Math.max(0, left); }
-    const plan = {hits, gap, hp, type};
+    // 妖兽回击：约每 1.7 秒一下；按修士闪避率显示"闪避"，其余几下平分这一只的承伤（同服务端承伤式）
+    const ev = run.hero?.evasion ?? 0, mn = Math.max(1, Math.round(fightS / 1.7));
+    const mhits = Array.from({length: mn}, (_, i) => ({at: (i + .55) * fightS / mn, dodge: rnd(k, i, 9) < ev}));
+    if (mhits.every(m => m.dodge)) mhits[0].dodge = false;
+    const landed = mhits.filter(m => !m.dodge).length;
+    for (const m of mhits) m.loss = m.dodge ? 0 : (run.hero?.gross ?? .3) / landed;
+    const plan = {hits, gap, hp, type, mhits};
     plans.set(key, plan); if (plans.size > 6) plans.delete(plans.keys().next().value);
     return plan;
   }
@@ -241,6 +253,16 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     let lastLanded = -1; if (fighting) for (let n = hitN; n >= 0; n--) if (landed(n)) { lastLanded = n; break; }
     const hpLeft = !plan ? 1 : dying ? 0 : lastLanded < 0 ? plan.hp : plan.hits[lastLanded].left;
     const cur = fighting ? plan.hits[hitN] : null;
+    // 修士气血：每杀承伤 gross、杀后回血 regen（与服务端战败判定同式）
+    const HERO = run.hero, heroMax = HERO?.hp || 0;
+    let heroFrac = 1; for (let j = 0; j < Math.min(k, 200); j++) heroFrac = Math.min(1, heroFrac - (HERO?.gross ?? 0) + (HERO?.regen ?? 0));
+    let mAge = 9, mCur = null;
+    if (fighting || dying) for (const m of plan.mhits) { if (ft >= m.at) { heroFrac -= m.loss; mAge = ft - m.at; mCur = m; } }
+    heroFrac = Math.max(0, heroFrac);
+    if (mCur && mAge < 1.2 && once('m' + run.startedAt + ':' + k + ':' + mCur.at)) {
+      if (mCur.dodge) floats.push({kind: 'heroText', at: wall, str: '闪避', color: '#9ff3ff'});
+      else floats.push({kind: 'hurt', at: wall, str: '-' + big(mCur.loss * heroMax), dx: (rnd(k, mCur.at * 10, 7) - .5) * 80});
+    }
 
     if (entering && once('e' + run.startedAt + ':' + k)) log([{t: `遭遇 ${mName}`, c: '#e6d6a8'}, {t: ` · 血量 ${big(plan.hp)}`, c: '#9fb3bd'}]);
 
@@ -254,7 +276,8 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
         const off = count > 1 ? (j - 1) * 150 : 0, fy = STAGE.ground + (count > 1 ? (j % 2) * 30 - 15 : 0);
         if (count > 1 && fighting && frac > (j + 1) / count) continue;
         const dodge = cur?.miss && swingAge > .2 && swingAge < .5 ? Math.sin((swingAge - .2) / .3 * Math.PI) * 70 : 0;
-        const mx = baseX + off + dodge + (hitFlash ? Math.sin(wall * 90) * 8 : 0);
+        const lunge = mCur && mAge < .35 ? -Math.sin(mAge / .35 * Math.PI) * 90 : 0;
+        const mx = baseX + off + dodge + lunge + (hitFlash ? Math.sin(wall * 90) * 8 : 0);
         if (dying) { const d = (t - fightEnd) / DIE; sprite(monster, mx, fy + d * 40, {scale: type.scale, alpha: Math.max(0, 1 - d * 2), flash: 1 - d}); continue; }
         shadow(mx, 170 * type.scale);
         sprite(monster, mx, fy, {scale: type.scale, sy: 1 + Math.sin(wall * (type === TYPES.fast ? 7 : 3)) * .015, flash: hitFlash * .8});
@@ -285,10 +308,11 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     if (kills > lastKill) {
       if (lastKill >= 0) for (let j = lastKill; j < kills; j++) {
         const nm = (MONSTER_NAMES[(run.tier ?? 1) - 1] ?? [])[j % TYPE_ORDER.length] ?? '妖兽';
-        floats.push({kind: 'stone', at: wall, str: `+${run.stonesPerKill.toLocaleString()} 灵石`});
+        floats.push({kind: 'stone', at: wall, str: `+${big(run.stonesPerKill)} 灵石`});
+        if (run.hero?.regen && heroMax) floats.push({kind: 'heal', at: wall + .1, str: '+' + big(run.hero.regen * heroMax)});
         const ev = (run.done ?? []).find(e => e.k === j), items = ev ? dropParts(ev) : [];
         if (items.some(x => x.rare)) floats.push({kind: 'stone', at: wall + .2, str: '稀有掉落！' + items.filter(x => x.rare).map(x => x.t).join('、')});
-        log([{t: `击败 ${nm}`, c: '#e6d6a8'}, {t: '  战利品 ', c: '#9fb3bd'}, {t: `灵石 +${run.stonesPerKill.toLocaleString()}`, c: '#ffe08a'}, ...items.flatMap(x => [{t: ' · ', c: '#6f8790'}, x])]);
+        log([{t: `击败 ${nm}`, c: '#e6d6a8'}, {t: '  战利品 ', c: '#9fb3bd'}, {t: `灵石 +${big(run.stonesPerKill)}`, c: '#ffe08a'}, ...items.flatMap(x => [{t: ' · ', c: '#6f8790'}, x])]);
       }
       lastKill = kills;
     }
@@ -307,25 +331,47 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
       centered(img.slash, lerp(hx + 140, STAGE.monsterX - 40, ease(age / .45)), STAGE.ground - 190, {scale: lerp(.5, .9, age / .45), alpha: 1 - age / .45, rot: -.12});
       if (age > .25 && !cur.miss) centered(img.hit, STAGE.monsterX - 30, STAGE.ground - 160, {scale: lerp(.5, 1, (age - .25) / .2), alpha: Math.max(0, 1 - (age - .25) / .2)});
     }
+    const hurt = mCur && !mCur.dodge && mAge < .3, side = mCur?.dodge && mAge < .4 ? -Math.sin(mAge / .4 * Math.PI) * 60 : 0;
+    if (hurt) hx += Math.sin(wall * 80) * 10;
+    hx += side;
     if (defeated) { rot = -.25; hx -= 60; }
-    sprite(img.hero, hx, hy, {rot, alpha: defeated ? .6 : 1});
+    sprite(img.hero, hx, hy, {rot, alpha: defeated ? .6 : 1, flash: hurt ? .6 : 0});
+    if (hurt) centered(img.hit, hx + 30, STAGE.ground - 180, {scale: lerp(.4, .9, mAge / .3), alpha: 1 - mAge / .3, rot: Math.PI});
+    if (heroMax && !travelling) {   // 修士气血条
+      const bx = STAGE.heroX - 130, by = STAGE.ground - 420;
+      ctx.fillStyle = 'rgba(10,15,30,.75)'; ctx.fillRect(bx, by, 260, 18);
+      ctx.fillStyle = heroFrac > .3 ? '#4fd08a' : '#ffb04a'; ctx.fillRect(bx + 2, by + 2, 256 * heroFrac, 14);
+      text(`${big(heroFrac * heroMax)} / ${big(heroMax)}`, STAGE.heroX, by - 10, {size: 24, color: '#e8fff0'});
+    }
 
-    floats = floats.filter(f => wall - f.at < (f.kind === 'skill' ? .7 : f.kind === 'dmg' ? 1.1 : 1.6));
+    floats = floats.filter(f => wall - f.at < (f.kind === 'skill' ? .7 : f.kind === 'dmg' || f.kind === 'hurt' ? 1.1 : 1.6));
     for (const f of floats) {
-      const a = (wall - f.at) / (f.kind === 'skill' ? .7 : f.kind === 'dmg' ? 1.1 : 1.6);
+      const a = Math.max(0, (wall - f.at) / (f.kind === 'skill' ? .7 : f.kind === 'dmg' || f.kind === 'hurt' ? 1.1 : 1.6));
       if (f.kind === 'death') {
         centered(img.aura, STAGE.monsterX, STAGE.ground - 20, {scale: lerp(.4, 1.3, a), alpha: 1 - a, sx: 1.4});
         centered(img.hit, STAGE.monsterX, STAGE.ground - 150, {scale: lerp(.6, 1.4, a), alpha: Math.max(0, 1 - a * 1.8)});
       } else if (f.kind === 'skill') {
         skillFx(f.n, STAGE.monsterX, STAGE.ground - 170, a);
-        text(f.name, STAGE.monsterX, STAGE.ground - 420 - a * 40, {size: 46, color: f.color, alpha: 1 - a * a});
+        text(f.name, STAGE.monsterX, STAGE.ground - 430 - a * 40, {size: 56, weight: 900, color: f.color, glow: f.color, alpha: 1 - a * a});
       } else if (f.kind === 'dmg') {
-        const pop = a < .15 ? lerp(1.6, 1, a / .15) : 1;
-        text(f.str, STAGE.monsterX + f.dx, STAGE.ground - 300 - a * 120, {size: (f.crit ? 58 : 42) * pop, color: f.color, alpha: a < .7 ? 1 : (1 - a) / .3});
+        // 弹出：先放大再回弹，暴击更大、金色渐变、左右抖
+        const pop = a < .12 ? lerp(2.1, .9, a / .12) : a < .22 ? lerp(.9, 1, (a - .12) / .1) : 1;
+        const shake = f.crit && a < .25 ? Math.sin(wall * 70) * 10 : 0;
+        text(f.str, STAGE.monsterX + f.dx + shake, STAGE.ground - 300 - ease(a) * 140, {size: (f.crit ? 84 : 56) * pop, weight: 900, alpha: a < .7 ? 1 : (1 - a) / .3,
+          stroke: f.crit ? '#5a1d00' : 'rgba(10,20,45,.9)', grad: f.crit ? ['#fff7b0', '#ffd24a', '#ff8a1e'] : null, color: f.color, glow: f.crit ? 'rgba(255,170,40,.9)' : null});
+      } else if (f.kind === 'hurt') {
+        const pop = a < .12 ? lerp(1.9, 1, a / .12) : 1;
+        text(f.str, STAGE.heroX + f.dx, STAGE.ground - 330 - ease(a) * 120, {size: 52 * pop, weight: 900, grad: ['#ffd0c8', '#ff5a4a', '#c41f1f'], stroke: '#3a0606', alpha: a < .7 ? 1 : (1 - a) / .3});
+      } else if (f.kind === 'heal') {
+        text(f.str, STAGE.heroX, STAGE.ground - 330 - a * 100, {size: 46, weight: 900, grad: ['#e6ffe9', '#5fe08a'], stroke: '#06331a', alpha: 1 - a});
+      } else if (f.kind === 'heroText') {
+        const pop = a < .15 ? lerp(1.8, 1, a / .15) : 1;
+        text(f.str, STAGE.heroX - 40, STAGE.ground - 360 - a * 80, {size: 54 * pop, weight: 900, grad: ['#ffffff', '#8fe9ff', '#3fb6ff'], stroke: '#06203a', glow: 'rgba(120,220,255,.8)', alpha: 1 - a * a});
       } else if (f.kind === 'stone') {
-        text(f.str, W / 2, 150 + a * -20, {size: 40, color: '#ffe08a', alpha: 1 - a});
+        text(f.str, W / 2, 160 - a * 30, {size: 46, weight: 900, grad: ['#fff6c8', '#ffd24a'], stroke: '#3b2200', alpha: 1 - a});
       } else {
-        text(f.str, STAGE.monsterX, STAGE.ground - 340 - a * 90, {size: 36, color: f.color, alpha: 1 - a});
+        const pop = a < .15 ? lerp(1.8, 1, a / .15) : 1;
+        text(f.str, STAGE.monsterX, STAGE.ground - 340 - a * 90, {size: 50 * pop, weight: 900, color: f.color, grad: ['#ffffff', '#c9d2dc'], glow: 'rgba(200,220,255,.6)', alpha: 1 - a * a});
       }
     }
 
@@ -343,6 +389,6 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
 }
 
 // 接口 /core-api/state 的 adventure（adventureView）→ 动画用的 run
-export const runFromView = view => view && ({startedAt:view.startedAt, endsAt:view.endsAt, killMs:view.killMs, monsterHp:view.monsterHp,
+export const runFromView = view => view && ({startedAt:view.startedAt, endsAt:view.endsAt, killMs:view.killMs, monsterHp:view.monsterHp, hero:view.hero,
   travelMs:view.travelMs, kills:view.plannedKills, stonesPerKill:view.stonesPerKill, zoneId:view.zoneId, zoneName:view.zoneName,
   tier:view.tier, outcome:view.outcome, done:view.done});
