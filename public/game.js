@@ -377,6 +377,9 @@ SCREENS.cultivate = {
     const hh = HERO_W * ASP.hero_sit;
     this.aura = div(585 - 260, PLAT_Y - hh * .6 - 260, 520, 520, {borderRadius: '50%', pointerEvents: 'none', opacity: .4,
       animation: REDUCED ? '' : 'breath2 4s ease-in-out infinite'});
+    this.ring = img('qi_ring', 585 - 330, PLAT_Y - hh * .55 - 307, 660, 660 * ASP.qi_ring, {pointerEvents: 'none', opacity: .55, mixBlendMode: 'screen', animation: REDUCED ? '' : 'qspin 24s linear infinite'});
+    stage.append(this.ring);
+    const heroTap = tap(585 - 260, PLAT_Y - hh, 520, hh + 40, () => this.focus()); stage.append(heroTap);
     stage.append(this.aura, img('hero_sit', 585 - HERO_W / 2, PLAT_Y - hh + 40, HERO_W, hh, {animation: REDUCED ? '' : 'breath 4s ease-in-out infinite', transformOrigin: '50% 100%', filter: 'drop-shadow(0 10px 14px rgba(0,0,0,.5))'}));
     this.floats = div(0, 0, W, H, {pointerEvents: 'none'}); stage.append(this.floats);
     // 道场 · 时辰 · 天象 + 洞天图录
@@ -384,27 +387,35 @@ SCREENS.cultivate = {
     this.place = el('div', 'pill t', {left: '40px', top: '628px', ...chip}); stage.append(this.place);
     const gal = tap(W - 300, 628, 260, 64, () => this.gallery()); gal.append(el('div', 'pill t', {left: 0, top: 0, width: '260px', ...chip, padding: 0, color: '#ffe7a8'}, '洞天图录')); stage.append(gal);
     if (DEV) { const dv = tap(40, 712, 300, 56, () => this.devRealm()); dv.append(el('div', 'pill t', {left: 0, top: 0, width: '300px', ...chip, height: '56px', fontSize: '26px', borderColor: '#d06060', color: '#ffb0a0'}, '调试 · 设置境界')); stage.append(dv); }
-    // 底部面板
-    stage.append(div(0, 1600, W, H - 1600, {background: 'linear-gradient(to top,rgba(6,11,20,.96) 78%,rgba(6,11,20,0))', pointerEvents: 'none'}));
-    const row = (y) => { const l = el('div', 'abs t', {left: '70px', top: y + 'px', fontSize: '32px', color: '#a9b7c6'}), r = el('div', 'abs t', {right: '70px', top: y + 'px', fontSize: '32px', color: '#eef3f7', fontWeight: 700, fontVariantNumeric: 'tabular-nums'}); stage.append(l, r); return [l, r]; };
-    [this.xpL, this.xpR] = row(1690);
-    const xb = div(70, 1745, W - 140, 26, {borderRadius: '13px', background: 'rgba(255,255,255,.12)', overflow: 'hidden'});
-    this.xpFill = el('div', 'abs', {left: 0, top: 0, height: '100%', width: '0%', borderRadius: '13px', background: 'linear-gradient(90deg,#c8963a,#f0c869)', transition: 'width .6s'});
-    xb.append(this.xpFill); stage.append(xb);
-    [this.veinL, this.eta] = row(1795);
-    this.veinL.style.cursor = 'pointer';
-    // 灵气流光条：一直流动，境界越高流得越快
-    const qb = div(70, 1855, W - 140, 74, {borderRadius: '37px', border: '2px solid rgba(143,240,207,.4)', overflow: 'hidden', background: 'rgba(255,255,255,.05)'});
-    this.flow = el('div', 'abs', {left: 0, top: 0, width: '100%', height: '100%',
-      background: 'repeating-linear-gradient(105deg,rgba(143,240,207,.12) 0 60px,rgba(143,240,207,.5) 90px,rgba(160,210,255,.22) 150px,rgba(143,240,207,.12) 210px)',
-      backgroundSize: '200% 100%', animation: REDUCED ? '' : 'flowbar 3s linear infinite'});
-    this.qiT = el('div', 'abs t', {left: 0, top: 0, width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '18px', fontSize: '30px', color: '#fff', textShadow: '0 1px 4px #000'});
-    qb.append(this.flow, this.qiT); stage.append(qb);
-    this.note = text('', 0, 1950, W, 26, {color: '#8fa3b8'}); stage.append(this.note);
-    const bw = 620, bh = 96; this.bt = tap((W - bw) / 2, 2000, bw, bh, () => this.breakthrough());
-    this.btT = el('div', 'pill', {left: 0, top: 0, width: bw + 'px', height: bh + 'px', fontSize: '40px', fontWeight: 700, color: '#2a1a00', letterSpacing: '4px',
-      fontFamily: 'XianTitle,XianSerif,serif', background: 'linear-gradient(#ffe08c,#e0a93a)', boxShadow: '0 0 30px rgba(240,200,105,.6)', borderRadius: '24px'});
-    this.bt.append(this.btT); stage.append(this.bt);
+    // 底部：鎏金玉框面板（参考寻道大千/一念逍遥：进度一直看得见、点修士有反馈），不再用整块黑底
+    stage.append(div(0, 1580, W, H - 1580, {background: 'linear-gradient(rgba(6,11,20,0),rgba(6,11,20,.45) 40%,rgba(6,11,20,.75))', pointerEvents: 'none'}));
+    this.realmT = text('', 0, 1660, W, 66, {letterSpacing: '8px', textIndent: '8px', height: '86px', lineHeight: '86px'}, 'cal'); stage.append(this.realmT);
+    const PX = 30, PY = 1752, PW = W - 60, PH = PW * ASP.stat_frame;
+    stage.append(img('stat_frame', PX, PY, PW, PH));
+    // 修为条：深色内槽 + 金色流光填充 + 扫光
+    const BX = 165, BY = PY + 112, BW = W - 330, BH = 48;
+    const track = div(BX, BY, BW, BH, {borderRadius: '27px', background: 'rgba(3,10,14,.75)', boxShadow: 'inset 0 2px 8px rgba(0,0,0,.8),0 0 0 2px rgba(214,180,108,.55)', overflow: 'hidden'});
+    this.xpFill = el('div', 'abs', {left: 0, top: 0, height: '100%', width: '0%', overflow: 'hidden', borderRadius: '27px', transition: 'width .8s ease'});
+    this.xpFill.append(img('bar_fill_xp', 0, -8, BW, BH + 16, {objectFit: 'fill'}),
+      el('div', 'abs', {left: 0, top: 0, width: '30%', height: '100%', background: 'linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent)', animation: REDUCED ? '' : 'sheen 3s linear infinite'}));
+    this.xpR = el('div', 'abs t', {left: 0, top: 0, width: '100%', height: '100%', lineHeight: BH + 'px', textAlign: 'center', fontSize: '32px', color: '#fff', fontWeight: 700, fontVariantNumeric: 'tabular-nums', textShadow: '0 0 4px #2a1204,0 1px 3px #000'});
+    track.append(this.xpFill, this.xpR); stage.append(track);
+    const line = (x, y, w, align, color, size = 30) => { const e = el('div', 'abs t', {left: x + 'px', top: y + 'px', width: w + 'px', textAlign: align, fontSize: size + 'px', color, textShadow: '0 1px 3px #000', whiteSpace: 'nowrap'}); stage.append(e); return e; };
+    this.rateT = line(BX, BY + 60, 420, 'left', '#9ff0d0');
+    this.eta = line(BX + BW - 420, BY + 60, 420, 'right', '#ffe7a8');
+    // 灵气：细的青色流光条
+    this.qiL = line(BX, BY + 106, 120, 'left', '#bfe8ff');
+    const QX = BX + 100, QW = BW - 100 - 330;
+    const qt = div(QX, BY + 118, QW, 18, {borderRadius: '9px', background: 'rgba(3,10,14,.75)', boxShadow: '0 0 0 1px rgba(160,220,255,.45)', overflow: 'hidden'});
+    this.qiFill = el('div', 'abs', {left: 0, top: 0, height: '100%', width: '0%', overflow: 'hidden', transition: 'width .8s'});
+    this.qiFill.append(img('bar_fill_qi', 0, -4, QW, 26, {objectFit: 'fill'})); qt.append(this.qiFill); stage.append(qt);
+    this.qiR = line(BX + BW - 320, BY + 106, 320, 'right', '#bfe8ff', 28);
+    this.note = line(0, PY + PH - 58, W, 'center', '#8fa3b8', 24);
+    this.veinL = this.note;
+    this.hint = text('轻点修士 · 凝神聚气', 0, PY + PH + 18, W, 28, {color: 'rgba(230,240,235,.7)', textShadow: '0 1px 3px #000', animation: REDUCED ? '' : 'pulse 2.6s ease-in-out infinite'}); stage.append(this.hint);
+    const bw = 560, bh = bw * ASP.btn_breakthrough; this.bt = tap((W - bw) / 2, PY + PH - 10, bw, bh, () => this.breakthrough());
+    this.btT = el('div', 'abs cal', {left: 0, top: 0, width: bw + 'px', height: bh + 'px', lineHeight: bh + 'px', textAlign: 'center', fontSize: '42px', letterSpacing: '4px'});
+    this.bt.append(img('btn_breakthrough', 0, 0, bw, bh), this.btT); stage.append(this.bt);
     this.flash = div(0, 0, W, H, {background: '#fff7dc', opacity: 0, pointerEvents: 'none'});
     this.ban = div(0, 330, W, 200, {pointerEvents: 'none', opacity: 0, textAlign: 'center'});
     this.banT = text('', 0, 0, W, 80, {color: '#fff4d6', textShadow: '0 0 24px rgba(240,200,105,.9),0 2px 6px #000'}, 'cal'); this.banS = text('', 0, 100, W, 34, {color: '#f0c869', textShadow: '0 1px 4px #000'});
@@ -421,7 +432,7 @@ SCREENS.cultivate = {
     this.glow.style.opacity = night ? 1 : .4; this.acc = D.acc;
     this.aura.style.background = `radial-gradient(circle,rgba(${D.acc},.9),rgba(${D.acc},0) 66%)`;
     this.place.textContent = `${D.n} · ${TIMES[t]} · ${WX_NAME[weatherNow()]}`;
-    this.flow.style.animationDuration = (4.2 - Math.min(2.6, bandOf(this.realmShown()) * .4)) + 's';
+    this.ring.style.animationDuration = (24 - Math.min(16, bandOf(this.realmShown()) * 2.5)) + 's';   // 境界越高灵气环转得越快
     if (this.shown === key) return;
     const nx = this.sc[1 - this.front], cur = this.sc[this.front]; nx.src = ART[key].src;
     const go = () => { nx.style.opacity = 1; cur.style.opacity = 0; this.front = 1 - this.front; };
@@ -432,19 +443,22 @@ SCREENS.cultivate = {
   update() {
     if (!S?.cultivation) return;
     const C = S.cultivation, xp = this.liveXp(), full = xp >= S.target, nx = C.next, rate = C.xpRate;
-    this.xpL.textContent = `修为 · ${S.realmName}${LAYER[S.layer - 1] ?? S.layer}层`;
-    this.xpR.textContent = `${fmtNum(xp)} / ${fmtNum(S.target)}`;
+    this.realmT.textContent = `${S.realmName} · ${LAYER[S.layer - 1] ?? S.layer}层`;
+    this.xpR.textContent = `修为 ${fmtNum(xp)} / ${fmtNum(S.target)}`;
     this.xpFill.style.width = Math.min(100, xp / S.target * 100) + '%';
-    this.veinL.textContent = `灵脉 Lv.${S.vein} · 灵气 ${fmtNum(S.qi)} / ${fmtNum(S.qiMax)}`;
-    const left = (S.target - xp) / rate, nextName = nx.major ? REALMS[S.realm + 1] : `${LAYER[S.layer] ?? S.layer + 1}层`;
+    const left = (S.target - xp) / rate;
     this.eta.textContent = full ? '修为圆满' : `约 ${fmtDur(left)}后可突破`;
-    this.qiT.replaceChildren(el('span', null, null, `吐纳 修为 +${fmtNum(rate)}/秒`), el('span', null, {color: '#8ff0cf'}, '·'), el('span', null, null, `灵气 +${fmtNum(C.qiPerHour)}/时`));
+    this.rateT.textContent = `吐纳 +${fmtNum(rate)}/秒`;
+    this.qiL.textContent = '灵气';
+    this.qiFill.style.width = Math.min(100, S.qi / S.qiMax * 100) + '%';
+    this.qiR.textContent = `${fmtNum(S.qi)}/${fmtNum(S.qiMax)} · +${fmtNum(C.qiPerHour)}/时`;
+    const nextName = nx.major ? REALMS[S.realm + 1] : `${LAYER[S.layer] ?? S.layer + 1}层`;
     const qiShort = S.qi < nx.qi;
-    this.bt.style.display = full ? '' : 'none';
+    this.bt.style.display = full ? '' : 'none'; this.hint.style.display = full ? 'none' : '';
     this.btT.textContent = qiShort ? `灵气不足 · 需 ${fmtNum(nx.qi)}` : nx.major ? (bandOf(S.realm + 1) !== bandOf(S.realm) ? `冲击段门 · ${nextName}` : `突破至 ${nextName}`) : `突破 · ${nextName}`;
     this.bt.classList.toggle('dim', qiShort);
     this.note.textContent = full ? (qiShort ? `灵气每小时恢复 ${fmtNum(C.qiPerHour)}，升级灵脉恢复更快` : `成功率 ${Math.round(nx.chance)}% · 消耗灵气 ${fmtNum(nx.qi)}`)
-      : `下线后按 ${Math.round(C.offlineRate * 100)}% 速度继续吐纳，每日最多 8 小时`;
+      : `灵脉 Lv.${S.vein} · 下线后按 ${Math.round(C.offlineRate * 100)}% 继续吐纳，每日最多 8 小时`;
   },
   tick() {
     if ((this.n = (this.n ?? 0) + 1) % 5 === 0) refresh();   // 修为在服务端结算，每 5 秒同步一次
@@ -478,6 +492,14 @@ SCREENS.cultivate = {
         return a.y < H + 40 && a.x > -300 && a.x < W + 300 && a.life < 40; });
     }
     cx.globalAlpha = 1;
+  },
+  focus() {
+    if (REDUCED) return;
+    const CXp = 585, CYp = PLAT_Y - 120;
+    for (let k = 0; k < 36; k++) { const a = k / 36 * 6.283, r = 260 + Math.random() * 220; this.P.push({x: CXp + Math.cos(a) * r, y: CYp + Math.sin(a) * r * .8, life: .4, s: 4 + Math.random() * 5}); }
+    this.ring.style.transition = 'opacity .2s'; this.ring.style.opacity = 1; setTimeout(() => { this.ring.style.transition = 'opacity 1.2s'; this.ring.style.opacity = .55; }, 220);
+    const f = text('凝神', 0, PLAT_Y - HERO_W * ASP.hero_sit - 110, W, 44, {color: '#fff4d6', textShadow: `0 0 16px rgb(${this.acc}),0 1px 4px #000`, animation: 'up 1.4s ease-out forwards'}, 'cal');
+    this.floats.append(f); setTimeout(() => f.remove(), 1500);
   },
   banner(a, b) { this.banT.textContent = a; this.banS.textContent = b; this.ban.style.animation = 'none'; void this.ban.offsetWidth; this.ban.style.animation = 'ban 3.2s ease forwards'; },
   enterBand(realm) {   // 进新段：白光一闪 → 1.4 秒淡入新道场 → 横幅「踏入××」
