@@ -142,6 +142,9 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
   const BASIC = {skill: '基础剑诀', mult: 1.3, el: null};
   const EL_FX = {金: 0, 雷: 1, 火: 2, 冰: 3, 暗: 4, 光: 5, 混沌: 6, 风: 7};
   const EL_COLOR = {金: '#ffe9a0', 风: '#b6f7cf', 光: '#fff3b0', 雷: '#d9c2ff', 暗: '#c58cff', 混沌: '#ff9ad5', 火: '#ffb15a', 冰: '#a8dcff'};
+  // 第 n 段妖兽对应的境界：每段三个大境界（同服务器 bandOfRealm）
+  const REALM_NAMES = ['炼气', '筑基', '金丹', '元婴', '化神', '炼虚', '合体', '大乘', '渡劫', '真仙', '玄仙', '金仙', '太乙', '大罗', '神人', '神将', '神王', '神帝', '混沌真灵', '混沌神魔', '混沌道祖'];
+  const tierRealm = t => `${t}段妖兽（${REALM_NAMES[(t - 1) * 3]}～${REALM_NAMES[(t - 1) * 3 + 2]}）`;
   const MONSTER_NAMES = [['青狼', '獠牙野猪', '赤尾狐', '山野毒蜂群', '黑风熊王'], ['影豹', '铁甲蜥', '青鳞蛇', '尸蝠群', '碧眼蟒王'],
     ['骨狼', '石傀儡', '游魂', '蚀金蚁群', '遗迹守护者'], ['雷翼鹰', '玄龟', '云中鹤妖', '幻蝶群', '雷鹏王'], ['炎狮', '熔岩巨人', '冰魄狐', '火鸦群', '赤炎麒麟'],
     ['魔将', '天兵傀儡', '虚空鳐', '天魔虫群', '堕天魔君'], ['噬星蛟', '混沌兽', '虚无之影', '太古凶虫群', '饕餮']];
@@ -173,8 +176,9 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     const ev = run.hero?.evasion ?? 0, mn = Math.max(1, Math.round(fightS / 1.7));
     const mhits = Array.from({length: mn}, (_, i) => ({at: (i + .55) * fightS / mn, dodge: rnd(k, i, 9) < ev}));
     if (mhits.every(m => m.dodge)) mhits[0].dodge = false;
-    const landed = mhits.filter(m => !m.dodge).length;
-    for (const m of mhits) m.loss = m.dodge ? 0 : (run.hero?.gross ?? .3) / landed;
+    // 每一下的伤害固定（不闪避时的承伤平分到每一下），闪掉的那下就是 0——闪避高，挨打少
+    const per = (run.hero?.gross ?? .3) / Math.max(.05, 1 - ev) / mn;
+    for (const m of mhits) m.loss = m.dodge ? 0 : per;
     const plan = {hits, gap, hp, type, mhits};
     plans.set(key, plan); if (plans.size > 6) plans.delete(plans.keys().next().value);
     return plan;
@@ -228,8 +232,12 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     const killS = run.killMs / 1000, kIdx = Math.floor(elapsed / run.killMs);
     // 遇敌间隔 5–10 秒随机（Louis 2026-12-01）；每只总用时仍是服务器的 killMs，留至少 1.2 秒交手
     const baseTravel = (run.travelMs ?? 0) / 1000;
-    const travelS = baseTravel >= 5 && killS > 6.2 ? Math.min(killS - 1.2, 5 + 5 * rnd(kIdx, 3, 11)) : Math.min(baseTravel, killS * .6), combatS = killS - travelS;
-    const ENTER = Math.min(.8, combatS * .2), DIE = Math.min(.7, combatS * .2), fightS = Math.max(.3, combatS - ENTER - DIE);
+    // 交手时长 = 服务器算的真实战斗秒数（攻击越高越短），入场 / 倒下的动画从赶路里扣，赶路剩多少走多少
+    let travelS, ENTER, DIE, fightS;
+    if (run.fightMs != null) { ENTER = Math.min(.7, killS * .08); DIE = Math.min(.6, killS * .07);
+      fightS = Math.max(.6, Math.min(run.fightMs / 1000, killS - ENTER - DIE - .4)); travelS = killS - ENTER - DIE - fightS; }
+    else { travelS = baseTravel >= 5 && killS > 6.2 ? Math.min(killS - 1.2, 5 + 5 * rnd(kIdx, 3, 11)) : Math.min(baseTravel, killS * .6);
+      const combatS = killS - travelS; ENTER = Math.min(.8, combatS * .2); DIE = Math.min(.7, combatS * .2); fightS = Math.max(.3, combatS - ENTER - DIE); }
     const k = Math.floor(elapsed / run.killMs), t = (elapsed - k * run.killMs) / 1000;
     const resting = !done && k >= run.kills && run.outcome !== 'defeat';   // 本场击杀已满，等结算
     const slot = k % TYPE_ORDER.length, type = TYPES[TYPE_ORDER[slot]];
@@ -267,7 +275,7 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
       else floats.push({kind: 'hurt', at: wall, str: '-' + big(mCur.loss * heroMax), dx: (rnd(k, mCur.at * 10, 7) - .5) * 80});
     }
 
-    if (entering && once('e' + run.startedAt + ':' + k)) log([{t: `遭遇 ${mName}`, c: '#e6d6a8'}, {t: ` · 血量 ${big(plan.hp)}`, c: '#9fb3bd'}]);
+    if (entering && once('e' + run.startedAt + ':' + k)) log([{t: `遭遇 ${mName}`, c: '#e6d6a8'}, {t: ` · ${tierRealm(run.tier ?? 1)} · 血量 ${big(plan.hp)}`, c: '#9fb3bd'}]);
 
     // 妖兽（群怪一次三只，按血量依次倒下）
     const count = type.count ?? 1;
@@ -291,6 +299,7 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
         ctx.fillStyle = r > .3 ? '#d24b4b' : '#ff7b3a'; ctx.fillRect(bx + 2, by + 2, 296 * Math.max(0, r), 16);
         text(type.label + (count > 1 ? ' ×' + count : ''), bx - 32, by + 19, {size: 30, color: '#ffd27a'});
         text(`${big(hpLeft)} / ${big(plan.hp)}`, bx + 150, by - 10, {size: 24, color: '#f0e6d0'});
+        text(`${mName} · ${tierRealm(run.tier ?? 1)}`, bx + 150, by - 46, {size: 30, color: '#ffd9a0'});
       }
       if (dying && once('d' + run.startedAt + ':' + k)) floats.push({kind: 'death', at: wall, monster, scale: type.scale});
     }
@@ -397,6 +406,6 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
 }
 
 // 接口 /core-api/state 的 adventure（adventureView）→ 动画用的 run
-export const runFromView = view => view && ({startedAt:view.startedAt, endsAt:view.endsAt, killMs:view.killMs, monsterHp:view.monsterHp, hero:view.hero,
+export const runFromView = view => view && ({startedAt:view.startedAt, endsAt:view.endsAt, killMs:view.killMs, monsterHp:view.monsterHp, fightMs:view.fightMs, hero:view.hero,
   travelMs:view.travelMs, kills:view.plannedKills, stonesPerKill:view.stonesPerKill, zoneId:view.zoneId, zoneName:view.zoneName,
   tier:view.tier, outcome:view.outcome, done:view.done});

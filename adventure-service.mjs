@@ -60,21 +60,21 @@ function planRun(state, catalog, request, now, random) {
   if (!Number.isSafeInteger(state.spiritStones) || state.spiritStones < fee) reject('灵石不足');
   const stats = playerStats(state, catalog), fight = combatOutcome(tier, stats);
   let {kills, durationMs, outcome} = fight;
-  let killMs = fight.killSeconds * 1000;
+  let killMs = fight.killSeconds * 1000, fightMs = Math.round(fight.combatSeconds * 1000);
   let travelMs = config.travelSeconds * 1000;
   if (serial === 0 && kills > 0) {
     // V3.8 A7 首场教学：3 分钟，掉落按 10 杀结算。
     kills = config.tutorial.kills;
     durationMs = config.tutorial.minutes * 60000;
     killMs = durationMs / kills;
-    travelMs = Math.round(killMs * .3);
+    travelMs = Math.round(killMs * .3); fightMs = killMs - travelMs;
     outcome = 'complete';
   }
   const low = tier < band + 1;
   // 画面用：修士气血与每杀承伤（同 combatOutcome 的承伤式），让妖兽也"打回来"
   const mAtk = adventureTerms(tier).attack, dodge = Math.min(1, Math.max(0, stats.evasion ?? 0));
   const hero = {hp:Math.round(stats.health), gross:config.damageShare * mAtk / (mAtk + stats.defense) * (1 - dodge), regen:config.regenPerKill, evasion:dodge};
-  const plan = {serial, zoneId, zoneName:zone.name, tier, low, fee, kills, durationMs, killMs, travelMs, outcome, hero,
+  const plan = {serial, zoneId, zoneName:zone.name, tier, low, fee, kills, durationMs, killMs, travelMs, fightMs, outcome, hero,
     stonesPerKill:adventureTerms(tier).stonesPerKill * (low ? config.lowBandMult : 1)};
   plan.events = rollLoot(state, catalog, {...plan, zone}, random);
   state.spiritStones -= fee;
@@ -161,7 +161,7 @@ export function adventureView(state, now) {
     startedAt:run.startedAt, endsAt:run.endsAt, fee:run.fee,
     // 动画时间轴（adventure-scene.js）：每杀用时、其中赶路用时、本场计划击杀、每杀灵石
     monsterHp:adventureTerms(run.tier).health * (config._pace?.factor ?? 1), hero:run.hero ?? null,   // 显示用血量：按 Muse 基线血量显示（节奏 ×P 只缩短每只的战斗时长，不缩小伤害数字）
-    killMs:run.killMs, travelMs:run.travelMs ?? Math.min(config.travelSeconds * 1000, run.killMs * .3), plannedKills:run.kills, stonesPerKill:run.stonesPerKill,
+    killMs:run.killMs, fightMs:run.fightMs ?? null, travelMs:run.travelMs ?? Math.min(config.travelSeconds * 1000, run.killMs * .3), plannedKills:run.kills, stonesPerKill:run.stonesPerKill,
     kills:now >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs)),
     outcome:now >= run.endsAt ? run.outcome : null};
 }
