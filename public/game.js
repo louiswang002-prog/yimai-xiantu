@@ -204,7 +204,7 @@ function feedNews(list) {
 function playNews() {
   if (ticker.playing || !ticker.queue.length || !newsLayer) return;
   const n = ticker.queue.shift(); ticker.playing = true;
-  const y = isStandalone() ? 132 : 6, c = QCOLOR[n.q] ?? QCOLOR[4];
+  const y = 6, c = QCOLOR[n.q] ?? QCOLOR[4];
   const band = el('div', 'newsband', {top: y + 'px', '--qc': c});
   const line = el('div', 'newsline');
   if (ART.ui_star) { const st = new Image(); st.src = ART.ui_star.src; st.className = 'newsstar'; line.append(st); }
@@ -242,6 +242,7 @@ function show(name) {
 let installEvt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+if (navigator.standalone === true) { document.documentElement.classList.add('ios-standalone'); requestAnimationFrame(() => fit()); }   // 老 iOS 不认 display-mode 媒体查询
 function openInstall() {
   if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; }); return; }
   const ua = navigator.userAgent, inApp = /MicroMessenger|QQ\/|Weibo|DingTalk/i.test(ua), ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
