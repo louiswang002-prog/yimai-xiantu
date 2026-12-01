@@ -714,6 +714,15 @@ SCREENS.cultivate = {
   },
 };
 
+const FURNACE_HOURS = [0, 20, 50, 100, 160, 250, 360, 500, 680, 900];
+// 丹药图标：按功效分色（修为绿 / 回气蓝 / 悟道紫 / 突破赤 / 突破辅白），按品阶分 1～3 级
+const EFFECT_KEY = {修为: 'xp', 回气: 'qi', 悟道: 'wu', 突破: 'bt', 突破辅: 'aux'}, KIND_KEY = {cultivation: 'xp', recovery: 'qi', insight: 'wu', breakthrough: 'bt'};
+const GRADE_N = {下品: 1, 中品: 2, 上品: 2, 极品: 3};
+const pillIcon = (effect, grade) => `pill_${effect ?? 'xp'}_${GRADE_N[grade] ?? 1}`;
+const pillOf = id => CAT.pills.find(p => p.id === id);
+const recipeOf = id => CAT.recipes.find(r => r.recipe_id === id || r.id === id);
+const iconOfRecipe = r => pillIcon(EFFECT_KEY[r?.effect_category] ?? KIND_KEY[pillOf(r?.pill_id)?.kind], r?.grade);
+const iconOfPill = id => { const r = CAT.recipes.find(x => x.pill_id === id), p = pillOf(id); return r ? iconOfRecipe(r) : pillIcon(KIND_KEY[p?.kind], p?.grade); };
 SCREENS.alchemy = {
   seal: '丹房', back: 'home',
   build() {
