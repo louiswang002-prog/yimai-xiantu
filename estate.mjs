@@ -36,6 +36,13 @@ export function tripsLeft(member, now) {
   const day = Math.floor(now / (24 * HOUR));
   return TRIPS_PER_DAY - (member.tripDay?.day === day ? member.tripDay.used : 0);
 }
+// 养精蓄锐（Claude 2026-12-01，Louis 授权决定）：弟子在洞府歇得越久，下一趟带回越多——每歇满 4 小时多算一份，最多 3 份；
+// 一份 = 原来一天的 1/6，一天合计最多 6 份。常上线的一趟一份；一天只来一次的，这一趟按 3 份算，不至于只拿 1/6。
+export const MAX_SHARES_PER_TRIP = 3;
+export function nextShares(member, now) {
+  const rested = Math.floor(Math.max(0, now - (member.backAt ?? 0)) / (TRIP_HOURS * HOUR));
+  return Math.max(1, Math.min(MAX_SHARES_PER_TRIP, rested, tripsLeft(member, now)));
+}
 export function dispatch(state,id,now,trips = 1) {
   const member = disciple(state,id);
   const day = Math.floor(now / (24 * HOUR));
@@ -47,12 +54,13 @@ export function dispatch(state,id,now,trips = 1) {
   if (!seeds.every(q => Number.isSafeInteger(q) && q >= 0) || seeds.reduce((a,b)=>a+b,0) >= 30) {
     throw new Error('种子已足或库存异常');
   }
-  const scale = 4 ** Math.floor(state.realm / 3), p = member.tripPhase ?? 0, q = p + trips;
+  const shares = nextShares(member, now);
+  const scale = 4 ** Math.floor(state.realm / 3), p = member.tripPhase ?? 0, q = p + shares;
   charge(state,share(100*scale,p,q));
   member.tripPhase = q % TRIPS_PER_DAY;
-  member.tripDay = {day, used:(member.tripDay?.day === day ? member.tripDay.used : 0) + trips};
+  member.tripDay = {day, used:(member.tripDay?.day === day ? member.tripDay.used : 0) + shares};
   member.dispatchDay = day;
-  member.task = {readyAt:now+trips*TRIP_HOURS*HOUR, trips, coins:share(returnByTalent.get(member.talent)*scale,p,q), seeds:share(2,p,q)};
+  member.task = {readyAt:now+TRIP_HOURS*HOUR, trips:1, shares, coins:share(returnByTalent.get(member.talent)*scale,p,q), seeds:share(2,p,q)};
 }
 
 export function claimDispatch(state,id,now) {
@@ -62,6 +70,7 @@ export function claimDispatch(state,id,now) {
   if (!Number.isSafeInteger(seeds+add) || seeds < 0) throw new Error('种子库存异常');
   creditIncome(state,member.task.coins,now);
   state.seeds[1] = seeds+add;
+  member.backAt = now;
   delete member.task;
 }
 
@@ -91,6 +100,6 @@ export function estatePanel(state,now) {
     recruitCost:count >= view.capacity ? null : 1000*(count+1), recruitedToday:day <= (state.recruitDay ?? -1),
     dispatchCost:100*scale, tripCost:Math.round(100*scale/TRIPS_PER_DAY), tripHours:TRIP_HOURS, tripsPerDay:TRIPS_PER_DAY, seedsFull:seedTotal >= 30,
     disciples:Object.entries(roster).map(([id,m]) => ({id,talent:m.talent,coins:(returnByTalent.get(m.talent) ?? 0)*scale,
-      tripCoins:Math.round((returnByTalent.get(m.talent) ?? 0)*scale/TRIPS_PER_DAY), tripsLeft:tripsLeft(m,now),
+      tripCoins:Math.round((returnByTalent.get(m.talent) ?? 0)*scale/TRIPS_PER_DAY), tripsLeft:tripsLeft(m,now), nextShares:m.task ? null : nextShares(m,now),
       task:m.task ?? null, dispatchedToday:tripsLeft(m,now) <= 0}))};
 }
