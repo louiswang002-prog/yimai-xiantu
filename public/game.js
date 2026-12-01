@@ -204,7 +204,7 @@ function feedNews(list) {
 function playNews() {
   if (ticker.playing || !ticker.queue.length || !newsLayer) return;
   const n = ticker.queue.shift(); ticker.playing = true;
-  const y = 6, c = QCOLOR[n.q] ?? QCOLOR[4];
+  const y = 488, c = QCOLOR[n.q] ?? QCOLOR[4];   // 放在「一脉仙途」标题下方，最醒目（Louis 2026-12-01）
   const band = el('div', 'newsband', {top: y + 'px', '--qc': c});
   const line = el('div', 'newsline');
   if (ART.ui_star) { const st = new Image(); st.src = ART.ui_star.src; st.className = 'newsstar'; line.append(st); }
