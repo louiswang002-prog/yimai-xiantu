@@ -206,7 +206,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
   };
   // 世界频道（chat-service.mjs）
   const chat = chatStore(db?.db ?? null);
-  const chatView = (m, me) => ({id:m.id, at:m.at, name:m.name, realm:m.realm, realmName:m.realmName, text:m.text, share:m.share ?? null, mine:m.pid === me});
+  const chatView = (m, me) => ({id:m.id, at:m.at, name:m.name, realm:m.realm, realmName:m.realmName, text:m.text, share:m.share ?? null, emoji:m.emoji ?? null, mine:m.pid === me});
   // 炫耀：只能发自己有的东西，服务器照存档生成快照（别人看到的属性是真的）
   const shareOf = (state, share) => {
     if (share == null) return null;
@@ -469,12 +469,14 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         return response({on:true, msgs:(await chat.list(after, now)).map(m => chatView(m, id)), removed:await chat.deletedSince(now), muteUntil:mute});
       }
       if (path === 'chat-send' && method === 'POST') {
-        const body = await readJson(request,['text','share']), set = await chat.settings();
+        const body = await readJson(request,['text','share','emoji']), set = await chat.settings();
         if (!set.on) throw fail('世界频道已关闭');
         if (set.mutes[id]?.until > now) throw fail('你被禁言了，' + (set.mutes[id].until > now + 365 * 24 * HOUR ? '永久' : '到 ' + new Date(set.mutes[id].until + 8 * HOUR).toISOString().slice(5, 16).replace('T', ' ')), 403);
         const text = cleanText(body.text, set.words), share = shareOf(state, body.share);
-        if (!text && !share) throw fail('说点什么吧');
-        const msg = {name:state.name ?? row.data.profile?.name ?? '无名道友', realm:state.realm ?? 0, realmName:realmNames[state.realm ?? 0] ?? '', text, ...(share ? {share} : {})};
+        if (body.emoji != null && !(Number.isInteger(body.emoji) && body.emoji >= 1 && body.emoji <= 16)) throw fail('没有这个表情');
+        const emoji = body.emoji ?? null;   // 修仙表情包 1–16（assets/web/emoji_NN）
+        if (!text && !share && !emoji) throw fail('说点什么吧');
+        const msg = {name:state.name ?? row.data.profile?.name ?? '无名道友', realm:state.realm ?? 0, realmName:realmNames[state.realm ?? 0] ?? '', text, ...(share ? {share} : {}), ...(emoji ? {emoji} : {})};
         const newId = await chat.post(id, msg, now);
         return response({ok:true, id:newId}, 201);
       }

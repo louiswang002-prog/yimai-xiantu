@@ -273,7 +273,7 @@ function xFrame(x, y, w, h) {
 // 面板：sheet_panel 九宫格拉伸，可滚动内容区
 function sheet(top, h, title, sub) {
   h += 40;   // 标题整体下移，避开顶部花饰
-  const mask = div(0, 0, W, H, {background: 'rgba(0,0,0,.45)', zIndex: 20}); mask.onclick = () => mask.remove();
+  const mask = div(0, 0, W, H, {background: 'rgba(0,0,0,.45)', zIndex: 20}); mask.onclick = () => mask.remove(); mask.classList.add('sheetmask');
   const box = xFrame(45, top, 1080, h);
   box.onclick = e => e.stopPropagation();
   const panel = div(45, top, 1080, h); panel.onclick = e => e.stopPropagation();
@@ -998,6 +998,8 @@ const gongfaDrop = id => { const m = gfOf(id) ?? {};
 // ======================================================================
 // 世界频道：底部菜单上方一条横条显示最新一句，点开是聊天窗；可炫耀装备 / 丹方 / 功法
 // ======================================================================
+const EMOJI_NAMES = ['道友好', '闭关中', '渡劫了', '发财了', '炸炉了', '出丹啦', '出神器', '求带', '溜了', '厉害', '非酋', '真的假的', '挂机中', '道友留步', '送你的', '气死了'];
+const emojiKey = n => 'emoji_' + String(n).padStart(2, '0');
 const CHAT = {msgs: [], last: 0, on: true, muteUntil: 0, open: null, timer: null, bar: null, unread: 0};
 const realmColor = r => QCOLOR[Math.min(6, Math.floor((r ?? 0) / 3))] ?? '#e6e6e6';
 const hhmm = at => { const d = new Date(at + 8 * 3600e3); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
@@ -1026,7 +1028,7 @@ function chatBarUpdate(force) {
   const m = CHAT.msgs.at(-1);
   b.replaceChildren(el('div', 'abs t', {left: '26px', top: '8px', height: '46px', lineHeight: '46px', fontSize: '28px', color: '#f3d58a', fontWeight: 700}, '世界'),
     el('div', 'abs', {left: '108px', top: '8px', width: '850px', height: '46px', lineHeight: '46px', fontSize: '30px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#e8e2d0'},
-      m ? `【${m.realmName}】${m.name}：${m.text || ''}${m.share ? ' [' + shareTitle(m.share) + ']' : ''}` : '道友们都在这里，点开说两句'));
+      m ? `【${m.realmName}】${m.name}：${m.text || ''}${m.share ? ' [' + shareTitle(m.share) + ']' : ''}${m.emoji ? ' [' + (EMOJI_NAMES[m.emoji - 1] ?? '表情') + ']' : ''}` : '道友们都在这里，点开说两句'));
   if (CHAT.unread) b.append(el('div', 'abs t', {right: '18px', top: '11px', minWidth: '40px', height: '40px', lineHeight: '40px', borderRadius: '20px', padding: '0 8px',
     background: 'radial-gradient(circle at 35% 30%, #ff8a6a, #c81e1e)', color: '#fff', fontSize: '26px', textAlign: 'center'}, CHAT.unread > 99 ? '99+' : String(CHAT.unread)));
 }
@@ -1052,19 +1054,25 @@ function sharePicker(done) {
     sh.body.append(c); });
   sh.body.append(div(0, Math.ceil(list.length / 4) * 250 + 20, 10, 10));
 }
+function emojiPicker(done) {
+  const sh = sheet(700, 1240, '表情', '点一个直接发到世界频道');
+  EMOJI_NAMES.forEach((nm, i) => { const x = (i % 4) * 240, y = Math.floor(i / 4) * 230, c = tap(x, y, 230, 220, () => { sh.close(); done(i + 1); });
+    c.append(div(0, 0, 230, 220, {borderRadius: '20px', background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,220,140,.25)'}),
+      img(emojiKey(i + 1), 8, 10, 214, 200, {objectFit: 'contain'})); sh.body.append(c); });
+}
 function openChat() {
   CHAT.unread = 0; chatBarUpdate();
   const sh = sheet(260, 1900, '世界频道', '文明论道 · 每条 60 字内 · 5 秒一条');
   sh.body.style.height = '1500px';
   const box = el('div', 'scroll', {left: '0px', top: '0px', width: '960px', height: '1350px'}); sh.body.append(box);
   const input = el('input', 'chatinput', {}); input.maxLength = 60; input.placeholder = '说点什么…'; input.enterKeyHint = 'send';
-  const send = async share => {
+  const send = async (share, emoji) => {
     if (CHAT.muteUntil > Date.now()) return toast('你被禁言了');
-    const t = input.value.trim(); if (!t && !share) return;
-    try { await req('chat-send', {text: t, ...(share ? {share} : {})}); input.value = ''; await chatPoll(); } catch (e) { toast(e.message); }
+    const t = emoji ? '' : input.value.trim(); if (!t && !share && !emoji) return;
+    try { await req('chat-send', {text: t, ...(share ? {share} : {}), ...(emoji ? {emoji} : {})}); if (!emoji) input.value = ''; await chatPoll(); } catch (e) { toast(e.message); }
   };
   input.onkeydown = e => { if (e.key === 'Enter') send(); };
-  sh.body.append(input, smallBtn('发 送', 650, 1380, 150, () => send()), smallBtn('炫 耀', 810, 1380, 150, () => sharePicker(share => send(share))));
+  sh.body.append(input, smallBtn('表 情', 490, 1380, 150, () => emojiPicker(n => send(null, n))), smallBtn('发 送', 650, 1380, 150, () => send()), smallBtn('炫 耀', 810, 1380, 150, () => sharePicker(share => send(share))));
   const render = () => {
     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     box.replaceChildren();
@@ -1078,6 +1086,8 @@ function openChat() {
       head.append(el('span', null, {color: realmColor(m.realm), fontWeight: 700}, `【${m.realmName}】${m.name}`), el('span', null, {marginLeft: '14px'}, hhmm(m.at)));
       if (m.mine) head.firstChild.style.textShadow = '0 0 10px rgba(255,220,140,.6)';
       if (m.text) body.append(el('span', null, {}, m.text));
+      if (m.emoji && ART[emojiKey(m.emoji)]) { const e = new Image(); e.src = ART[emojiKey(m.emoji)].src; e.alt = EMOJI_NAMES[m.emoji - 1] ?? '';
+        Object.assign(e.style, {display: 'block', width: '300px', marginTop: '6px', filter: 'drop-shadow(0 4px 10px rgba(0,0,0,.5))'}); body.append(e); }
       if (m.share) { const c = shareColor(m.share), chip = el('span', null, {display: 'inline-block', marginLeft: m.text ? '12px' : '0', padding: '0 18px', borderRadius: '24px',
           border: `2px solid ${c}`, color: c, fontWeight: 700, background: 'rgba(0,0,0,.35)', boxShadow: `0 0 12px ${c}66`, cursor: 'pointer'}, `「${shareTitle(m.share)}」`);
         chip.onclick = e => { e.stopPropagation(); shareDetail(m.share); }; body.append(chip); }
@@ -1702,6 +1712,8 @@ function guideTarget(label) {
 }
 function guide() {
   if (!S || !current) return;
+  // 弹窗（聊天、表情、得宝卡……）开着时先收起引导，免得盖在弹窗上点不到；关掉弹窗后下一秒自动回来
+  if (stage.querySelector('.sheetmask')) { stage.querySelectorAll('.guide').forEach(e => e.remove()); guide.key = ''; return; }
   let i = guideStep();
   while (i != null && i < GUIDE.length && GUIDE[i].done?.()) { i++; try { localStorage.setItem('yimai-guide', i >= GUIDE.length ? 'done' : String(i)); } catch {} }
   if (i != null && i >= GUIDE.length) i = null;

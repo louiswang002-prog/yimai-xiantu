@@ -259,6 +259,7 @@ $('note').onkeydown = e => { if (e.key === 'Enter') $('gen').click(); };
 
 // 聊天：开关、删消息、禁言、屏蔽词
 let C = null;
+const EMOJI = ['道友好', '闭关中', '渡劫了', '发财了', '炸炉了', '出丹啦', '出神器', '求带', '溜了', '厉害', '非酋', '真的假的', '挂机中', '道友留步', '送你的', '气死了'];
 async function loadChat() { try { C = await api('admin-chat'); renderChat(); } catch (e) { if (token) toast(e.message); } }
 function renderChat() {
   $('chatstate').innerHTML = C.on ? '<span class="ok">开启中</span>' : '<span class="red">已关闭</span>';
@@ -267,7 +268,7 @@ function renderChat() {
   $('mutes').innerHTML = C.mutes.length ? C.mutes.map(m => `<div class="row" style="padding:4px 0"><b class="grow">${esc(m.name)}</b><span class="sub">${m.until > serverNow + 365 * 864e5 ? '永久' : '到 ' + when(m.until)}</span><button class="ghost" data-unmute="${esc(m.pid)}">解除</button></div>`).join('') : '<div class="sub">没有人被禁言</div>';
   $('cmsgs').innerHTML = C.msgs.length ? C.msgs.slice().reverse().map(m => `<div class="irow"${m.deleted ? ' style="opacity:.45"' : ''}>
     <div class="row"><b class="grow">【${esc(m.realmName)}】${esc(m.name)}</b><span class="sub">${when(m.at)}</span></div>
-    <div>${esc(m.text)}${m.share ? ` <span class="tag">炫耀：${esc(m.share.name)}</span>` : ''}${m.deleted ? ' <span class="red">（已删除）</span>' : ''}</div>
+    <div>${esc(m.text)}${m.share ? ` <span class="tag">炫耀：${esc(m.share.name)}</span>` : ''}${m.emoji ? ` <span class="tag">表情：${esc(EMOJI[m.emoji - 1] ?? m.emoji)}</span>` : ''}${m.deleted ? ' <span class="red">（已删除）</span>' : ''}</div>
     <div class="row" style="margin-top:4px">${m.deleted ? '' : `<button class="ghost" data-del="${m.id}">删除</button>`}
       <button class="ghost" data-mute="${esc(m.pid)}" data-name="${esc(m.name)}" data-min="60">禁言 1 小时</button>
       <button class="ghost" data-mute="${esc(m.pid)}" data-name="${esc(m.name)}" data-min="1440">禁言 1 天</button>
