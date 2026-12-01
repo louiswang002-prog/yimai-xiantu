@@ -5,6 +5,7 @@ import { sellHerbs, loadSeedOffers, buySeeds, herbPrices } from './market.mjs';
 import { validateAlchemy, openFurnace, claimFurnace, usePill, debitPill, furnaceView, alchemyPreview, starterRecipes } from './alchemy-service.mjs';
 import { loadCatalog, ring, ringView, wear, remove, addStack, enhance, recycle, refine, migrateLoot } from './inventory.mjs';
 import { readJson } from './request.mjs';
+import { hashPassword, sameText, checkSignup, newInviteCode, limiter, playerSummary } from './account-service.mjs';
 import { serverDay, dayStartMs, adventureConfig, runFee, adventureTerms } from './adventure-rules.mjs';
 import {advanceSession, disconnect, reminderView, setReminders, acknowledgeReminder,
   trackAdventureQueue, trackFurnaceQueue} from './offline-service.mjs';
@@ -123,12 +124,125 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
     herbsByTier.set(herb.tier,pool);
   }
   const tables = Object.fromEntries(Object.entries(catalog).map(([key,entries]) => [key,entries.size]));
+  const tries = limiter(), pings = new Map();
+  const maxTier = Math.max(1, ...[...adventure.maps.values()].map(map => map.tier));
+  const sql = () => { if (!db?.db) throw fail('账号服务未接入', 503); return db.db; };
+  // 建一个新存档（和原 register 相同的开局），返回 key 的摘要 id
+  const createSave = async (now, extra = {}) => {
+    const state = initial(now);
+    state.unlockedRecipes = starterRecipes(catalog);
+    Object.assign(state, extra.state ?? {});
+    const id = await digest(token());
+    await db.insert(id, {state, receipts:[], sessions:[], profile:extra.profile});
+    return id;
+  };
+  // 给账号开一个会话（登录、注册成功后都走这里）
+  const openSession = async (id, now) => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const row = await db.read(id);
+      if (!row) throw fail('账号不存在', 401);
+      const secret = token();
+      advance(row.data,Math.max(now,row.data.state.since));
+      row.data.sessions = [...row.data.sessions.slice(-7), await digest(secret)];
+      const p = row.data.profile ??= {};
+      p.lastLogin = now; p.loginCount = (p.loginCount ?? 0) + 1;
+      if (await db.swap(id, row.revision, row.data)) return id + '.' + secret;
+    }
+    throw fail('请重新登录', 409);
+  };
+  const adminCheck = async (request, now) => {
+    const m = /^Bearer adm\.([a-f0-9]{48})$/.exec(request.headers.get('Authorization') || '');
+    if (!m) throw fail('请先登录后台', 401);
+    const row = await sql().prepare('SELECT expires FROM core_lab_admin_sessions WHERE hash = ?').bind(await digest(m[1])).first();
+    if (!row || row.expires < now) throw fail('后台登录已过期，请重新登录', 401);
+  };
   return async request => {
     try {
       const path = new URL(request.url).pathname.split('/').at(-1);
       const method = request.method;
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'local';
+      if (path === 'signup' && method === 'POST') {
+        const body = await readJson(request,['invite','username','password','name']);
+        checkSignup(body);
+        const now = clock(), invite = body.invite.trim().toUpperCase(), username = body.username.toLowerCase(), name = body.name.trim();
+        tries.check('ip:' + ip, now);
+        const db2 = sql();
+        if (await db2.prepare('SELECT 1 AS x FROM core_lab_logins WHERE username = ?').bind(username).first()) throw fail('这个账号已被注册');
+        const code = await db2.prepare('SELECT code FROM core_lab_invites WHERE code = ? AND revoked = 0 AND used < max_uses').bind(invite).first();
+        if (!code) { tries.fail('ip:' + ip, now); throw fail('邀请码无效或已用完'); }
+        const {salt, hash} = await hashPassword(body.password);
+        const took = await db2.prepare('UPDATE core_lab_invites SET used = used + 1, used_by = CASE WHEN used_by = \'\' THEN ? ELSE used_by || \',\' || ? END WHERE code = ? AND revoked = 0 AND used < max_uses').bind(username, username, invite).run();
+        if (took.meta.changes !== 1) throw fail('邀请码无效或已用完');
+        const id = await createSave(now, {state:{name}, profile:{name, username, invite, createdAt:now, loginCount:0}});
+        try { await db2.prepare('INSERT INTO core_lab_logins (username,account_id,salt,hash) VALUES (?,?,?,?)').bind(username, id, salt, hash).run(); }
+        catch { await db2.prepare('UPDATE core_lab_invites SET used = used - 1 WHERE code = ?').bind(invite).run(); throw fail('这个账号已被注册'); }
+        return response({session: await openSession(id, now), name}, 201);
+      }
+      if (path === 'signin' && method === 'POST') {
+        const {username, password} = await readJson(request,['username','password']);
+        if (typeof username !== 'string' || typeof password !== 'string' || username.length > 20 || password.length > 64) throw fail('账号或密码错误', 401);
+        const now = clock(), user = username.toLowerCase();
+        tries.check('u:' + user, now); tries.check('ip:' + ip, now);
+        const row = await sql().prepare('SELECT account_id, salt, hash FROM core_lab_logins WHERE username = ?').bind(user).first();
+        const {hash} = await hashPassword(password, row?.salt ?? '0000');
+        if (!row || !sameText(hash, row.hash)) { tries.fail('u:' + user, now); tries.fail('ip:' + ip, now); throw fail('账号或密码错误', 401); }
+        tries.clear('u:' + user);
+        return response({session: await openSession(row.account_id, now)});
+      }
+      if (path === 'admin-login' && method === 'POST') {
+        const {password} = await readJson(request,['password']);
+        const now = clock();
+        if (!options.adminPassword) throw fail('后台密码还没设置：请在 Cloudflare 的 Worker 设置里添加机密 ADMIN_PASSWORD', 503);
+        tries.check('admin', now);
+        if (!sameText(String(password ?? ''), options.adminPassword)) { tries.fail('admin', now); throw fail('后台密码错误', 401); }
+        tries.clear('admin');
+        const secret = token();
+        await sql().prepare('DELETE FROM core_lab_admin_sessions WHERE expires < ?').bind(now).run();
+        await sql().prepare('INSERT INTO core_lab_admin_sessions (hash, expires) VALUES (?, ?)').bind(await digest(secret), now + 30 * 24 * HOUR).run();
+        return response({token:'adm.' + secret});
+      }
+      if (path.startsWith('admin-')) {
+        const now = clock();
+        await adminCheck(request, now);
+        if (path === 'admin-players' && method === 'GET') {
+          const rows = await db.list();
+          const players = rows.map(row => playerSummary(row.id, row.data, now, pings.get(row.id), maxTier, pid => catalog.pills.get(pid)?.name ?? pid))
+            .sort((a, b) => Number(b.online) - Number(a.online) || b.seenAt - a.seenAt);
+          return response({now, players, online:players.filter(p => p.online).length});
+        }
+        if (path === 'admin-invites' && method === 'GET') {
+          const invites = await sql().prepare('SELECT code, created_at AS createdAt, note, max_uses AS maxUses, used, used_by AS usedBy, revoked FROM core_lab_invites ORDER BY created_at DESC LIMIT 500').bind().all();
+          return response({invites});
+        }
+        if (path === 'admin-invite' && method === 'POST') {
+          const {count = 1, note = '', maxUses = 1} = await readJson(request,['count','note','maxUses']);
+          if (!Number.isInteger(count) || count < 1 || count > 50) throw fail('一次生成 1–50 个');
+          if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1000) throw fail('每个码可用 1–1000 次');
+          if (typeof note !== 'string' || note.length > 40) throw fail('备注最多 40 字');
+          const codes = [];
+          for (let i = 0; i < count; i++) {
+            const code = newInviteCode();
+            await sql().prepare('INSERT INTO core_lab_invites (code, created_at, note, max_uses) VALUES (?,?,?,?)').bind(code, now, note.trim(), maxUses).run();
+            codes.push(code);
+          }
+          return response({codes}, 201);
+        }
+        if (path === 'admin-revoke' && method === 'POST') {
+          const {code} = await readJson(request,['code']);
+          if (typeof code !== 'string') throw fail('缺少邀请码');
+          await sql().prepare('UPDATE core_lab_invites SET revoked = 1 WHERE code = ?').bind(code).run();
+          return response({ok:true});
+        }
+        if (path === 'admin-logout' && method === 'POST') {
+          const m = /^Bearer adm\.([a-f0-9]{48})$/.exec(request.headers.get('Authorization'));
+          await sql().prepare('DELETE FROM core_lab_admin_sessions WHERE hash = ?').bind(await digest(m[1])).run();
+          return response({ok:true});
+        }
+        throw fail('未知接口', 404);
+      }
       if (path === 'config' && method === 'GET') return response({version:'3.6.2',tables});
       if (path === 'register' && method === 'POST') {
+        if (options.openRegister === false) throw fail('请用邀请码注册', 403);
         const key = token();
         const now = clock();
         const state = initial(now);
@@ -154,6 +268,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         const hash = await digest(secret);
         advance(row.data,Math.max(clock(),row.data.state.since));
         row.data.sessions = [...row.data.sessions.slice(-7), hash];
+        { const p = row.data.profile ??= {}; p.lastLogin = clock(); p.loginCount = (p.loginCount ?? 0) + 1; }
         if (!await db.swap(id, row.revision, row.data)) throw fail('请重新登录', 409);
         return response({session:id + '.' + secret});
       }
@@ -163,6 +278,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       const row = await db.read(id);
       const hash = await digest(secret);
       if (!row?.data.sessions.includes(hash)) throw fail('测试会话已退出或失效', 401);
+      pings.set(id, clock());
       const {state, receipts} = row.data;
       const now = Math.max(clock(), state.since);
       if (method === 'GET' && path === 'alchemy-preview') {

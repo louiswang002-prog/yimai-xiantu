@@ -1,0 +1,13 @@
+{
+  "name": "一脉仙途 · 后台",
+  "short_name": "仙途后台",
+  "start_url": "/admin.html",
+  "scope": "/admin.html",
+  "display": "standalone",
+  "background_color": "#0d1116",
+  "theme_color": "#0d1116",
+  "icons": [
+    {"src": "assets/web/admin-icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "assets/web/admin-icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

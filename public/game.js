@@ -38,9 +38,92 @@ async function req(route, body) {
 }
 async function ensureSession() {
   if (session) { try { await req('state'); return; } catch (e) { if (e.status !== 401) throw e; } }
-  let key = localStorage.getItem('yimai-key');
-  if (!key) { key = (await req('register', {})).key; localStorage.setItem('yimai-key', key); }
-  session = (await req('login', {key})).session; localStorage.setItem('yimai-session', session);
+  // 老测试号（本机存着登录码）继续自动登录；新玩家走登录页：邀请码注册 / 账号密码登录
+  const key = localStorage.getItem('yimai-key');
+  if (key) { try { session = (await req('login', {key})).session; localStorage.setItem('yimai-session', session); return; } catch (e) { if (e.status !== 401) throw e; } }
+  session = await loginScreen(); localStorage.setItem('yimai-session', session);
+}
+function logout() {
+  run(async () => { try { await req('logout', {}); } catch {} session = ''; localStorage.removeItem('yimai-session'); localStorage.removeItem('yimai-key'); location.reload(); });
+}
+
+// ---------- 登录页（以后接微信登录；现在凭邀请码注册） ----------
+const ICON = {
+  user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.8-4.6 4.2-7 8.5-7s7.7 2.4 8.5 7z"/></svg>',
+  lock: '<svg viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',
+  seal: '<svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="2"/></svg>',
+  name: '<svg viewBox="0 0 24 24"><path d="M12 2c3 4 6 6 6 11a6 6 0 0 1-12 0c0-5 3-7 6-11z"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><ellipse cx="9.5" cy="10" rx="7.5" ry="6.3"/><ellipse cx="16" cy="15.5" rx="6" ry="5" opacity=".85"/></svg>',
+};
+function loginScreen() {
+  return new Promise(resolve => {
+    let mode = 'in', busyL = false;
+    const remembered = (() => { try { return localStorage.getItem('yimai-user') ?? ''; } catch { return ''; } })();
+    const invite = new URLSearchParams(location.search).get('invite') ?? '';
+    if (invite) mode = 'up';
+    stage.replaceChildren();
+    document.body.style.setProperty('--bd', `url("${ART.login_bg.src}")`);
+    stage.append(div(0, 0, W, H, {background: 'linear-gradient(#141a20, #0c1014 60%, #07090c)'}),
+      img('login_bg', 0, 0, W, W * ASP.login_bg, {maskImage: 'linear-gradient(#000 82%, transparent)', WebkitMaskImage: 'linear-gradient(#000 82%, transparent)'}),
+      div(0, 1080, W, 1452, {background: 'radial-gradient(ellipse 70% 30% at 50% 20%, rgba(190,200,210,.10), transparent 70%)'}));
+    const root = div(0, 0, W, H, {}); root.className = 'abs login'; stage.append(root);
+    const toastL = el('div', 'toast t'); stage.append(toastL);
+    const say = m => { toastL.textContent = m; toastL.style.display = 'block'; clearTimeout(say.t); say.t = setTimeout(() => toastL.style.display = 'none', 2600); };
+    const field = (icon, ph, type, y, value = '', attrs = {}) => {
+      const box = div(190, y, 790, 104); box.className = 'abs lfield';
+      const ic = el('div', 'lic'); ic.innerHTML = ICON[icon];
+      const inp = el('input'); Object.assign(inp, {type, placeholder: ph, value, autocomplete: 'off', spellcheck: false, ...attrs});
+      box.append(ic, inp); root.append(box); return inp;
+    };
+    const draw = () => {
+      root.replaceChildren();
+      const up = mode === 'up', top = 1290, bottom = up ? 2390 : 2230;
+      const panel = div(90, top, 990, bottom - top); panel.className = 'abs lpanel';
+      panel.append(el('i', 'lc tl'), el('i', 'lc tr'), el('i', 'lc bl'), el('i', 'lc br'));
+      root.append(panel);
+      [['登 录', 'in', 230], ['注 册', 'up', 590]].forEach(([n, m, x]) => {
+        const t = tap(x, 1196, 350, 100, () => { if (mode !== m) { mode = m; draw(); } }); t.className = 'tap ltab' + (mode === m ? ' on' : '');
+        t.append(text(n, 0, 22, 350, 46, {}, 't')); root.append(t); });
+      let y = top + 70; const f = {};
+      if (up) {
+        f.invite = field('seal', '请输入邀请码', 'text', y, invite, {autocapitalize: 'characters'}); y += 128;
+        f.name = field('name', '道号（游戏中的名字，1–8 字）', 'text', y, '', {maxLength: 8}); y += 128;
+      }
+      f.user = field('user', up ? '设置账号（4–20 位字母或数字）' : '请输入账号', 'text', y, up ? '' : remembered, {autocapitalize: 'none', maxLength: 20}); y += 128;
+      f.pass = field('lock', up ? '设置密码（至少 6 位）' : '请输入密码', 'password', y, '', {maxLength: 64, autocomplete: up ? 'new-password' : 'current-password'}); y += 128;
+      let remember = !!remembered || !up;
+      if (!up) {
+        const r = tap(200, y, 400, 60, () => { remember = !remember; ck.textContent = remember ? '✓' : ''; });
+        const ck = el('div', 'abs lck', null, remember ? '✓' : ''); r.append(ck, text('记住账号', 70, 6, 220, 36, {textAlign: 'left', color: '#d9cdb0'}));
+        root.append(r); y += 90;
+      } else y += 20;
+      const go = async () => {
+        if (busyL) return; busyL = true;
+        try {
+          const body = up ? {invite: f.invite.value.trim(), name: f.name.value.trim(), username: f.user.value.trim(), password: f.pass.value}
+            : {username: f.user.value.trim(), password: f.pass.value};
+          if (!body.username || !body.password || (up && (!body.invite || !body.name))) { say('请把信息填写完整'); return; }
+          const res = await req(up ? 'signup' : 'signin', body);
+          try { if (remember || up) localStorage.setItem('yimai-user', body.username); else localStorage.removeItem('yimai-user'); } catch {}
+          if (up) history.replaceState(null, '', location.pathname + location.hash);
+          resolve(res.session);
+        } catch (e) { say(e.message); } finally { busyL = false; }
+      };
+      root.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
+      const bw = 640, b = tap((W - bw) / 2, y, bw, bw * ASP.btn_main, go);
+      b.append(img('btn_main', 0, 0, bw, bw * ASP.btn_main), text(up ? '凭 邀 请 码 入 道' : '踏 入 仙 途', 0, bw * ASP.btn_main / 2 - 30, bw, 52, {}, 't gold'));
+      root.append(b); y += bw * ASP.btn_main + 40;
+      root.append(tap(285, y, 600, 60, () => { mode = up ? 'in' : 'up'; draw(); }).appendChild(text(up ? '已有账号？去登录 ›' : '还没有账号？凭邀请码注册 ›', 0, 0, 600, 34, {color: '#e8cf91'})).parentNode);
+      y += 100;
+      root.append(div(190, y + 22, 250, 2, {background: 'linear-gradient(90deg, transparent, #8a7445)'}), text('其他方式', 440, y, 290, 32, {color: '#9a8c6c'}),
+        div(730, y + 22, 250, 2, {background: 'linear-gradient(90deg, #8a7445, transparent)'}));
+      const wx = tap(395, y + 66, 380, 96, () => say('微信登录即将开放，内测期间请用邀请码注册'), {}); wx.className = 'tap lwx';
+      const wi = el('div', 'lic'); wi.innerHTML = ICON.chat; wx.append(wi, text('微信登录', 100, 24, 240, 40, {textAlign: 'left', color: '#d7f0d9'}));
+      root.append(wx);
+    };
+    draw();
+    stage.append(text('内测期间凭邀请码注册 · 账号仅用于本游戏', 0, 2462, W, 30, {color: '#8d8470'}));
+  });
 }
 function receive(state) { S = state; fetchedAt = performance.now(); current?.update?.(); shellUpdate(); guide(); }
 async function refresh() { try { receive(await req('state')); } catch (e) { if (e.status === 401) { session = ''; await ensureSession(); } } }
@@ -59,6 +142,7 @@ function shellUpdate() {
   SH.realmT.textContent = `${S.realmName} · ${LAYER[S.layer - 1] ?? S.layer}层`;
   SH.stoneT.textContent = fmtNum(S.spiritStones);
   SH.lvl.textContent = String(S.realm + 1);
+  if (S.name) SH.nameT.textContent = S.name;
 }
 const SCREENS = {};
 function show(name) {
@@ -66,7 +150,7 @@ function show(name) {
   current = SCREENS[name]; current.build();
   const tab = {home: 0, field: 0, alchemy: 0, market: 0, build: 0, vein: 0, gate: 0, cultivate: 1, adventure: 2, gongfa: 3, profile: 4, ring: 4}[name];
   const bgImg = stage.querySelector('img'); document.body.style.setProperty('--bd', bgImg?.src ? `url("${bgImg.src}")` : 'none');
-  SH = buildShell(stage, img, el, ASP, {seal: current.seal, tab, name: '凌云子', onInstall: isStandalone() ? null : openInstall,
+  SH = buildShell(stage, img, el, ASP, {seal: current.seal, tab, name: S?.name ?? '凌云子', onInstall: isStandalone() ? null : openInstall,
     back: current.back ? () => show(current.back) : null,
     onTab: i => show(['home', 'cultivate', 'adventure', 'gongfa', 'profile'][i])});
   toastEl = el('div', 'toast t'); stage.append(toastEl);
@@ -824,6 +908,8 @@ SCREENS.profile = {
     this.dot = img('notify_dot', 150, 0, 44, 44, {display: 'none'}); this.ringBtn.append(this.dot);
     stage.append(this.realm = text('', 0, 1768, W, 34, {color: '#e6efe2', textShadow: '0 2px 6px #000'}), this.debt = img('icon_debt', 960, 1620, 130, 130, {display: 'none', transform: 'rotate(-12deg)'}));
     this.stats = div(105, 1830, 960, 300); stage.append(this.stats);
+    const lo = tap(960, 520, 180, 64, logout, {borderRadius: '32px', border: '2px solid rgba(214,180,108,.7)', background: 'rgba(8,16,30,.6)'});
+    lo.append(text('退出登录', 0, 13, 180, 30, {color: '#e8cf91'})); stage.append(lo);
   },
   update() {
     if (!this.stats) return;

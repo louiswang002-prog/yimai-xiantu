@@ -1170,5 +1170,9 @@
  "gf_GF-092": {
   "src": "assets/web/gf/GF-092.webp",
   "asp": 1.0
+ },
+ "login_bg": {
+  "src": "assets/web/login_bg.webp",
+  "asp": 1.011111111111111
  }
 }

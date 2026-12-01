@@ -21,6 +21,11 @@ function writeSave(data) {
 
 export function repository(db) {
   return {
+    db,
+    async list() {
+      const rows = await db.prepare('SELECT id, revision, data FROM core_lab_accounts').bind().all();
+      return rows.map(row => ({id: row.id, revision: row.revision, data: readSave(row.data)}));
+    },
     async read(id) {
       const row = await db.prepare('SELECT revision, data FROM core_lab_accounts WHERE id = ?').bind(id).first();
       return row && {revision: row.revision, data:readSave(row.data)};
