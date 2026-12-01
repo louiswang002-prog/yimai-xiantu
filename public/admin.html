@@ -196,7 +196,7 @@ function renderPlayers() {
 $('list').onclick = e => { const c = e.target.closest('.card'); if (c) c.classList.toggle('open'); };
 ['q', 'filter', 'sort'].forEach(id => $(id).addEventListener('input', renderPlayers));
 
-const link = code => location.origin + '/game.html?invite=' + encodeURIComponent(code);
+const link = code => location.origin + '/game?invite=' + encodeURIComponent(code);
 const copy = async (s, m = '已复制') => { try { await navigator.clipboard.writeText(s); toast(m); } catch { prompt('复制下面的内容', s); } };
 async function loadInvites() { try { I = (await api('admin-invites')).invites; renderInvites(); } catch (e) { if (token) toast(e.message); } }
 function renderInvites() {

@@ -1,8 +1,8 @@
 {
   "name": "一脉仙途 · 后台",
   "short_name": "仙途后台",
-  "start_url": "/admin.html",
-  "scope": "/admin.html",
+  "start_url": "/admin",
+  "scope": "/admin",
   "display": "standalone",
   "background_color": "#0d1116",
   "theme_color": "#0d1116",

@@ -23,7 +23,6 @@ export default {
       if (request.method === 'POST' && Number(request.headers.get('content-length') ?? 0) > 4096) return new Response(null, {status: 413});
       return env.GAME.get(env.GAME.idFromName('main')).fetch(request);
     }
-    if (url.pathname === '/admin' || url.pathname === '/admin/') return Response.redirect(new URL('/admin.html', url), 302);
     if (url.pathname === '/') return Response.redirect(new URL('/game.html', url), 302);
     return env.ASSETS.fetch(request);
   },
