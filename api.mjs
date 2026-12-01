@@ -477,7 +477,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       if (path === 'chat-send' && method === 'POST') {
         const body = await readJson(request,['text','share','emoji']), set = await chat.settings();
         if (!set.on) throw fail('世界频道已关闭');
-        if (!canSpeak(state)) throw fail('练气七层以上才能在世界频道发言', 403);
+        if (!canSpeak(state)) throw fail('练气二层以上才能在世界频道发言', 403);
         if (set.mutes[id]?.until > now) throw fail('你被禁言了，' + (set.mutes[id].until > now + 365 * 24 * HOUR ? '永久' : '到 ' + new Date(set.mutes[id].until + 8 * HOUR).toISOString().slice(5, 16).replace('T', ' ')), 403);
         const text = cleanText(body.text, set.words), share = shareOf(state, body.share);
         if (body.emoji != null && !(Number.isInteger(body.emoji) && body.emoji >= 1 && body.emoji <= 16)) throw fail('没有这个表情');
