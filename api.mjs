@@ -5,6 +5,7 @@ import { sellHerbs, loadSeedOffers, buySeeds, herbPrices } from './market.mjs';
 import { validateAlchemy, openFurnace, claimFurnace, usePill, debitPill, furnaceView, alchemyPreview, starterRecipes } from './alchemy-service.mjs';
 import { loadCatalog, ring, ringView, wear, remove, addStack, enhance, recycle, refine, migrateLoot } from './inventory.mjs';
 import { readJson } from './request.mjs';
+import { checkinView, claimCheckin } from './checkin.mjs';
 import { hashPassword, sameText, checkSignup, newInviteCode, limiter, playerSummary } from './account-service.mjs';
 import { serverDay, dayStartMs, adventureConfig, runFee, adventureTerms } from './adventure-rules.mjs';
 import {advanceSession, disconnect, reminderView, setReminders, acknowledgeReminder,
@@ -410,7 +411,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         if (resumed && !await db.swap(id,row.revision,row.data)) throw fail('状态已更新，请重试',409);
         if (resumed) await announce(state, trophies(before, state, catalog), now);
         if (path==='offline') return response({summary:state.offlineSummary??null});
-        return response({...present(state, row.revision+Number(resumed), now),storage:ringView(state,catalog),news:await recentNews(now)});
+        return response({...present(state, row.revision+Number(resumed), now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),news:await recentNews(now)});
       }
       if (path === 'logout' && method === 'POST') {
         await readJson(request,[]);
@@ -486,6 +487,9 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         case 'upgradeEstate':
           upgradeEstate(state);
           message = '洞府已升级';
+          break;
+        case 'checkin':
+          message = shown(() => claimCheckin(state, catalog, now, random, {pageId:manualRules?.pageId, herbsByTier}));
           break;
         case 'recruit':
           message = '招募弟子，资质：' + recruit(state,now,random);
@@ -578,7 +582,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         }
         default: throw fail('未知操作');
       }
-      const result = {state:{...present(structuredClone(state), row.revision + 1, now),storage:ringView(state,catalog)}, message};
+      const result = {state:{...present(structuredClone(state), row.revision + 1, now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId)}, message};
       if (action === 'breakthrough') breakthroughRequestIds.push(requestId);
       if (breakthroughRequestIds.length) row.data.breakthroughRequestIds = breakthroughRequestIds;
       row.data.receipts = [...receipts.slice(-15), {id:requestId, signature, result}];

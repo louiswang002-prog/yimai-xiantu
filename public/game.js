@@ -284,7 +284,7 @@ function sheet(top, h, title, sub) {
 }
 // 按钮四色（第 8 批 UI）：金 = 主要操作，青玉 = 一般，朱红 = 回收 / 退出这类要小心的，灰墨 = 不可用
 const BTN_KIND = label => { const k = label.replace(/\s/g, '');
-  return /^(回收|提前退出|确认退出|作废|退出登录)$/.test(k) ? 'red' : /^(知道了|换上|出发|领取结算|强化|合成|设置并进入|买1粒|升级|扩建|招募)$/.test(k) ? 'gold' : 'jade'; };
+  return /^(回收|提前退出|确认退出|作废|退出登录)$/.test(k) ? 'red' : /^(知道了|换上|出发|领取结算|强化|合成|设置并进入|买1粒|升级|扩建|招募|一键穿戴|领取|派遣)$/.test(k) ? 'gold' : 'jade'; };
 const BTN_TEXT = {gold: {color: '#4a2a08', textShadow: '0 1px 0 rgba(255,246,214,.6)'}, jade: {color: '#143c36', textShadow: '0 1px 0 rgba(230,255,246,.5)'},
   red: {color: '#fff2e2', textShadow: '0 1px 3px rgba(80,10,0,.8)'}, grey: {color: '#d9dde2', textShadow: '0 1px 3px rgba(0,0,0,.8)'}};
 const smallBtn = (label, x, y, w, fn, dim) => { const h = w * ASP.btn_small, b = tap(x, y, w, h, fn);
@@ -585,6 +585,10 @@ SCREENS.cultivate = {
     const chip = {height: '64px', padding: '0 26px', fontSize: '30px', background: 'rgba(8,16,28,.68)', border: '2px solid rgba(214,180,108,.6)', color: '#eef3f7'};
     this.place = el('div', 'pill t', {left: '40px', top: '628px', ...chip}); stage.append(this.place);
     const gal = tap(W - 300, 628, 260, 64, () => this.gallery()); gal.append(el('div', 'pill t', {left: 0, top: 0, width: '260px', ...chip, padding: 0, color: '#ffe7a8'}, '洞天图录')); stage.append(gal);
+    // 每日签到：左侧小印，没领时发光带红点
+    this.ck = tap(44, 720, 150, 190, () => openCheckin()); this.ck.className = 'tap ckbadge';
+    this.ck.append(el('div', 'ckseal', null, '签'), text('每日签到', -20, 150, 190, 30, {color: '#ffe7a8'}));
+    stage.append(this.ck);
     if (DEV) { const dv = tap(40, 712, 300, 56, () => this.devRealm()); dv.append(el('div', 'pill t', {left: 0, top: 0, width: '300px', ...chip, height: '56px', fontSize: '26px', borderColor: '#d06060', color: '#ffb0a0'}, '调试 · 设置境界')); stage.append(dv); }
     // 底部：鎏金玉框面板（参考寻道大千/一念逍遥：进度一直看得见、点修士有反馈），不再用整块黑底
     stage.append(div(0, 1580, W, H - 1580, {background: 'linear-gradient(rgba(6,11,20,0),rgba(6,11,20,.45) 40%,rgba(6,11,20,.75))', pointerEvents: 'none'}));
@@ -641,6 +645,7 @@ SCREENS.cultivate = {
   liveXp() { return Math.min(S.target, S.xp + (S.active ? S.cultivation.xpRate * Math.max(0, now() - S.now) / 1000 : 0)); },
   update() {
     if (!S?.cultivation) return;
+    this.ck?.classList.toggle('fresh', S.checkinView ? !S.checkinView.claimed : false);
     const C = S.cultivation, xp = this.liveXp(), full = xp >= S.target, nx = C.next, rate = C.xpRate;
     this.realmT.textContent = `${S.realmName} · ${LAYER[S.layer - 1] ?? S.layer}层`;
     this.xpR.textContent = `修为 ${fmtNum(xp)} / ${fmtNum(S.target)}`;
@@ -1014,6 +1019,28 @@ SCREENS.ring = {
     if (it.go) this.detail.append(smallBtn(it.go[0], 690, 150, 220, it.go[1]));
   },
 };
+
+// 每日签到弹窗：七天一轮，今天这格高亮，领过的打勾
+const CK_ICON = {seeds: 'icon_seed_bag', stones: 'icon_stone', pills: 'icon_pills', pages: 'icon_manual_page', enhance: 'icon_enhance_stone', herbs: 'stage_sprout', gear: 'icon_ring'};
+function openCheckin() {
+  const v = S.checkinView; if (!v) return toast('签到暂不可用');
+  const sh = sheet(560, 1260, '每日签到', `七天一轮 · 北京时间每天 0 点刷新 · 断签不清零 · 已签 ${v.count} 天`);
+  const B = sh.body, cw = 300, ch = 250;
+  v.items.forEach((it, i) => {
+    const x = (i % 3) * (cw + 30), y = Math.floor(i / 3) * (ch + 24), wide = i === 6;
+    const done = i < v.next || (v.claimed && i === (v.next + 6) % 7 && v.next === 0 && v.count > 0), today = !v.claimed && i === v.next;
+    const w = wide ? cw * 3 + 60 : cw, card = div(wide ? 0 : x, y, w, ch, {borderRadius: '18px', background: today ? 'linear-gradient(rgba(120,90,30,.55),rgba(60,40,10,.4))' : 'rgba(255,255,255,.05)',
+      border: today ? '2px solid #f3d58a' : '1px solid rgba(214,180,108,.35)', boxShadow: today ? '0 0 22px rgba(243,213,138,.55)' : 'none', opacity: done ? .55 : 1});
+    card.append(text(`第 ${it.day} 天`, 0, 14, w, 30, {color: today ? '#ffe7a8' : '#a9c0d6'}),
+      img(CK_ICON[it.kind] ?? 'icon_pills', w / 2 - 55, 58, 110, 110, {objectFit: 'contain'}),
+      text(it.label, 0, 186, w, 28, {color: it.kind === 'gear' ? QCOLOR[2] : '#f1ead6', fontWeight: 700}));
+    if (done) card.append(text('✓', w - 70, 8, 60, 48, {color: '#7fe08a', fontWeight: 700}));
+    B.append(card);
+  });
+  const by = 3 * (ch + 24) + 20;
+  B.append(v.claimed ? text('今日已签到，明天再来', 0, by + 20, 960, 34, {color: '#a9c0d6'})
+    : smallBtn('领 取', 330, by, 300, () => run(async () => { toast(await act('checkin')); sh.close(); })));
+}
 
 // 每个部位比身上更好的那件（按战力；能穿、不降阶、不用补差价）
 function bestGear() {
