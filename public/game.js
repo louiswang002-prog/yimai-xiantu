@@ -1064,7 +1064,11 @@ function emojiPicker(done) {
 // ======================================================================
 // 天下仙榜：境界榜 / 灵石榜 / 秘境榜（秘境开放后接上）。前 50 名，自己的名次固定在底部
 // ======================================================================
-const RANK_TABS = [['realm', '境界榜'], ['stones', '灵石榜'], ['secret', '秘境榜']];
+const RANK_TABS = [['realm', '境界榜'], ['power', '战力榜'], ['stones', '灵石榜'], ['secret', '秘境榜']];
+// 每周称号的颜色：榜首金、前三紫
+const TITLE_TOP = ['仙道魁首', '灵石首富', '战力无双'];
+const titleTag = t => el('span', null, {display: 'inline-block', marginRight: '10px', padding: '0 12px', borderRadius: '8px', fontSize: '0.72em', lineHeight: '1.5em', verticalAlign: 'middle',
+  color: TITLE_TOP.includes(t) ? '#3a2406' : '#fff', background: TITLE_TOP.includes(t) ? 'linear-gradient(90deg,#ffe9a0,#e2b13c)' : 'linear-gradient(90deg,#b07cff,#7a3fd0)', fontWeight: 800}, t);
 const MEDAL = ['linear-gradient(145deg,#fff3b0,#e2b13c 45%,#9a6a12)', 'linear-gradient(145deg,#ffffff,#c9d2dc 45%,#7d8894)', 'linear-gradient(145deg,#ffd9b0,#c9803e 45%,#7a4416)'];
 const rankBadge = n => n <= 3
   ? (ART['rank_medal_' + n] ? img('rank_medal_' + n, 0, 0, 96, 96, {objectFit: 'contain'})
@@ -1076,15 +1080,18 @@ function rankRow(p, board, y, mine) {
     border: mine ? '2px solid #e8c56a' : '1px solid rgba(255,220,140,.18)', boxShadow: mine ? '0 0 20px rgba(232,197,106,.35)' : 'none'});
   if (ART.rank_row && !mine) r.append(img('rank_row', 0, 0, 960, 112));
   const badge = div(18, 8, 96, 96); badge.append(rankBadge(p.rank)); r.append(badge);
-  r.append(text(p.name + (p.me ? '（我）' : ''), 140, 18, 460, 40, {textAlign: 'left', color: realmColor(p.realm), fontWeight: 800, fontSize: '40px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}),
+  const nm = text('', 140, 18, 500, 44, {textAlign: 'left', color: realmColor(p.realm), fontWeight: 800, fontSize: '40px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'});
+  (p.titles ?? []).slice(0, 2).forEach(t => nm.append(titleTag(t))); nm.append(p.name + (p.me ? '（我）' : ''));
+  r.append(nm,
     text(board === 'stones' ? `${p.realmName}${p.layer}层` : `修为 ${fmtNum(p.xp ?? 0)}`, 140, 66, 460, 30, {textAlign: 'left', color: '#9fb3bd', fontSize: '28px'}),
     board === 'stones' ? text(fmtNum(p.stones), 520, 34, 340, 46, {textAlign: 'right', color: '#ffe08a', fontSize: '42px', fontWeight: 800})
+      : board === 'power' ? text('战力 ' + fmtNum(p.power), 560, 34, 370, 46, {textAlign: 'right', color: '#ffb86a', fontSize: '40px', fontWeight: 800})
       : text(`${p.realmName} · ${p.layer}层`, 560, 34, 370, 46, {textAlign: 'right', color: realmColor(p.realm), fontSize: '38px', fontWeight: 800}));
   if (board === 'stones') r.append(img('icon_stone', 874, 28, 58));
   return r;
 }
 function openRank(tab = 'realm') {
-  const sh = sheet(150, 2180, '天下仙榜', '前 50 名 · 每分钟刷新'), b = sh.body;
+  const sh = sheet(150, 2180, '天下仙榜', '前 50 名 · 每分钟刷新 · 每周一 0 点按榜发称号'), b = sh.body;
   b.style.height = '1880px'; b.style.overflow = 'hidden';
   const tw = 960 / RANK_TABS.length;
   RANK_TABS.forEach(([k, nm], i) => { const on = k === tab, w = on ? tw : tw - 16, h = w * ASP[on ? 'tab_on' : 'tab_off'];
@@ -1128,8 +1135,9 @@ function openChat() {
       row.append(el('div', null, {fontSize: '28px', color: '#9fb3bd', lineHeight: '40px'}),
         el('div', null, {fontSize: '34px', lineHeight: '48px', color: '#efe8d6', wordBreak: 'break-all'}));
       const [head, body] = row.children;
+      if (m.title) head.append(titleTag(m.title));
       head.append(el('span', null, {color: realmColor(m.realm), fontWeight: 700}, `【${m.realmName}】${m.name}`), el('span', null, {marginLeft: '14px'}, hhmm(m.at)));
-      if (m.mine) head.firstChild.style.textShadow = '0 0 10px rgba(255,220,140,.6)';
+      if (m.mine) head.children[m.title ? 1 : 0].style.textShadow = '0 0 10px rgba(255,220,140,.6)';
       if (m.text) body.append(el('span', null, {}, m.text));
       if (m.emoji && ART[emojiKey(m.emoji)]) { const e = new Image(); e.src = ART[emojiKey(m.emoji)].src; e.alt = EMOJI_NAMES[m.emoji - 1] ?? '';
         Object.assign(e.style, {display: 'block', width: '300px', marginTop: '6px', filter: 'drop-shadow(0 4px 10px rgba(0,0,0,.5))'}); body.append(e); }

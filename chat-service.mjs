@@ -26,6 +26,7 @@ export function chatStore(db) {
   const json = async (k, d) => { try { return JSON.parse(await kvGet(k)) ?? d; } catch { return d; } };
   const last = new Map();   // 发言间隔：只在内存（Durable Object 单实例）
   return {
+    kv: {get: kvGet, set: kvSet},
     async settings() { return {on: (await kvGet('chat-on')) !== '0', words: await json('chat-words', []), mutes: await json('chat-mutes', {})}; },
     setOn: on => kvSet('chat-on', on ? '1' : '0'),
     setWords: words => kvSet('chat-words', JSON.stringify(words)),

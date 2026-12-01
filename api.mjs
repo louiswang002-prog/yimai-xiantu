@@ -3,7 +3,7 @@ import {estateView,upgradeEstate,dispatch,claimDispatch,recruit, estatePanel } f
 import { loadAdventure, startAdventure, queueAdventure, finishAdventure, settleAdventures, adventureView, adventureQueueView } from './adventure-service.mjs';
 import { sellHerbs, loadSeedOffers, buySeeds, herbPrices } from './market.mjs';
 import { validateAlchemy, openFurnace, claimFurnace, usePill, debitPill, furnaceView, alchemyPreview, starterRecipes } from './alchemy-service.mjs';
-import { loadCatalog, ring, ringView, wear, remove, addStack, enhance, recycle, refine, migrateLoot } from './inventory.mjs';
+import { loadCatalog, ring, ringView, wear, remove, addStack, enhance, recycle, refine, migrateLoot, equipmentBonuses } from './inventory.mjs';
 import { readJson } from './request.mjs';
 import { checkinView, claimCheckin } from './checkin.mjs';
 import { chatStore, cleanText } from './chat-service.mjs';
@@ -17,7 +17,7 @@ import {advanceSession, disconnect, reminderView, setReminders, acknowledgeRemin
   trackAdventureQueue, trackFurnaceQueue} from './offline-service.mjs';
 import {
   cultivationRate, breakthroughRules, breakthroughPillMax, recoverQi, qiCapacity, HOUR, qiRegenPerHour, breakthroughPillBonus,
-  layerThreshold, layersPerRealm, realmRequirement, realmNames, realmAttributes,
+  layerThreshold, layersPerRealm, realmRequirement, realmNames, realmAttributes, combatPower,
   offlineRate, offlineCapMs, sessionGraceMs,
 } from './w01-rules.mjs';
 import { createFarmRules, fieldBaseHours, fieldProgress, maxFieldPlots, unlockedPlots, seedChoice } from './farm-rules.mjs';
@@ -207,8 +207,11 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
   };
   // 世界频道（chat-service.mjs）
   const chat = chatStore(db?.db ?? null);
-  const boards = leaderboards(() => db.list());
-  const chatView = (m, me) => ({id:m.id, at:m.at, name:m.name, realm:m.realm, realmName:m.realmName, text:m.text, share:m.share ?? null, emoji:m.emoji ?? null, mine:m.pid === me});
+  // 战力：和人物页一样（境界属性 + 装备加成，W-01 战力权重）
+  const powerOf = s => { const a = realmAttributes(s.realm ?? 0, s.layer ?? 1), g = equipmentBonuses(s, catalog);
+    return combatPower({attack:(a.attack ?? 0) + (g.attack ?? 0), defense:(a.defense ?? 0) + (g.defense ?? 0), health:(a.health ?? 0) + (g.health ?? 0)}); };
+  const boards = leaderboards(() => db.list(), {power:powerOf}, chat.kv);
+  const chatView = (m, me) => ({id:m.id, at:m.at, name:m.name, title:m.title ?? null, realm:m.realm, realmName:m.realmName, text:m.text, share:m.share ?? null, emoji:m.emoji ?? null, mine:m.pid === me});
   // 炫耀：只能发自己有的东西，服务器照存档生成快照（别人看到的属性是真的）
   const shareOf = (state, share) => {
     if (share == null) return null;
@@ -479,7 +482,8 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         if (body.emoji != null && !(Number.isInteger(body.emoji) && body.emoji >= 1 && body.emoji <= 16)) throw fail('没有这个表情');
         const emoji = body.emoji ?? null;   // 修仙表情包 1–16（assets/web/emoji_NN）
         if (!text && !share && !emoji) throw fail('说点什么吧');
-        const msg = {name:state.name ?? row.data.profile?.name ?? '无名道友', realm:state.realm ?? 0, realmName:realmNames[state.realm ?? 0] ?? '', text, ...(share ? {share} : {}), ...(emoji ? {emoji} : {})};
+        const title = (await boards.titlesOf(id, now))[0] ?? null;
+        const msg = {name:state.name ?? row.data.profile?.name ?? '无名道友', ...(title ? {title} : {}), realm:state.realm ?? 0, realmName:realmNames[state.realm ?? 0] ?? '', text, ...(share ? {share} : {}), ...(emoji ? {emoji} : {})};
         const newId = await chat.post(id, msg, now);
         return response({ok:true, id:newId}, 201);
       }
