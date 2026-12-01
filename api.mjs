@@ -108,6 +108,44 @@ const present = ({furnace, furnaceQueue, adventure, adventureQueue, ...state}, r
       withPills:state.layer===layersPerRealm ? Array.from({length:breakthroughPillMax},(_,i)=>breakthroughRules(true,state.failures,i+1).chance) : []}},
   unlocked: unlockedPlots(state.realm), fieldProgress:fieldProgress(state),
 });
+
+// ---- 全服传闻：谁得了高品级的东西，所有在线玩家屏幕上方滚动三次 ----
+// 品级色阶统一成 0 白 / 1 绿 / 2 蓝 / 3 紫 / 4 橙 / 5 赤 / 6 金（界面按这个上色）
+const HERB_Q = ['凡','灵','仙','神','道'], PILL_Q = {下品:1, 中品:2, 极品:4}, GF_Q = {凡:0,良:1,精:2,灵:3,玄:4,地:5,天:5,仙:6,神:6};
+const GEAR_Q = ['凡品','良品','精品','灵品','仙品'];
+export const snapshot = s => ({herbs:{...(s.herbs ?? {})}, gear:new Set(Object.keys(s.ring?.gear ?? {})), recipes:new Set(s.unlockedRecipes ?? []),
+  pills:{...(s.pills ?? {})}, manuals:new Set(Object.keys(s.ownedManuals ?? {}))});
+// 门槛是展示用（待确认.md）：万年或神品以上灵草、灵品以上装备、任何丹方、极品或稀有丹药、灵品以上功法
+export function trophies(before, s, catalog) {
+  const out = [];
+  for (const [key, n] of Object.entries(s.herbs ?? {})) {
+    if (!(n > (before.herbs[key] ?? 0))) continue;
+    let name, year, quality; try { [name, year, quality] = JSON.parse(key); } catch { continue; }
+    const q = Math.max(HERB_Q.indexOf(quality), year >= 10000 ? 3 : 0);
+    if (year >= 10000 || HERB_Q.indexOf(quality) >= 3) out.push({what:`${year >= 10000 ? '万年' : year >= 1000 ? '千年' : '百年'}·${quality}品 ${name}`, kind:'灵草', q});
+  }
+  for (const [gid, g] of Object.entries(s.ring?.gear ?? {})) {
+    if (before.gear.has(gid) || !(g.grade >= 3)) continue;
+    const d = catalog.equipment.get(g.definitionId);
+    out.push({what:`${GEAR_Q[g.grade]} ${d?.name ?? '法宝'}`, kind:'装备', q:g.grade});
+  }
+  for (const rid of s.unlockedRecipes ?? []) {
+    if (before.recipes.has(rid)) continue;
+    const r = catalog.recipes.get(rid); if (!r) continue;
+    out.push({what:`${r.grade}丹方《${r.name}》`, kind:'丹方', q:Math.max(3, PILL_Q[r.grade] ?? 3)});
+  }
+  for (const [pid, n] of Object.entries(s.pills ?? {})) {
+    if (!(n > (before.pills[pid] ?? 0))) continue;
+    const p = catalog.pills.get(pid); if (!p || (p.grade && p.grade !== '极品')) continue;
+    out.push({what:`${p.grade ?? '稀有'}丹药 ${p.name}`, kind:'丹药', q:p.grade ? 4 : 5});
+  }
+  for (const mid of Object.keys(s.ownedManuals ?? {})) {
+    if (before.manuals.has(mid)) continue;
+    const m = catalog.manuals.get(mid); if (!m || (GF_Q[m.quality] ?? 0) < 3) continue;
+    out.push({what:`${m.quality}品功法《${m.name}》`, kind:'功法', q:GF_Q[m.quality]});
+  }
+  return out;
+}
 const response = (data, status = 200) => Response.json(data, {status, headers: {'Cache-Control':'no-store'}});
 export function createHandler(db, clock = Date.now, random = roll, options = {}) {
   const {plant,tend,collect} = createFarmRules(options.farm);
@@ -127,6 +165,9 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
   }
   const tables = Object.fromEntries(Object.entries(catalog).map(([key,entries]) => [key,entries.size]));
   const tries = limiter(), pings = new Map();
+  const news = []; let newsSeq = 0;
+  const announce = (s, list, now) => { for (const t of list) { news.push({id:++newsSeq, at:now, who:s.name ?? '一位道友', ...t}); if (news.length > 30) news.shift(); } };
+  const recentNews = now => news.filter(n => now - n.at < 10 * 60000).slice(-8);
   const maxTier = Math.max(1, ...[...adventure.maps.values()].map(map => map.tier));
   const sql = () => { if (!db?.db) throw fail('账号服务未接入', 503); return db.db; };
   // 建一个新存档（和原 register 相同的开局），返回 key 的摘要 id
@@ -321,10 +362,12 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       }
       if (path==='reminders' && method==='GET') return response(reminderView(state,now));
       if (method === 'GET' && ['state','offline'].includes(path)) {
+        const before=snapshot(state);
         const resumed=advance(row.data,now,false);
         if (resumed && !await db.swap(id,row.revision,row.data)) throw fail('状态已更新，请重试',409);
+        if (resumed) announce(state, trophies(before, state, catalog), now);
         if (path==='offline') return response({summary:state.offlineSummary??null});
-        return response({...present(state, row.revision+Number(resumed), now),storage:ringView(state,catalog)});
+        return response({...present(state, row.revision+Number(resumed), now),storage:ringView(state,catalog),news:recentNews(now)});
       }
       if (path === 'logout' && method === 'POST') {
         await readJson(request,[]);
@@ -344,7 +387,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       const previous = receipts.find(entry => entry.id === requestId);
       if (previous) {
         if (previous.signature !== signature) throw fail('请求编号冲突', 409);
-        return response(previous.result);
+        return response({...previous.result, news:recentNews(now)});
       }
       // Older saves record breakthrough IDs only in the rolling response cache.
       const breakthroughRequestIds = row.data.breakthroughRequestIds ?? receipts
@@ -352,6 +395,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         .map(entry => entry.id);
       if (breakthroughRequestIds.includes(requestId)) throw fail('此突破请求已结算，请刷新状态', 409);
       if (revision !== row.revision) throw fail('状态已更新，请重试', 409);
+      const before = snapshot(state);
       advance(row.data,now);
       let message = '';
       switch (action) {
@@ -493,7 +537,8 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       if (breakthroughRequestIds.length) row.data.breakthroughRequestIds = breakthroughRequestIds;
       row.data.receipts = [...receipts.slice(-15), {id:requestId, signature, result}];
       if (!await db.swap(id, row.revision, row.data)) throw fail('状态已更新，请重试', 409);
-      return response(result);
+      announce(state, trophies(before, state, catalog), now);
+      return response({...result, news:recentNews(now)});
     } catch (error) {
       return response({error:error.status ? error.message : error instanceof SyntaxError ? '请求格式无效' : '操作无法完成'}, error.status || 400);
     }

@@ -4,7 +4,8 @@
 'use strict';
 const W = 1170, H = 2532, HOUR = 3600000;
 const stage = document.getElementById('stage'), phone = stage.parentElement;
-const fit = () => stage.style.transform = `scale(${phone.clientWidth / W})`;
+const fit = () => { const t = `scale(${phone.clientWidth / W})`; stage.style.transform = t; if (newsLayer) newsLayer.style.transform = t; };
+let newsLayer = null;
 new ResizeObserver(fit).observe(phone);
 
 // ---------- 小工具 ----------
@@ -125,12 +126,12 @@ function loginScreen() {
     stage.append(text('内测期间凭邀请码注册 · 账号仅用于本游戏', 0, 2462, W, 30, {color: '#8d8470'}));
   });
 }
-function receive(state) { S = state; fetchedAt = performance.now(); current?.update?.(); shellUpdate(); guide(); }
+function receive(state) { S = state; fetchedAt = performance.now(); current?.update?.(); shellUpdate(); guide(); feedNews(state.news); }
 async function refresh() { try { receive(await req('state')); } catch (e) { if (e.status === 401) { session = ''; await ensureSession(); } } }
 // 发一次操作；返回 message。连续操作要逐个 await（服务端按 revision 校验）。
 async function act(action, fields = {}) {
   const res = await req('action', {id: crypto.randomUUID(), revision: S.revision, action, ...fields});
-  receive(res.state); return res.message || '';
+  receive(res.state); feedNews(res.news); return res.message || '';
 }
 async function run(fn) { if (busy) return; busy = true; try { await fn(); } catch (e) { toast(e.message); await refresh(); } finally { busy = false; } }
 
@@ -187,6 +188,35 @@ function openInfo([title, what, how, surprise]) {
     text(surprise, 70, y + 60, 820, 28, {textAlign: 'left', whiteSpace: 'normal', lineHeight: '38px', color: '#ffe7b8'}),
     smallBtn('知道了', 330, y + 190, 300, () => sh.close()));
 }
+// ---------- 全服传闻：高品级的东西一出，屏幕上方滚动三次 ----------
+// 品级色阶（与服务端 trophies 一致）：0 白 / 1 绿 / 2 蓝 / 3 紫 / 4 橙 / 5 赤 / 6 金
+const QCOLOR = ['#e6e6e6', '#7be07b', '#6fb8ff', '#c78cff', '#ffad4a', '#ff6a5a', '#ffe066'];
+const qOfGrade = g => g ?? 0, qOfHerb = q => Math.max(0, ['凡', '灵', '仙', '神', '道'].indexOf(q));
+const qOfPill = g => ({下品: 1, 中品: 2, 上品: 2, 极品: 4}[g] ?? 5), qOfGf = q => ({凡: 0, 良: 1, 精: 2, 灵: 3, 玄: 4, 地: 5, 天: 5, 仙: 6, 神: 6}[q] ?? 0);
+const qGlow = q => q >= 3 ? `0 0 10px ${QCOLOR[q]}` : 'none';
+const ticker = {queue: [], playing: false, seen: new Set(JSON.parse(localStorage.getItem('yimai-news') ?? '[]'))};
+function feedNews(list) {
+  for (const n of list ?? []) { const k = n.at + ':' + n.id; if (ticker.seen.has(k)) continue; ticker.seen.add(k); ticker.queue.push(n); }
+  try { localStorage.setItem('yimai-news', JSON.stringify([...ticker.seen].slice(-60))); } catch {}
+  playNews();
+}
+function playNews() {
+  if (ticker.playing || !ticker.queue.length || !newsLayer) return;
+  const n = ticker.queue.shift(); ticker.playing = true;
+  const y = isStandalone() ? 132 : 6, c = QCOLOR[n.q] ?? QCOLOR[4];
+  const band = el('div', 'newsband', {top: y + 'px', '--qc': c});
+  const line = el('div', 'newsline');
+  if (ART.ui_star) { const st = new Image(); st.src = ART.ui_star.src; st.className = 'newsstar'; line.append(st); }
+  line.append(el('span', null, {color: '#f3d58a', fontWeight: 700}, '天降机缘  '), el('span', null, {color: '#f1ead6'}, `恭喜【${n.who}】获得${n.kind} `),
+    el('span', 'newsitem', {color: c, textShadow: `0 0 12px ${c}, 0 0 2px #000`}, `「${n.what}」`));
+  band.append(line); newsLayer.append(band);
+  requestAnimationFrame(() => {
+    const w = line.offsetWidth, dur = (W + w) / 260 * 1000;
+    const a = line.animate([{transform: `translateX(${W}px)`}, {transform: `translateX(${-w}px)`}], {duration: dur, iterations: 3, easing: 'linear'});
+    a.onfinish = () => { band.remove(); ticker.playing = false; setTimeout(playNews, 400); };
+  });
+}
+
 const SCREENS = {};
 function show(name) {
   stage.replaceChildren(); clearInterval(show.timer);
@@ -855,7 +885,7 @@ SCREENS.alchemy = {
     [...CAT.recipes].sort((a, b) => a.band - b.band).forEach((r, i) => { const o = own.has(r.recipe_id), cw = 460, ch = cw * ASP.recipe_card, x = (i % 2) * 490, y = Math.floor(i / 2) * (ch + 30);
       const c = tap(x, y, cw, ch, () => o ? (sh.close(), this.openMat(r.recipe_id)) : toast(`未获得：在历练 ${r.band + 1} 段掉落`));
       c.append(img('recipe_card', 0, 0, cw, ch), img(iconOfRecipe(r), ch * .1, ch * .12, ch * .76, ch * .76, {objectFit: 'contain', filter: o ? '' : 'grayscale(.6) brightness(.5) opacity(.85)'}),
-        text(o ? r.name : '？？？', ch, ch * .16, cw - ch - 20, 34, {textAlign: 'left', color: o ? '' : '#8a9aa8'}, o ? 't gold' : 't'),
+        text(o ? r.name : '？？？', ch, ch * .16, cw - ch - 20, 34, {textAlign: 'left', color: o ? QCOLOR[qOfPill(r.grade)] : '#8a9aa8', fontWeight: 700, textShadow: o ? `0 2px 4px #000, ${qGlow(qOfPill(r.grade))}`.replace(', none', '') : ''}),
         text(`${r.band + 1}段 · ${r.grade} · ${r.effect_category}`, ch, ch * .56, cw - ch - 20, 22, {textAlign: 'left', color: '#a9c0d6'}));
       sh.body.append(c); });
   },
@@ -864,7 +894,7 @@ SCREENS.alchemy = {
     const sh = sheet(1020, 1200, '丹药', '修为丹药量按炼制时境界固定 · 突破丹在突破时使用');
     if (!items.length) sh.body.append(text('还没有丹药，开炉炼一炉吧', 0, 40, 960, 34, {color: '#a9c0d6'}));
     items.forEach(([id, n], i) => { const p = pillOf(id), y = i * 170, kind = p?.kind;
-      sh.body.append(img(iconOfPill(id), 20, y, 130, 130, {objectFit: 'contain'}), text(`${p?.name ?? id} ×${n}`, 170, y + 18, 540, 38, {textAlign: 'left'}, 't gold'),
+      sh.body.append(img(iconOfPill(id), 20, y, 130, 130, {objectFit: 'contain'}), text(`${p?.name ?? id} ×${n}`, 170, y + 18, 540, 38, {textAlign: 'left', color: QCOLOR[qOfPill(p?.grade)], fontWeight: 700}),
         text({cultivation: '增加修为', recovery: '恢复灵气', insight: '1 小时内修炼加速', breakthrough: '突破时使用'}[kind] ?? '仅供收藏', 170, y + 74, 540, 26, {textAlign: 'left', color: '#a9c0d6'}));
       if (['cultivation', 'recovery', 'insight'].includes(kind)) sh.body.append(smallBtn('服 用', 700, y + 30, 240, () => run(async () => { const m = await act('usePill', {pillId: id}); toast(m); sh.close(); this.openBag(); })));
     });
@@ -894,12 +924,12 @@ SCREENS.ring = {
   items() {
     const L = S.loot ?? {};
     if (this.cat === 0) {
-      const own = (S.storage?.equipment ?? []).filter(e => !e.worn && e.slot).map(e => ({key: e.id, n: 1, name: e.name, icon: gearIcon(e.slot, e.tier), grade: e.grade,
+      const own = (S.storage?.equipment ?? []).filter(e => !e.worn && e.slot).map(e => ({key: e.id, n: 1, name: e.name, icon: gearIcon(e.slot, e.tier), grade: e.grade, q: e.grade,
         title: e.name, sub: `${e.tier}阶 · ${GRADE_NAME[e.grade] ?? ''} · ${STAT_NAME[MAIN_KEY[e.slot]]} ${fmtStat(MAIN_KEY[e.slot], e.stats?.[MAIN_KEY[e.slot]] ?? 0)}`,
         desc: (e.affixCap ? `词条 +${(e.affix * 100).toFixed(1)}%；` : '') + '点开和身上的比一比，可直接换上或回收',
         gear: e, go: ['对 比', () => gearCompare(e, () => { this.key = ''; this.update(); })]}));
       const pend = {}; for (const g of L.gear ?? []) { const k = `${g.slot}-${g.tier}-${g.grade}`; pend[k] = (pend[k] ?? 0) + 1; }
-      return [...own, ...Object.entries(pend).map(([k, n]) => { const [slot, tier, grade] = k.split('-'); return {key: 'p' + k, n, icon: gearIcon(slot, +tier), grade: +grade,
+      return [...own, ...Object.entries(pend).map(([k, n]) => { const [slot, tier, grade] = k.split('-'); return {key: 'p' + k, n, icon: gearIcon(slot, +tier), grade: +grade, q: +grade,
         name: `${tier}阶${SLOT_NAME[slot]}`, title: `${tier}阶${GRADE_NAME[grade]}${SLOT_NAME[slot]}`, sub: '历练掉落 · 已记录', desc: '装备配置导入后自动转为可穿戴装备'}; })];
     }
     if (this.cat === 1) {
@@ -914,13 +944,13 @@ SCREENS.ring = {
     }
     if (this.cat === 2) return Object.entries(S.herbs ?? {}).filter(([, n]) => n > 0).map(([k, n]) => {
       const [name, year, quality] = JSON.parse(k), h = CAT.herbs.find(x => x.name === name);
-      return {key: k, n, name, icon: herbKeyOf(h?.herb_id ?? h?.id), tag: YEAR_NAME[year] ?? year + '年', tagColor: YEAR_COLOR[year], year,
+      return {key: k, n, name, icon: herbKeyOf(h?.herb_id ?? h?.id), tag: YEAR_NAME[year] ?? year + '年', tagColor: YEAR_COLOR[year], year, q: qOfHerb(quality),
         title: `${YEAR_NAME[year] ?? year + '年'}${name}`, sub: `${quality}品 · ${h?.element ?? ''} · ${h ? h.band + 1 + '段' : ''}`,
         desc: h?.main_use ?? '', go: ['去丹房', () => show('alchemy')]}; })
       .sort((a, b) => a.name.localeCompare(b.name, 'zh') || b.year - a.year);
     if (this.cat === 3) return Object.entries(S.pills ?? {}).filter(([, n]) => n > 0).map(([id, n]) => {
       const p = pillOf(id), use = ['cultivation', 'recovery', 'insight'].includes(p?.kind);
-      return {key: id, n, name: p?.name ?? id, icon: iconOfPill(id), title: p?.name ?? id, sub: `${p?.grade ?? ''} · ${PILL_USE[p?.kind] ?? '仅供收藏'}`,
+      return {key: id, n, name: p?.name ?? id, icon: iconOfPill(id), q: qOfPill(p?.grade), title: p?.name ?? id, sub: `${p?.grade ?? ''} · ${PILL_USE[p?.kind] ?? '仅供收藏'}`,
         desc: shortEffect(p?.pill_effect),
         go: use ? ['服 用', () => run(async () => { toast(await act('usePill', {pillId: id})); })] : p?.kind === 'breakthrough' ? ['去修炼', () => show('cultivate')] : null}; });
     return Object.entries(S.seeds ?? {}).filter(([, n]) => n > 0).map(([t, n]) => ({key: t, n, name: `${t}段种子`, icon: 'stage_seed',
@@ -950,6 +980,7 @@ SCREENS.ring = {
       c.append(img('item_slot', 0, 0, cs, sh));
       if (it) {
         if (it.grade != null) c.append(img('frame_g' + (it.grade + 1), -6, -4, cs + 12, (cs + 12) * ASP['frame_g' + (it.grade + 1)]));
+        else if (it.q >= 1) c.append(div(14, 12, cs - 28, sh - 26, {borderRadius: '22px', pointerEvents: 'none', boxShadow: `inset 0 0 18px ${QCOLOR[it.q]}, 0 0 ${it.q >= 3 ? 14 : 6}px ${QCOLOR[it.q]}`, border: `2px solid ${QCOLOR[it.q]}`, opacity: .85}));
         if (it.key === this.sel) c.append(img('item_slot_sel', -24, -12, cs + 48, (cs + 48) * ASP.item_slot_sel, {animation: 'pulse 2.4s ease-in-out infinite'}));
         c.append(img(it.icon, cs * .16, sh * .14, cs * .68, sh * .66, {objectFit: 'contain'}),
           text('×' + fmtNum(it.n), cs * .3, sh - 58, cs * .6, 28, {textAlign: 'right'}));
@@ -961,7 +992,7 @@ SCREENS.ring = {
     this.detail.replaceChildren(img('stat_frame', 0, 0, 960));
     if (!it) return this.detail.append(text(`还没有${this.CATS[this.cat]}`, 0, 120, 960, 36, {color: '#a9c0d6'}));
     this.detail.append(img(it.icon, 80, 80, 160, 160, {objectFit: 'contain'}),
-      text(`${it.title} ×${fmtNum(it.n)}`, 270, 82, 640, 42, {textAlign: 'left'}, 't gold'),
+      text(`${it.title} ×${fmtNum(it.n)}`, 270, 82, 640, 42, {textAlign: 'left', ...(it.q != null ? {color: QCOLOR[it.q], fontWeight: 700} : {})}, it.q != null ? 't' : 't gold'),
       text(it.sub, 270, 138, 640, 28, {textAlign: 'left', color: '#cfe0d0'}),
       text(it.desc, 270, 176, it.go ? 400 : 620, 26, {textAlign: 'left', color: '#a9c0d6', whiteSpace: 'normal', lineHeight: '34px', height: '70px', overflow: 'hidden'}));
     if (it.go) this.detail.append(smallBtn(it.go[0], 690, 150, 220, it.go[1]));
@@ -1132,7 +1163,7 @@ SCREENS.gongfa = {
     rows.forEach(({m, xp, max}, i) => { const y = i * 160, pct = Math.min(1, xp / max);
       const gk = 'gf_' + (m.gongfa_id ?? m.id);
       this.list.append(ART[gk] ? img(gk, 0, y + 6, 124, 124, {filter: 'drop-shadow(0 2px 6px rgba(0,0,0,.6))'}) : img('entry_gongfa', 0, y + 10, 120, 120 * ASP.entry_gongfa),
-        text(m.name ?? '未知功法', 140, y + 14, 420, 38, {textAlign: 'left'}, 't gold'),
+        text(m.name ?? '未知功法', 140, y + 14, 420, 38, {textAlign: 'left', color: QCOLOR[qOfGf(m.quality)], textShadow: `0 2px 4px #000${qOfGf(m.quality) >= 3 ? ', ' + qGlow(qOfGf(m.quality)) : ''}`, fontWeight: 700}),
         text(`${m.quality ?? ''}品 · ${m.type ?? ''} · ${m.main_stat ?? ''}`, 140, y + 62, 420, 26, {textAlign: 'left', color: '#cfe0d0'}),
         div(140, y + 104, 620, 16, {background: 'rgba(0,0,0,.45)', borderRadius: '8px', border: '1px solid rgba(255,220,140,.4)'}),
         div(140, y + 104, 620 * pct, 16, {background: 'linear-gradient(90deg,#3fb58f,#ffe08a)', borderRadius: '8px'}),
@@ -1482,6 +1513,7 @@ function welcomeBack() {
   const man = await (await fetch('assets/web/manifest.json')).json();
   ART = man; ASP = Object.fromEntries(Object.entries(man).map(([k, v]) => [k, v.asp]));
   stage.append(text('载入中…', 0, 1200, W, 48));
+  newsLayer = el('div', 'newslayer'); phone.append(newsLayer); fit();
   try {
     await ensureSession();
     const [st, herbs, recipes, pills, fac, manuals] = await Promise.all([req('state'), req('herbs'), req('recipes'), req('pills'), req('facilities'), req('manuals')]);
@@ -1489,7 +1521,7 @@ function welcomeBack() {
     if (!S.active) await act('breathing');   // 吐纳常开：玩家一进游戏就在修炼，不提供停止开关
   } catch (e) { stage.replaceChildren(text('连接失败：' + e.message, 0, 1200, W, 40)); return; }
   show(SCREENS[location.hash.slice(1)] ? location.hash.slice(1) : 'home');
-  welcomeBack(); saveSnap();
+  welcomeBack(); saveSnap(); feedNews(S.news);
   setInterval(async () => { await refresh(); if (!document.hidden) saveSnap(); }, 15000);
   document.addEventListener('visibilitychange', async () => { if (document.hidden) return saveSnap(); await refresh(); welcomeBack(); saveSnap(); });
 })();
