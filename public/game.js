@@ -187,7 +187,8 @@ SCREENS.field = {
     this.main = tap(585 - MW / 2, BY + BH / 2 - MH / 2, MW, MH, () => this.mainAction());
     this.mainT = text('', 0, MH * .16, MW, 50, {letterSpacing: '10px', textIndent: '10px', height: '62px', lineHeight: '62px'}, 'cal');
     this.subT = text('', 0, MH * .62, MW, 26, {color: '#f1e2b8', letterSpacing: '2px', height: '32px', lineHeight: '32px'});
-    this.main.append(img('btn_main', 0, 0, MW, MH), this.mainT, this.subT); stage.append(this.main);
+    this.calImg = img('btn_main', MW * .14, MH * .1, MW * .72, MH * .5, {objectFit: 'contain', display: 'none', filter: 'drop-shadow(0 2px 0 #2a1204) drop-shadow(0 0 8px rgba(255,214,140,.5))'});
+    this.main.append(img('btn_main', 0, 0, MW, MH), this.mainT, this.calImg, this.subT); stage.append(this.main);
   },
   // 一块地的外观签名：只有签名变了才重画（计时与进度条每秒原地更新，动画不重启）
   sig(i) { const p = S.plots[i]; if (i >= S.unlocked) return 'L'; if (!p) return 'E';
@@ -205,6 +206,7 @@ SCREENS.field = {
     for (let i = 0; i < S.unlocked; i++) { const p = S.plots[i]; if (!p) empty++; else if (plotStage(p) === 4) ripe++; else { soon = Math.min(soon, p.readyAt - now()); if (needOf(p)) care++; } }
     this.mode = ripe ? 'harvest' : care ? 'care' : empty && this.seedTotal() ? 'sow' : '';
     this.mainT.textContent = {harvest: '一键收获', care: '一键照料', sow: '种满空地', '': '灵草生长中'}[this.mode];
+    const ck = 'cal_' + this.mainT.textContent; if (ART[ck]) { if (this.calImg.dataset.k !== ck) { this.calImg.src = ART[ck].src; this.calImg.dataset.k = ck; } this.calImg.style.display = ''; this.mainT.style.visibility = 'hidden'; }
     this.subT.textContent = ripe ? `${ripe} 块灵草已成熟` : care ? `${care} 块灵田待照料` : this.mode === 'sow' ? `${empty} 块空地可播种`
       : soon < Infinity ? `最快 ${fmtTime(soon)} 后成熟` : '去历练或坊市寻些种子';
     this.main.classList.toggle('dim', !this.mode);
@@ -355,7 +357,7 @@ const weatherNow = (t = Date.now()) => { const d = new Date(t + 8 * HOUR), k = M
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DEV = /[?&]dev=1/.test(location.search) || localStorage.getItem('yimai-dev') === '1';
 if (/[?&]dev=1/.test(location.search)) try { localStorage.setItem('yimai-dev', '1'); } catch {}
-const PLAT_Y = 1450, HERO_W = 300;   // 人物坐的位置（道场石台中心）
+const PLAT_Y = 1450, HERO_W = 400;   // 人物坐的位置（道场石台中心）
 
 SCREENS.cultivate = {
   seal: '修炼',
@@ -372,10 +374,10 @@ SCREENS.cultivate = {
     this.cv = el('canvas', 'abs', {left: 0, top: 0, width: W + 'px', height: H + 'px', pointerEvents: 'none'}); this.cv.width = W / 2; this.cv.height = H / 2;
     this.cx = this.cv.getContext('2d'); this.cx.scale(.5, .5); stage.append(this.cv);
     // 打坐人物 + 光晕（立绘待换正式图）
-    const hh = HERO_W * ASP.cultivator_sit;
+    const hh = HERO_W * ASP.hero_sit;
     this.aura = div(585 - 260, PLAT_Y - hh * .6 - 260, 520, 520, {borderRadius: '50%', pointerEvents: 'none', opacity: .4,
       animation: REDUCED ? '' : 'breath2 4s ease-in-out infinite'});
-    stage.append(this.aura, img('cultivator_sit', 585 - HERO_W / 2 - 10, PLAT_Y - hh + 30, HERO_W, hh, {animation: REDUCED ? '' : 'breath 4s ease-in-out infinite', transformOrigin: '50% 100%', filter: 'drop-shadow(0 10px 14px rgba(0,0,0,.5))'}));
+    stage.append(this.aura, img('hero_sit', 585 - HERO_W / 2, PLAT_Y - hh + 40, HERO_W, hh, {animation: REDUCED ? '' : 'breath 4s ease-in-out infinite', transformOrigin: '50% 100%', filter: 'drop-shadow(0 10px 14px rgba(0,0,0,.5))'}));
     this.floats = div(0, 0, W, H, {pointerEvents: 'none'}); stage.append(this.floats);
     // 道场 · 时辰 · 天象 + 洞天图录
     const chip = {height: '64px', padding: '0 26px', fontSize: '30px', background: 'rgba(8,16,28,.68)', border: '2px solid rgba(214,180,108,.6)', color: '#eef3f7'};
@@ -449,7 +451,7 @@ SCREENS.cultivate = {
     if (!S?.cultivation) return;
     this.setScene(); this.update();
     if (S.active && this.liveXp() < S.target) {   // 每秒在人物头顶跳一次 +修为
-      const f = text(`+${fmtNum(S.cultivation.xpRate)} 修为`, 0, PLAT_Y - HERO_W * ASP.cultivator_sit - 40, W, 34, {color: `rgb(${this.acc})`, fontWeight: 700, textShadow: '0 1px 4px #000', animation: 'up 1.6s ease-out forwards'});
+      const f = text(`+${fmtNum(S.cultivation.xpRate)} 修为`, 0, PLAT_Y - HERO_W * ASP.hero_sit - 40, W, 34, {color: `rgb(${this.acc})`, fontWeight: 700, textShadow: '0 1px 4px #000', animation: 'up 1.6s ease-out forwards'});
       this.floats.append(f); setTimeout(() => f.remove(), 1700); }
   },
   frame(t) {

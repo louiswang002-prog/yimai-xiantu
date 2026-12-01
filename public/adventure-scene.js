@@ -12,11 +12,13 @@ export const ZONE_ART = {
   secret: {bg:'bg/secret', monsters:{low:['m08_beast'], mid:['m14_fox'], high:['m15_qilin']}},
 };
 export const tierBand = tier => tier >= 6 ? 'high' : tier >= 3 ? 'mid' : 'low';
-const COMMON_ART = {hero:'cultivator/cultivator.png', cloud:'cultivator/cloud.png', slash:'fx/slash.png', hit:'fx/hit.png', aura:'fx/aura.png'};
+const COMMON_ART = {hero:'cultivator/cultivator.png', cloud:'cultivator/cloud.png', slash:'fx/slash.png', hit:'fx/hit.png', aura:'fx/aura.png',
+  fx0:'fx/fx_sword.webp', fx1:'fx/fx_thunder.webp', fx2:'fx/fx_fire.webp', fx3:'fx/fx_ice.webp'};
 
 export async function loadAdventureArt(base = 'assets/adventure/') {
   const load = async file => { const image = new Image(); image.src = base + file; await image.decode(); return image; };
   const img = Object.fromEntries(await Promise.all(Object.entries(COMMON_ART).map(async ([k, f]) => [k, await load(f)])));
+  img.base = base;
   img.zones = Object.fromEntries(await Promise.all(Object.entries(ZONE_ART).map(async ([id, z]) => {
     const [far, mid, ground, fg] = await Promise.all(['far', 'mid', 'ground', 'fg'].map(n => load(z.bg + '/' + n + '.png')));
     const bands = Object.fromEntries(await Promise.all(Object.entries(z.monsters).map(async ([b, list]) => [b, await Promise.all(list.map(m => load('monsters/' + m + '.png')))])));
@@ -117,14 +119,29 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
   // 妖兽类型（第一版按出场序号轮换；以后可在怪物表里配）：快攻 / 肉盾 / 闪避 / 群怪
   const TYPES = {
     fast: {label: '疾', fight: 2.2, swing: .45, scale: .95},
-    tank: {label: '坚', fight: 3.3, swing: .8, scale: 1.15},
+    tank: {label: '坚', fight: 3.3, swing: .8, scale: 1.1},
     evade: {label: '幻', fight: 2.8, swing: .55, scale: 1, miss: true},
-    swarm: {label: '群', fight: 3.0, swing: .5, scale: .68, count: 3},
+    swarm: {label: '群', fight: 3.0, swing: .5, scale: 1},
+    boss: {label: '王', fight: 4.2, swing: .6, scale: 1.25},
   };
-  const TYPE_ORDER = ['fast', 'tank', 'evade', 'swarm'];
+  // 每段 5 张怪物图（ChatGPT 合图第 1–5 格）：快攻、肉盾、闪避、群怪、首领；第 5 波必是首领
+  const TYPE_ORDER = ['fast', 'tank', 'evade', 'swarm', 'boss'];
+  const tierArt = {};
+  const tierMonsters = tier => { const t = Math.min(7, Math.max(1, tier | 0));
+    if (!tierArt[t]) { tierArt[t] = {ready: false, list: TYPE_ORDER.map((_, i) => { const im = new Image(); im.src = (img.base ?? 'assets/adventure/') + `monsters/t${t}_${i + 1}.webp`; return im; })};
+    }
+    if (!tierArt[t].ready) tierArt[t].ready = tierArt[t].list.every(i => i.complete && i.naturalWidth > 0);   // 没加载完先用旧怪物图顶上
+    return tierArt[t].ready ? tierArt[t].list : null; };
   const SKILLS = [{n: '剑气', c: '#9ff3ff'}, {n: '雷击', c: '#d9c2ff'}, {n: '火焰', c: '#ffb15a'}, {n: '冰封', c: '#a8dcff'}];
 
   function skillFx(kind, x, y, a) {   // a: 0→1
+    const fxi = img['fx' + kind];
+    if (fxi) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const fade = a < .75 ? 1 : (1 - a) * 4;
+      if (kind === 0) centered(fxi, lerp(STAGE.heroX + 160, x, ease(a * 1.4)), y, {scale: .9, alpha: fade});
+      else if (kind === 1) centered(fxi, x, y - 90, {scale: 1.05, alpha: a < .1 ? a * 10 : fade});
+      else if (kind === 2) centered(fxi, x, y, {scale: lerp(.45, 1.05, ease(a * 1.6)), alpha: fade});
+      else centered(fxi, x, y + 60, {scale: .95, sx: 1.2, alpha: a < .15 ? a / .15 : fade});
+      ctx.restore(); return; }
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     if (kind === 0) {   // 剑气：三道新月弧飞过
       for (let k = 0; k < 3; k++) { const px = lerp(STAGE.heroX + 120, x + 40, ease(a + k * .08)); ctx.globalAlpha = (1 - a) * .9;
@@ -160,7 +177,7 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     const defeated = done && run.outcome === 'defeat';
     // 当前这一波
     const enc = Math.floor(elapsed / ENC), t = (elapsed % ENC) / 1000;
-    const type = TYPES[TYPE_ORDER[(enc * 7 + 3) % TYPE_ORDER.length]];
+    const slot = enc % TYPE_ORDER.length, type = TYPES[TYPE_ORDER[slot]];
     const fightEnd = ENTER + type.fight, dieEnd = fightEnd + DIE;
     const entering = !done && t < ENTER, fighting = !done && t >= ENTER && t < fightEnd, dying = !done && t >= fightEnd && t < dieEnd;
     const travelling = !done && (entering || t >= dieEnd);
@@ -169,7 +186,7 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     scroll.last = wall;
     const zone = img.zones?.[run.zoneId] ?? img.zones?.mountain ?? {far:img.far, mid:img.mid, ground:img.ground, fg:img.fg, monsters:[img.monster]};
     const pool = zone.bands?.[tierBand(run.tier ?? 1)] ?? zone.monsters;
-    const monster = pool[((enc % pool.length) + pool.length) % pool.length];
+    const tm = tierMonsters(run.tier ?? 1), monster = tm ? tm[slot] : pool[((enc % pool.length) + pool.length) % pool.length];
     ctx.drawImage(zone.far, 0, 0, W, H);
     tile(zone.mid, scroll.t * 40);
     tile(zone.ground, scroll.t * 140);

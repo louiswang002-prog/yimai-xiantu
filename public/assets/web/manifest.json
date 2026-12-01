@@ -982,5 +982,49 @@
  "dojo_b7_day": {
   "src": "assets/web/dojo_b7_day.webp",
   "asp": 1.0
+ },
+ "hero_sit": {
+  "src": "assets/web/hero_sit.webp",
+  "asp": 1.0
+ },
+ "cal_门庭": {
+  "src": "assets/web/cal_门庭.webp",
+  "asp": 0.595
+ },
+ "cal_灵田": {
+  "src": "assets/web/cal_灵田.webp",
+  "asp": 0.6054
+ },
+ "cal_丹房": {
+  "src": "assets/web/cal_丹房.webp",
+  "asp": 0.6726
+ },
+ "cal_灵脉": {
+  "src": "assets/web/cal_灵脉.webp",
+  "asp": 0.5189
+ },
+ "cal_营造": {
+  "src": "assets/web/cal_营造.webp",
+  "asp": 0.5574
+ },
+ "cal_坊市": {
+  "src": "assets/web/cal_坊市.webp",
+  "asp": 0.7608
+ },
+ "cal_一键收获": {
+  "src": "assets/web/cal_一键收获.webp",
+  "asp": 0.3601
+ },
+ "cal_一键照料": {
+  "src": "assets/web/cal_一键照料.webp",
+  "asp": 0.4662
+ },
+ "cal_种满空地": {
+  "src": "assets/web/cal_种满空地.webp",
+  "asp": 0.4375
+ },
+ "cal_灵草生长中": {
+  "src": "assets/web/cal_灵草生长中.webp",
+  "asp": 0.4371
  }
 }
