@@ -113,11 +113,13 @@ const present = ({furnace, furnaceQueue, adventure, adventureQueue, ...state}, r
 // 品级色阶统一成 0 白 / 1 绿 / 2 蓝 / 3 紫 / 4 橙 / 5 赤 / 6 金（界面按这个上色）
 const HERB_Q = ['凡','灵','仙','神','道'], PILL_Q = {下品:1, 中品:2, 极品:4}, GF_Q = {凡:0,良:1,精:2,灵:3,玄:4,地:5,天:5,仙:6,神:6};
 const GEAR_Q = ['凡品','良品','精品','灵品','仙品'];
-export const snapshot = s => ({herbs:{...(s.herbs ?? {})}, gear:new Set(Object.keys(s.ring?.gear ?? {})), recipes:new Set(s.unlockedRecipes ?? []),
+export const snapshot = s => ({realm:s.realm ?? 0, herbs:{...(s.herbs ?? {})}, gear:new Set(Object.keys(s.ring?.gear ?? {})), recipes:new Set(s.unlockedRecipes ?? []),
   pills:{...(s.pills ?? {})}, manuals:new Set(Object.keys(s.ownedManuals ?? {}))});
 // 门槛是展示用（待确认.md）：万年或神品以上灵草、灵品以上装备、任何丹方、极品或稀有丹药、灵品以上功法
 export function trophies(before, s, catalog) {
   const out = [];
+  // 突破大境界（Louis 2026-12-01 要求一并全服播报）
+  if ((s.realm ?? 0) > before.realm) out.push({verb:'突破大境界，晋入', what:realmNames[s.realm] ?? '新境界', kind:'境界', q:Math.min(6, 2 + Math.floor(s.realm / 3))});
   for (const [key, n] of Object.entries(s.herbs ?? {})) {
     if (!(n > (before.herbs[key] ?? 0))) continue;
     let name, year, quality; try { [name, year, quality] = JSON.parse(key); } catch { continue; }
@@ -387,7 +389,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       const previous = receipts.find(entry => entry.id === requestId);
       if (previous) {
         if (previous.signature !== signature) throw fail('请求编号冲突', 409);
-        return response({...previous.result, news:recentNews(now)});
+        return response(previous.result);
       }
       // Older saves record breakthrough IDs only in the rolling response cache.
       const breakthroughRequestIds = row.data.breakthroughRequestIds ?? receipts
@@ -538,7 +540,8 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       row.data.receipts = [...receipts.slice(-15), {id:requestId, signature, result}];
       if (!await db.swap(id, row.revision, row.data)) throw fail('状态已更新，请重试', 409);
       announce(state, trophies(before, state, catalog), now);
-      return response({...result, news:recentNews(now)});
+      // 传闻放在响应头里（不进入回执，断线重放时响应体保持一致）
+      const out = response(result); out.headers.set('X-News', encodeURIComponent(JSON.stringify(recentNews(now)))); return out;
     } catch (error) {
       return response({error:error.status ? error.message : error instanceof SyntaxError ? '请求格式无效' : '操作无法完成'}, error.status || 400);
     }

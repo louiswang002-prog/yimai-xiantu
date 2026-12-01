@@ -34,6 +34,7 @@ async function req(route, body) {
     headers: {'Content-Type': 'application/json', ...(session ? {Authorization: 'Bearer ' + session} : {})},
     body: body === undefined ? undefined : JSON.stringify(body)});
   const data = await r.json().catch(() => ({}));
+  try { const nh = r.headers.get('X-News'); if (nh && data && typeof data === 'object') data.news = JSON.parse(decodeURIComponent(nh)); } catch {}
   if (!r.ok) throw Object.assign(new Error(data.error || '服务暂不可用'), {status: r.status});
   return data;
 }
@@ -207,7 +208,7 @@ function playNews() {
   const band = el('div', 'newsband', {top: y + 'px', '--qc': c});
   const line = el('div', 'newsline');
   if (ART.ui_star) { const st = new Image(); st.src = ART.ui_star.src; st.className = 'newsstar'; line.append(st); }
-  line.append(el('span', null, {color: '#f3d58a', fontWeight: 700}, '天降机缘  '), el('span', null, {color: '#f1ead6'}, `恭喜【${n.who}】获得${n.kind} `),
+  line.append(el('span', null, {color: '#f3d58a', fontWeight: 700}, '天降机缘  '), el('span', null, {color: '#f1ead6'}, `恭喜【${n.who}】${n.verb ?? '获得' + n.kind} `),
     el('span', 'newsitem', {color: c, textShadow: `0 0 12px ${c}, 0 0 2px #000`}, `「${n.what}」`));
   band.append(line); newsLayer.append(band);
   requestAnimationFrame(() => {
