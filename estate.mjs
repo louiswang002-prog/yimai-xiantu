@@ -28,7 +28,7 @@ function disciple(state,id) {
 }
 
 // 派遣（Louis 2026-12-01）：每趟 4 小时，每名弟子每天最多 6 趟；一天的总花费和总收获与原来"每天一次"完全相同，
-// 只是拆成 6 份：每趟约 1/6。可以一次连派多趟（比如一天只上线一次就连派 6 趟，24 小时后领满一整天的份）。
+// 只是拆成 6 份：每趟约 1/6。只能一趟一趟派（Louis 2026-12-01：不做连派，让玩家多上线）。
 // 拆份用累计取整：第 k 趟累计值 = round(总额 × k / 6)，每满 6 趟正好等于原来一天的值，不多也不少。
 export const TRIP_HOURS = 4, TRIPS_PER_DAY = 6;
 const share = (base, from, to) => Math.round(base * to / TRIPS_PER_DAY) - Math.round(base * from / TRIPS_PER_DAY);
@@ -41,7 +41,8 @@ export function dispatch(state,id,now,trips = 1) {
   const day = Math.floor(now / (24 * HOUR));
   if (member.task) throw new Error('已派遣或待领取');
   const left = tripsLeft(member, now);
-  if (!Number.isInteger(trips) || trips < 1 || trips > left) throw new Error(left ? `今天最多还能派 ${left} 趟` : '今日派遣次数已满');
+  if (left <= 0) throw new Error('今日派遣次数已满');
+  if (trips !== 1) throw new Error('每次只能派一趟');
   const seeds = Object.values(state.seeds);
   if (!seeds.every(q => Number.isSafeInteger(q) && q >= 0) || seeds.reduce((a,b)=>a+b,0) >= 30) {
     throw new Error('种子已足或库存异常');

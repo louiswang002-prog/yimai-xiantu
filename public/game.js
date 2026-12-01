@@ -158,7 +158,7 @@ const INFO = {
   market: ['坊市', '买种子、卖灵草的地方。', ['货架上的种子每天限购', '每天前若干株灵草原价收购，之后只给一成价'], '把万年、高品质的灵草留着炼丹，往往比卖掉更划算。'],
   build: ['营造', '扩建洞府。每扩一级，多一座建筑，门庭也能多收弟子。', ['扩建花灵石，越往上越贵', '能扩到多高取决于你的境界'], '建筑一座座亮起来，洞府会越来越气派。'],
   vein: ['灵脉', '洞府地下的灵脉，决定你能存多少灵气、回得多快。', ['突破境界要消耗灵气', '灵脉等级越高，灵气上限越高、恢复越快', '灵脉等级受境界限制'], '灵气不够时别硬等，先把灵脉升上去。'],
-  gate: ['门庭', '收弟子、派弟子外出办事，带回灵石和种子。', ['每天可招募一名弟子，资质随机', '每趟 4 小时，每名弟子每天最多 6 趟；没空常来就一次连派', '资质越好，带回的越多'],
+  gate: ['门庭', '收弟子、派弟子外出办事，带回灵石和种子。', ['每天可招募一名弟子，资质随机', '每趟 4 小时，每名弟子每天最多 6 趟，回来领完再派下一趟', '资质越好，带回的越多'],
     '资质从凡骨、灵根、地灵根到天灵根，天灵根可遇不可求。'],
   cultivate: ['修炼', '吐纳不停，修为自己会涨；修为够了就能突破，层数、境界越来越高。',
     ['离线也在吐纳，只是慢一些', '突破要消耗灵气，有几率失败，失败会掉一点修为', '大境界突破可以服丹提高成功率'], '每突破一个大境界，攻防气血大涨，也能进更高段的历练和灵田。'],
@@ -1432,7 +1432,7 @@ SCREENS.gate = {
     const key = JSON.stringify([e, S.spiritStones, ds.map(d => d.task && Math.ceil((d.task.readyAt - t) / 1000))]); if (key === this.key) return; this.key = key;
     const P = this.panel; P.replaceChildren();
     P.append(text(`门庭弟子 ${ds.length} / ${e.capacity ?? 0}`, 0, 74, 1080, 46, {}, 't gold'),
-      text(`每趟 ${e.tripHours ?? 4} 小时，带回灵石，偶有一段种子；每名弟子每天最多 ${e.tripsPerDay ?? 6} 趟，可一次连派`, 0, 140, 1080, 26, {color: '#a9c0d6'}));
+      text(`每趟 ${e.tripHours ?? 4} 小时，带回灵石，偶有一段种子；每名弟子每天最多 ${e.tripsPerDay ?? 6} 趟，一趟一趟派`, 0, 140, 1080, 26, {color: '#a9c0d6'}));
     const rc = e.recruitCost, rb = rc == null ? '门庭人数已满，营造升级可扩容' : e.recruitedToday ? '今日已招募，明天再来' : S.spiritStones < rc ? '灵石不足' : null;
     P.append(img('icon_recruit', 120, 180, 80), text(rc == null ? '门庭已满' : `招募一名弟子需 ${fmtNum(rc)} 灵石（资质随机）`, 210, 214, 500, 28, {textAlign: 'left'}),
       smallBtn('招 募', 730, 196, 220, () => rb ? toast(rb) : run(async () => toast(await act('recruit'))), !!rb));
@@ -1448,8 +1448,7 @@ SCREENS.gate = {
       const why = left <= 0 ? '今日派遣次数已满' : e.seedsFull ? '种子已有 30 粒，暂不派遣' : S.spiritStones < (e.tripCost ?? e.dispatchCost) ? '灵石不足' : null;
       const go = n => why ? toast(why) : run(async () => toast(await act('dispatch', {discipleId: d.id, trips: n})));
       if (ready) P.append(smallBtn('领 取', 730, y + 30, 220, () => run(async () => toast(await act('claimDispatch', {discipleId: d.id})))));
-      else if (!d.task) P.append(smallBtn('派 1 趟', 700, y + 4, 250, () => go(1), !!why),
-        ...(left > 1 ? [smallBtn(`连派 ${left} 趟`, 700, y + 70, 250, () => go(left), !!why)] : []));
+      else if (!d.task) P.append(smallBtn('派 遣', 730, y + 30, 220, () => go(1), !!why));
     });
   },
 };
