@@ -17,7 +17,10 @@ const tap = (x, y, w, h, fn, extra) => { const d = el('div', 'tap', {left: x + '
 const text = (s, x, y, w, size, extra, cls = 't') => el('div', 'abs ' + cls, {left: x + 'px', top: y + 'px', width: w + 'px', textAlign: 'center', fontSize: size + 'px', ...extra}, s);
 const fmtTime = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${m}:${String(ss).padStart(2, '0')}`; };
-const fmtNum = n => n >= 1e8 ? (n / 1e8).toFixed(2) + '亿' : n >= 1e4 ? (n / 1e4).toFixed(2) + '万' : String(Math.floor(n));
+// 大数字：万、亿、兆、京、垓，保留三位有效数字；小于 10 的小数也保留三位有效数字（吐纳每秒 0.143）
+const fmtNum = n => { n = Number(n) || 0; for (const [v, u] of [[1e20, '垓'], [1e16, '京'], [1e12, '兆'], [1e8, '亿'], [1e4, '万']]) if (Math.abs(n) >= v) return +(n / v).toPrecision(3) + u;
+  return Math.abs(n) < 10 && n % 1 ? String(+n.toPrecision(3)) : String(Math.floor(n)); };
+const fmtDur = sec => { sec = Math.max(0, sec); return sec < 90 ? '1 分钟' : sec < 5400 ? Math.ceil(sec / 60) + ' 分钟' : sec < 172800 ? +(sec / 3600).toFixed(1) + ' 小时' : +(sec / 86400).toFixed(1) + ' 天'; };
 const YEARS = [100, 1000, 10000], YEAR_NAME = {100: '百年', 1000: '千年', 10000: '万年'}, YEAR_COLOR = {100: '#cfe0d0', 1000: '#7fd6ff', 10000: '#ffd27a'};
 const LAYER = '一二三四五六七八九十';
 
@@ -327,61 +330,208 @@ SCREENS.field = {
 // ======================================================================
 // 修炼
 // ======================================================================
+// ---------- 修炼：七段道场 · 随时辰换天色 · 每半小时换天象 ----------
+// 段 = 每 3 个大境界一段；进新段（元婴、合体、真仙、太乙、神将、混沌真灵）时闪光换道场
+const DOJO = [
+  {n: '竹溪道场', d: 'dojo_b1_day', nt: 'dojo_b1_night', acc: '143,240,207'},
+  {n: '朝霞峰', d: 'dojo_b2_day', nt: null, acc: '255,208,138'},
+  {n: '洞天石府', d: 'dojo_b3_day', nt: 'dojo_b3_night', acc: '143,216,255'},
+  {n: '云台仙岛', d: 'dojo_b4_day', nt: 'dojo_b4_night', acc: '191,227,255'},
+  {n: '鹤隐浮台', d: 'dojo_b5_day', nt: null, acc: '255,230,168'},
+  {n: '紫府神宫', d: 'dojo_b6_day', nt: 'dojo_b6_night', acc: '214,184,255'},
+  {n: '莲界混沌', d: 'dojo_b7_day', nt: null, acc: '255,210,240'}];
+const REALMS = ['炼气', '筑基', '金丹', '元婴', '化神', '炼虚', '合体', '大乘', '渡劫', '真仙', '玄仙', '金仙', '太乙', '大罗', '神人', '神将', '神王', '神帝', '混沌真灵', '混沌神魔', '混沌道祖'];
+const bandOf = r => Math.min(DOJO.length - 1, Math.floor(r / 3));
+const TIMES = {dawn: '黎明', day: '白昼', dusk: '黄昏', night: '夜晚'}, WEATHERS = ['clear', 'petal', 'fly', 'mist', 'snow'],
+  WX_NAME = {clear: '晴', petal: '飘花', fly: '萤火', mist: '云雾', snow: '细雪'};
+const SKY = {dawn: 'linear-gradient(#f3b8a6,#fde3c4 55%,#cfe2f0)', day: 'linear-gradient(#8fc4ec,#d9ecf8 60%,#eef5fb)',
+  dusk: 'linear-gradient(#53407a,#e08b6b 55%,#f6c98e)', night: 'linear-gradient(#050a1c,#122448 60%,#1b2f55)'};
+const TINT = {dawn: 'rgba(255,190,170,.28)', day: 'rgba(0,0,0,0)', dusk: 'rgba(255,140,90,.32)', night: 'rgba(30,50,120,.62)'};
+// 5–7 黎明、7–17 白昼、17–19 黄昏、19–5 夜晚（按玩家本地时间）
+const timeOfDay = (d = new Date()) => { const h = d.getHours(); return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 17 ? 'day' : h >= 17 && h < 19 ? 'dusk' : 'night'; };
+// 天象：按「日期 + 半小时序号」取，全服同一时刻一样（用北京时间算，避免各地时区不同）
+const weatherNow = (t = Date.now()) => { const d = new Date(t + 8 * HOUR), k = Math.floor((d.getUTCFullYear() * 400 + d.getUTCMonth() * 31 + d.getUTCDate()) * 48 + d.getUTCHours() * 2 + (d.getUTCMinutes() >= 30 ? 1 : 0));
+  return WEATHERS[(k * 16807) % 2147483647 % WEATHERS.length]; };
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DEV = /[?&]dev=1/.test(location.search) || localStorage.getItem('yimai-dev') === '1';
+if (/[?&]dev=1/.test(location.search)) try { localStorage.setItem('yimai-dev', '1'); } catch {}
+const PLAT_Y = 1450, HERO_W = 300;   // 人物坐的位置（道场石台中心）
+
 SCREENS.cultivate = {
   seal: '修炼',
+  realmShown() { return this.preview ?? S.realm; },
   build() {
-    stage.append(img('bg_sky', 0, 0, W, H), mist(1250, 90, .3, 1));
-    const IW = 1000, IX = 85, IY = 520, k = IW / 1254, CX = IX + 620 * k, CY = IY + 470 * k; this.C = [CX, CY];
-    const isl = div(IX, IY, IW, IW, {animation: 'float 6s ease-in-out infinite'});
-    const cw = 380, ch = cw * ASP.cultivator_sit;
-    this.ring = img('qi_ring', CX - IX - 260, CY - IY - 390, 520, 520 * ASP.qi_ring, {mixBlendMode: 'screen', opacity: .9, animation: 'spin 18s linear infinite'});
-    isl.append(img('island_cultivate', 0, 0, IW, IW), this.ring, img('cultivator_sit', CX - IX - cw / 2 - 15, CY - IY + 120 - ch, cw, ch, {animation: 'breath 4s ease-in-out infinite', transformOrigin: '50% 100%'}));
-    stage.append(isl);
-    this.motes = div(0, 0, W, H); stage.append(this.motes, mist(1500, 70, .35, 0));
-    for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, r = 360 + Math.random() * 120;
-      this.motes.append(img('sparkle', CX + Math.cos(a) * r, CY - 170 + Math.sin(a) * r * .6, 22 + Math.random() * 14, null,
-        {animation: `suck ${3 + Math.random() * 2}s ease-in infinite`, animationDelay: -Math.random() * 4 + 's', '--dx': -Math.cos(a) * r + 'px', '--dy': -Math.sin(a) * r * .6 + 'px'})); }
-    stage.append(this.title = text('', 0, 1610, W, 54, {}, 't gold'));
-    const FW = 980, FH = FW * ASP.bar_frame, IL = .102 * FW, IWW = .796 * FW, IT = .25 * FH, IH = .51 * FH;
-    const bar = (y, fill) => { const b = div((W - FW) / 2, y, FW, FH), clip = div(IL, IT, 0, IH, {overflow: 'hidden', borderRadius: IH / 2 + 'px'});
-      clip.append(img(fill, 0, 0, IWW, IH)); const t = text('', IL, IT, IWW, 32, {height: IH + 'px', lineHeight: IH + 'px', fontWeight: 700});
-      b.append(img('bar_frame', 0, 0, FW, FH), clip, t); stage.append(b); return {clip, t, w: IWW}; };
-    this.xp = bar(1690, 'bar_fill_xp'); this.qi = bar(1825, 'bar_fill_qi');
-    this.note = text('', 0, 1965, W, 30, {color: '#a9c0d6'}); stage.append(this.note);
-    const bw = 450, bh = bw * ASP.banner_success; this.bt = tap((W - bw) / 2, 2060, bw, bh, () => this.breakthrough());
-    this.bt.append(img('banner_success', 0, 0, bw, bh), text('突 破', 0, bh / 2 - 34, bw, 54, {letterSpacing: '14px'}, 't gold')); stage.append(this.bt);
+    this.shown = null; this.front = 0; this.preview = this.preview ?? null;
+    this.sky = div(0, 0, W, H, {transition: 'background 1.2s'}); stage.append(this.sky);
+    const SZ = 2000, SX = (W - SZ) / 2, SY = 250;
+    this.sc = [0, 1].map(k => img('dojo_b1_day', SX, SY, SZ, SZ, {transition: 'opacity 1.4s ease', opacity: 0, objectFit: 'cover'}));
+    this.tint = div(0, 0, W, H, {mixBlendMode: 'multiply', transition: 'background 1.2s, opacity 1.2s', pointerEvents: 'none'});
+    this.glow = div(0, 0, W, H, {pointerEvents: 'none', transition: 'opacity 1.2s', background: `radial-gradient(60% 30% at 50% ${PLAT_Y / H * 100}%,rgba(255,236,190,.22),transparent 70%)`});
+    stage.append(...this.sc, this.tint, this.glow);
+    // 一块粒子画布（半分辨率）：星星、灵气汇聚、天象
+    this.cv = el('canvas', 'abs', {left: 0, top: 0, width: W + 'px', height: H + 'px', pointerEvents: 'none'}); this.cv.width = W / 2; this.cv.height = H / 2;
+    this.cx = this.cv.getContext('2d'); this.cx.scale(.5, .5); stage.append(this.cv);
+    // 打坐人物 + 光晕（立绘待换正式图）
+    const hh = HERO_W * ASP.cultivator_sit;
+    this.aura = div(585 - 260, PLAT_Y - hh * .6 - 260, 520, 520, {borderRadius: '50%', pointerEvents: 'none', opacity: .4,
+      animation: REDUCED ? '' : 'breath2 4s ease-in-out infinite'});
+    stage.append(this.aura, img('cultivator_sit', 585 - HERO_W / 2 - 10, PLAT_Y - hh + 30, HERO_W, hh, {animation: REDUCED ? '' : 'breath 4s ease-in-out infinite', transformOrigin: '50% 100%', filter: 'drop-shadow(0 10px 14px rgba(0,0,0,.5))'}));
+    this.floats = div(0, 0, W, H, {pointerEvents: 'none'}); stage.append(this.floats);
+    // 道场 · 时辰 · 天象 + 洞天图录
+    const chip = {height: '64px', padding: '0 26px', fontSize: '30px', background: 'rgba(8,16,28,.68)', border: '2px solid rgba(214,180,108,.6)', color: '#eef3f7'};
+    this.place = el('div', 'pill t', {left: '40px', top: '628px', ...chip}); stage.append(this.place);
+    const gal = tap(W - 300, 628, 260, 64, () => this.gallery()); gal.append(el('div', 'pill t', {left: 0, top: 0, width: '260px', ...chip, padding: 0, color: '#ffe7a8'}, '洞天图录')); stage.append(gal);
+    if (DEV) { const dv = tap(40, 712, 300, 56, () => this.devRealm()); dv.append(el('div', 'pill t', {left: 0, top: 0, width: '300px', ...chip, height: '56px', fontSize: '26px', borderColor: '#d06060', color: '#ffb0a0'}, '调试 · 设置境界')); stage.append(dv); }
+    // 底部面板
+    stage.append(div(0, 1600, W, H - 1600, {background: 'linear-gradient(to top,rgba(6,11,20,.96) 78%,rgba(6,11,20,0))', pointerEvents: 'none'}));
+    const row = (y) => { const l = el('div', 'abs t', {left: '70px', top: y + 'px', fontSize: '32px', color: '#a9b7c6'}), r = el('div', 'abs t', {right: '70px', top: y + 'px', fontSize: '32px', color: '#eef3f7', fontWeight: 700, fontVariantNumeric: 'tabular-nums'}); stage.append(l, r); return [l, r]; };
+    [this.xpL, this.xpR] = row(1690);
+    const xb = div(70, 1745, W - 140, 26, {borderRadius: '13px', background: 'rgba(255,255,255,.12)', overflow: 'hidden'});
+    this.xpFill = el('div', 'abs', {left: 0, top: 0, height: '100%', width: '0%', borderRadius: '13px', background: 'linear-gradient(90deg,#c8963a,#f0c869)', transition: 'width .6s'});
+    xb.append(this.xpFill); stage.append(xb);
+    [this.veinL, this.eta] = row(1795);
+    this.veinL.style.cursor = 'pointer';
+    // 灵气流光条：一直流动，境界越高流得越快
+    const qb = div(70, 1855, W - 140, 74, {borderRadius: '37px', border: '2px solid rgba(143,240,207,.4)', overflow: 'hidden', background: 'rgba(255,255,255,.05)'});
+    this.flow = el('div', 'abs', {left: 0, top: 0, width: '100%', height: '100%',
+      background: 'repeating-linear-gradient(105deg,rgba(143,240,207,.12) 0 60px,rgba(143,240,207,.5) 90px,rgba(160,210,255,.22) 150px,rgba(143,240,207,.12) 210px)',
+      backgroundSize: '200% 100%', animation: REDUCED ? '' : 'flowbar 3s linear infinite'});
+    this.qiT = el('div', 'abs t', {left: 0, top: 0, width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '18px', fontSize: '30px', color: '#fff', textShadow: '0 1px 4px #000'});
+    qb.append(this.flow, this.qiT); stage.append(qb);
+    this.note = text('', 0, 1950, W, 26, {color: '#8fa3b8'}); stage.append(this.note);
+    const bw = 620, bh = 96; this.bt = tap((W - bw) / 2, 2000, bw, bh, () => this.breakthrough());
+    this.btT = el('div', 'pill', {left: 0, top: 0, width: bw + 'px', height: bh + 'px', fontSize: '40px', fontWeight: 700, color: '#2a1a00', letterSpacing: '4px',
+      fontFamily: 'XianTitle,XianSerif,serif', background: 'linear-gradient(#ffe08c,#e0a93a)', boxShadow: '0 0 30px rgba(240,200,105,.6)', borderRadius: '24px'});
+    this.bt.append(this.btT); stage.append(this.bt);
+    this.flash = div(0, 0, W, H, {background: '#fff7dc', opacity: 0, pointerEvents: 'none'});
+    this.ban = div(0, 330, W, 200, {pointerEvents: 'none', opacity: 0, textAlign: 'center'});
+    this.banT = text('', 0, 0, W, 80, {color: '#fff4d6', textShadow: '0 0 24px rgba(240,200,105,.9),0 2px 6px #000'}, 'cal'); this.banS = text('', 0, 100, W, 34, {color: '#f0c869', textShadow: '0 1px 4px #000'});
+    this.ban.append(this.banT, this.banS); stage.append(this.flash, this.ban);
+    this.P = []; this.A = []; this.stars = Array.from({length: 80}, () => [Math.random() * W, Math.random() * H * .45, Math.random() * 2.6 + .6, Math.random() * 6]);
+    this.last = performance.now(); const loop = t => { if (!this.cv.isConnected) return; this.frame(t); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    this.setScene(true);
   },
+  dojoIndex() { let pick = null; try { pick = localStorage.getItem('yimai-dojo'); } catch {}
+    const max = bandOf(this.realmShown()); return pick != null && pick !== 'auto' && +pick <= max ? +pick : max; },
+  setScene(first) {
+    const b = this.dojoIndex(), t = timeOfDay(), D = DOJO[b], night = t === 'night', key = night && D.nt ? D.nt : D.d;
+    this.sky.style.background = SKY[t]; this.tint.style.background = TINT[t]; this.tint.style.opacity = (night ? !D.nt : t !== 'day') ? 1 : 0;
+    this.glow.style.opacity = night ? 1 : .4; this.acc = D.acc;
+    this.aura.style.background = `radial-gradient(circle,rgba(${D.acc},.9),rgba(${D.acc},0) 66%)`;
+    this.place.textContent = `${D.n} · ${TIMES[t]} · ${WX_NAME[weatherNow()]}`;
+    this.flow.style.animationDuration = (4.2 - Math.min(2.6, bandOf(this.realmShown()) * .4)) + 's';
+    if (this.shown === key) return;
+    const nx = this.sc[1 - this.front], cur = this.sc[this.front]; nx.src = ART[key].src;
+    const go = () => { nx.style.opacity = 1; cur.style.opacity = 0; this.front = 1 - this.front; };
+    if (first) { nx.style.transition = 'none'; go(); requestAnimationFrame(() => { nx.style.transition = 'opacity 1.4s ease'; }); } else if (nx.complete) go(); else nx.onload = go;
+    this.shown = key;
+  },
+  liveXp() { return Math.min(S.target, S.xp + (S.active ? S.cultivation.xpRate * Math.max(0, now() - S.now) / 1000 : 0)); },
   update() {
-    if (!S) return;
-    this.title.textContent = `${S.realmName} · ${LAYER[S.layer - 1] ?? S.layer}层`;
-    const xp = Math.min(1, S.xp / S.target), qi = Math.min(1, S.qi / S.qiMax);
-    this.xp.clip.style.width = this.xp.w * xp + 'px'; this.xp.t.textContent = `修为 ${fmtNum(S.xp)} / ${fmtNum(S.target)}`;
-    this.qi.clip.style.width = this.qi.w * qi + 'px'; this.qi.t.textContent = `灵气 ${fmtNum(S.qi)} / ${fmtNum(S.qiMax)}`;
-    this.note.textContent = S.xp >= S.target ? '修为已满 · 可以突破' : '吐纳中 · 修为自动增长 · 离线按半速计，每日最多 8 小时';
-    this.bt.classList.toggle('dim', S.xp < S.target);
+    if (!S?.cultivation) return;
+    const C = S.cultivation, xp = this.liveXp(), full = xp >= S.target, nx = C.next, rate = C.xpRate;
+    this.xpL.textContent = `修为 · ${S.realmName}${LAYER[S.layer - 1] ?? S.layer}层`;
+    this.xpR.textContent = `${fmtNum(xp)} / ${fmtNum(S.target)}`;
+    this.xpFill.style.width = Math.min(100, xp / S.target * 100) + '%';
+    this.veinL.textContent = `灵脉 Lv.${S.vein} · 灵气 ${fmtNum(S.qi)} / ${fmtNum(S.qiMax)}`;
+    const left = (S.target - xp) / rate, nextName = nx.major ? REALMS[S.realm + 1] : `${LAYER[S.layer] ?? S.layer + 1}层`;
+    this.eta.textContent = full ? '修为圆满' : `约 ${fmtDur(left)}后可突破`;
+    this.qiT.replaceChildren(el('span', null, null, `吐纳 修为 +${fmtNum(rate)}/秒`), el('span', null, {color: '#8ff0cf'}, '·'), el('span', null, null, `灵气 +${fmtNum(C.qiPerHour)}/时`));
+    const qiShort = S.qi < nx.qi;
+    this.bt.style.display = full ? '' : 'none';
+    this.btT.textContent = qiShort ? `灵气不足 · 需 ${fmtNum(nx.qi)}` : nx.major ? (bandOf(S.realm + 1) !== bandOf(S.realm) ? `冲击段门 · ${nextName}` : `突破至 ${nextName}`) : `突破 · ${nextName}`;
+    this.bt.classList.toggle('dim', qiShort);
+    this.note.textContent = full ? (qiShort ? `灵气每小时恢复 ${fmtNum(C.qiPerHour)}，升级灵脉恢复更快` : `成功率 ${Math.round(nx.chance)}% · 消耗灵气 ${fmtNum(nx.qi)}`)
+      : `下线后按 ${Math.round(C.offlineRate * 100)}% 速度继续吐纳，每日最多 8 小时`;
   },
-  tick() { if ((this.n = (this.n ?? 0) + 1) % 5 === 0) refresh(); },   // 修为在服务端结算，每 5 秒同步一次
+  tick() {
+    if ((this.n = (this.n ?? 0) + 1) % 5 === 0) refresh();   // 修为在服务端结算，每 5 秒同步一次
+    if (!S?.cultivation) return;
+    this.setScene(); this.update();
+    if (S.active && this.liveXp() < S.target) {   // 每秒在人物头顶跳一次 +修为
+      const f = text(`+${fmtNum(S.cultivation.xpRate)} 修为`, 0, PLAT_Y - HERO_W * ASP.cultivator_sit - 40, W, 34, {color: `rgb(${this.acc})`, fontWeight: 700, textShadow: '0 1px 4px #000', animation: 'up 1.6s ease-out forwards'});
+      this.floats.append(f); setTimeout(() => f.remove(), 1700); }
+  },
+  frame(t) {
+    const cx = this.cx, dt = Math.min(.05, (t - this.last) / 1000), tod = timeOfDay(), wx = weatherNow(), CXp = 585, CYp = PLAT_Y - 120;
+    this.last = t; cx.clearRect(0, 0, W, H);
+    if (tod === 'night') for (const s of this.stars) { cx.globalAlpha = .4 + .4 * Math.sin(t / 900 + s[3]); cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(s[0], s[1], s[2], 0, 7); cx.fill(); }
+    if (!REDUCED) {
+      // 灵气从四周向人物汇聚：境界越高越密
+      const want = 18 + bandOf(this.realmShown()) * 8;
+      if (this.P.length < want && Math.random() < .5) { const a = Math.random() * 6.283, r = 700; this.P.push({x: CXp + Math.cos(a) * r, y: CYp + Math.sin(a) * r * .8, life: 0, s: 3 + Math.random() * 4}); }
+      cx.fillStyle = `rgb(${this.acc})`;
+      this.P = this.P.filter(p => { p.life += dt; const dx = CXp - p.x, dy = CYp - p.y, d = Math.hypot(dx, dy), sp = 110 + p.life * 240;
+        p.x += (dx / d * sp + dy / d * sp * .6) * dt; p.y += (dy / d * sp - dx / d * sp * .6) * dt;
+        cx.globalAlpha = Math.min(1, p.life) * Math.min(1, d / 120); cx.beginPath(); cx.arc(p.x, p.y, p.s, 0, 7); cx.fill(); return d > 30; });
+      const amb = {clear: 0, petal: 26, fly: 22, mist: 5, snow: 60}[wx];
+      if (this.A.length < amb && Math.random() < .3) this.A.push({x: Math.random() * W, y: wx === 'snow' || wx === 'petal' ? -20 : H * (.2 + Math.random() * .4),
+        vx: (Math.random() - .5) * .8 + (wx === 'petal' ? .6 : 0), vy: wx === 'snow' ? 1 + Math.random() : wx === 'petal' ? 1.2 + Math.random() * .8 : (Math.random() - .5) * .4,
+        r: wx === 'mist' ? 160 + Math.random() * 200 : wx === 'snow' ? 3 + Math.random() * 3 : 5 + Math.random() * 4, t: Math.random() * 6, life: 0, w: wx});
+      this.A = this.A.filter(a => { if (a.w !== wx) return false; a.life += dt; a.t += dt; a.x += (a.vx + Math.sin(a.t) * .6) * 60 * dt * .6; a.y += a.vy * 60 * dt;
+        if (a.w === 'petal') { cx.globalAlpha = .85; cx.fillStyle = '#ffc2d6'; cx.beginPath(); cx.ellipse(a.x, a.y, a.r * 1.6, a.r, a.t, 0, 7); cx.fill(); }
+        else if (a.w === 'snow') { cx.globalAlpha = .9; cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(a.x, a.y, a.r, 0, 7); cx.fill(); }
+        else if (a.w === 'fly') { cx.globalAlpha = .5 + .5 * Math.sin(a.t * 3); cx.fillStyle = '#fff3a0'; cx.beginPath(); cx.arc(a.x, a.y, a.r, 0, 7); cx.fill(); }
+        else { cx.globalAlpha = Math.min(.18, a.life * .05); const g = cx.createRadialGradient(a.x, a.y, 0, a.x, a.y, a.r); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(a.x, a.y, a.r, 0, 7); cx.fill(); }
+        return a.y < H + 40 && a.x > -300 && a.x < W + 300 && a.life < 40; });
+    }
+    cx.globalAlpha = 1;
+  },
+  banner(a, b) { this.banT.textContent = a; this.banS.textContent = b; this.ban.style.animation = 'none'; void this.ban.offsetWidth; this.ban.style.animation = 'ban 3.2s ease forwards'; },
+  enterBand(realm) {   // 进新段：白光一闪 → 1.4 秒淡入新道场 → 横幅「踏入××」
+    this.flash.style.animation = 'none'; void this.flash.offsetWidth; this.flash.style.animation = 'fl 1.2s ease-out';
+    setTimeout(() => this.setScene(), 350); this.banner('踏入' + REALMS[realm], '新洞天 · ' + DOJO[bandOf(realm)].n);
+  },
   breakthrough() {
-    if (S.xp < S.target) return toast(`修为不足，还差 ${fmtNum(S.target - S.xp)}`);
-    run(async () => { const m = await act('breakthrough'); const fail = /失败/.test(m), [CX, CY] = this.C;
-      const e = fail ? img('breakthrough_fail', CX - 260, CY - 300, 520, null, {animation: 'fxpop 1.6s ease-out forwards'})
-        : img('breakthrough_pillar', CX - 220, CY - 820, 440, null, {mixBlendMode: 'screen', animation: 'fxpop 1.8s ease-out forwards'});
-      stage.append(e); setTimeout(() => e.remove(), 1900); toast(m || (fail ? '突破失败' : '突破成功')); });
+    const nx = S.cultivation.next;
+    if (S.qi < nx.qi) return toast(`灵气不足，需要 ${fmtNum(nx.qi)}，等待恢复`);
+    if (!nx.major) return this.attempt();
+    // 大境界：三条路
+    const toR = S.realm + 1, gate = bandOf(toR) !== bandOf(S.realm);
+    const sh = sheet(1240, 760, (gate ? '段门 · 突破至' : '突破至') + REALMS[toR], gate ? `踏入新洞天「${DOJO[bandOf(toR)].n}」` : '大境界突破');
+    const held = Object.entries(S.pills ?? {}).filter(([id, n]) => n > 0 && pillOf(id)?.kind === 'breakthrough');
+    const n = Math.min(nx.pillMax, held.reduce((t, [, c]) => t + c, 0)), best = held[0];
+    const opt = (y, title, sub, fn) => { const b = tap(20, y, 920, 150, fn); if (!fn) b.classList.add('dim');
+      b.append(div(0, 0, 920, 150, {borderRadius: '24px', border: '2px solid rgba(214,180,108,.55)', background: 'rgba(255,255,255,.05)'}),
+        text(title, 40, 30, 600, 40, {textAlign: 'left', color: '#ffe7a8'}, 't'), text(sub, 40, 90, 860, 28, {textAlign: 'left', color: '#a9c0d6'})); sh.body.append(b); };
+    opt(10, '服丹突破', best ? `服 ${Math.min(n, best[1])} 枚${pillOf(best[0])?.name ?? '突破丹'} · 成功率 ${Math.round(nx.withPills[Math.min(n, best[1]) - 1])}%` : '未持有突破丹',
+      best ? () => { sh.close(); this.attempt({pillId: best[0], pillCount: Math.min(n, best[1])}); } : null);
+    opt(180, '强行冲关', `成功率 ${Math.round(nx.chance)}% · 已连败 ${nx.failures} 次，每败一次成功率提高 · 失败扣修为 ${Math.round(nx.lossPercent)}%`,
+      () => { sh.close(); this.attempt(); });
+    opt(350, '去坊市求购', '到坊市看看有没有突破丹', () => { sh.close(); show('market'); });
+  },
+  attempt(extra) {
+    const before = {realm: S.realm, layer: S.layer};
+    run(async () => { const m = await act('breakthrough', extra); const fail = /失败/.test(m);
+      if (fail) return toast(m);
+      if (S.realm !== before.realm && bandOf(S.realm) !== bandOf(before.realm)) this.enterBand(S.realm);
+      else this.banner('突破 · ' + S.realmName + (S.realm !== before.realm ? '' : (LAYER[S.layer - 1] ?? S.layer) + '层'), '境界稳固');
+      this.update(); });
+  },
+  gallery() {
+    const sh = sheet(560, 1640, '洞天图录', '突破大段解锁新道场；已解锁的可自选，选「随境界」则自动跟随'), max = bandOf(this.realmShown());
+    let pick = 'auto'; try { pick = localStorage.getItem('yimai-dojo') ?? 'auto'; } catch {}
+    const items = [['auto', '随境界', null], ...DOJO.map((d, i) => [String(i), d.n, d.d])];
+    items.forEach(([k, n, key], i) => { const x = (i % 3) * 320, y = Math.floor(i / 3) * 340, ok = k === 'auto' || +k <= max;
+      const b = tap(x, y, 300, 320, ok ? () => { try { localStorage.setItem('yimai-dojo', k); } catch {} sh.close(); this.setScene(); } : () => toast(`${n}：境界到「${REALMS[+k * 3]}」解锁`));
+      b.append(div(0, 0, 300, 260, {borderRadius: '20px', overflow: 'hidden', border: `4px solid ${pick === k ? '#f0c869' : 'rgba(255,255,255,.15)'}`, background: '#16243a'}));
+      if (key) b.append(img(key, 4, 4, 292, 252, {objectFit: 'cover', borderRadius: '16px', filter: ok ? '' : 'grayscale(1) brightness(.35)'}));
+      else b.append(text('自动', 0, 100, 300, 48, {color: '#8ff0cf'}, 't'));
+      b.append(text(ok ? n : '未解锁', 0, 272, 300, 30, {color: ok ? '#eef3f7' : '#7d8794'}));
+      sh.body.append(b); });
+  },
+  devRealm() {   // 只改本机显示，不动存档：用来看各段道场与进段动画
+    const sh = sheet(300, 1900, '调试 · 设置境界', '只改这台设备上的显示，不改存档；选新段会播放进段动画');
+    [...REALMS, '恢复真实境界'].forEach((r, i) => { const x = (i % 3) * 320, y = Math.floor(i / 3) * 140;
+      const b = tap(x, y, 300, 120, () => { sh.close(); const was = bandOf(this.realmShown()); this.preview = i < REALMS.length ? i : null;
+        try { localStorage.removeItem('yimai-dojo'); } catch {}
+        if (bandOf(this.realmShown()) !== was) this.enterBand(this.realmShown()); else this.setScene(); });
+      b.append(div(0, 0, 300, 120, {borderRadius: '18px', border: '2px solid rgba(214,180,108,.5)', background: this.realmShown() === i ? 'rgba(240,200,105,.25)' : 'rgba(255,255,255,.05)'}),
+        text(i < REALMS.length ? `${['一', '二', '三', '四', '五', '六', '七'][bandOf(i)]}段 · ${r}` : r, 0, 38, 300, 32, {color: '#eef3f7'}));
+      sh.body.append(b); });
   },
 };
 
-// ======================================================================
-// 丹房
-// ======================================================================
-const FURNACE_HOURS = [0, 20, 50, 100, 160, 250, 360, 500, 680, 900];
-// 丹药图标：按功效分色（修为绿 / 回气蓝 / 悟道紫 / 突破赤 / 突破辅白），按品阶分 1～3 级
-const EFFECT_KEY = {修为: 'xp', 回气: 'qi', 悟道: 'wu', 突破: 'bt', 突破辅: 'aux'}, KIND_KEY = {cultivation: 'xp', recovery: 'qi', insight: 'wu', breakthrough: 'bt'};
-const GRADE_N = {下品: 1, 中品: 2, 上品: 2, 极品: 3};
-const pillIcon = (effect, grade) => `pill_${effect ?? 'xp'}_${GRADE_N[grade] ?? 1}`;
-const pillOf = id => CAT.pills.find(p => p.id === id);
-const recipeOf = id => CAT.recipes.find(r => r.recipe_id === id || r.id === id);
-const iconOfRecipe = r => pillIcon(EFFECT_KEY[r?.effect_category] ?? KIND_KEY[pillOf(r?.pill_id)?.kind], r?.grade);
-const iconOfPill = id => { const r = CAT.recipes.find(x => x.pill_id === id), p = pillOf(id); return r ? iconOfRecipe(r) : pillIcon(KIND_KEY[p?.kind], p?.grade); };
 SCREENS.alchemy = {
   seal: '丹房', back: 'home',
   build() {

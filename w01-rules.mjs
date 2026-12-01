@@ -66,6 +66,8 @@ export function breakthroughRules(major, failures, pillCount) {
 }
 
 export const qiCapacity = veinLevel => qi.capacity_per_level * veinLevel;
+export const qiRegenPerHour = veinLevel => qi.recovery_per_level_per_hour * veinLevel;
+export const breakthroughPillBonus = breakthrough.pill_bonus_per * 100;
 
 export function recoverQi(current, veinLevel, elapsedMs) {
   return Math.min(qiCapacity(veinLevel),

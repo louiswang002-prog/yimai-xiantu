@@ -9,7 +9,7 @@ import { serverDay, dayStartMs, adventureConfig, runFee, adventureTerms } from '
 import {advanceSession, disconnect, reminderView, setReminders, acknowledgeReminder,
   trackAdventureQueue, trackFurnaceQueue} from './offline-service.mjs';
 import {
-  cultivationRate, breakthroughRules, breakthroughPillMax, recoverQi, qiCapacity, HOUR,
+  cultivationRate, breakthroughRules, breakthroughPillMax, recoverQi, qiCapacity, HOUR, qiRegenPerHour, breakthroughPillBonus,
   layerThreshold, layersPerRealm, realmRequirement, realmNames, realmAttributes,
   offlineRate, offlineCapMs, sessionGraceMs,
 } from './w01-rules.mjs';
@@ -98,6 +98,11 @@ const present = ({furnace, furnaceQueue, adventure, adventureQueue, ...state}, r
     nextQiMax:state.vein < Math.min(10,state.realm+2) ? qiCapacity(state.vein+1) : null,
     upgradeCost:state.vein < Math.min(10,state.realm+2) ? 1000 * 2 ** (state.vein - 1) : null},
   realmName: realmNames[state.realm], realmAttributes:realmAttributes(state.realm,state.layer),
+  // 修炼页要的实时数字：吐纳每秒修为、离线倍率、灵气每小时恢复、下一次突破的成功率与消耗（全部来自 W-01 配置）
+  cultivation:{xpRate:cultivationRate(state.realm), offlineRate, qiPerHour:qiRegenPerHour(state.vein),
+    next:{major:state.layer===layersPerRealm, ...breakthroughRules(state.layer===layersPerRealm, state.failures, 0),
+      pillBonus:breakthroughPillBonus, pillMax:breakthroughPillMax, failures:state.failures,
+      withPills:state.layer===layersPerRealm ? Array.from({length:breakthroughPillMax},(_,i)=>breakthroughRules(true,state.failures,i+1).chance) : []}},
   unlocked: unlockedPlots(state.realm), fieldProgress:fieldProgress(state),
 });
 const response = (data, status = 200) => Response.json(data, {status, headers: {'Cache-Control':'no-store'}});
