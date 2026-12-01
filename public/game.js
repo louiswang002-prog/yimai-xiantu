@@ -1114,11 +1114,12 @@ function openRank(tab = 'realm') {
 }
 function openChat() {
   CHAT.unread = 0; chatBarUpdate();
-  const sh = sheet(260, 1900, '世界频道', '文明论道 · 每条 60 字内 · 5 秒一条');
+  const sh = sheet(260, 1900, '世界频道', '文明论道 · 练气七层以上可发言 · 每条 60 字内 · 5 秒一条');
   sh.body.style.height = '1500px';
   const box = el('div', 'scroll', {left: '0px', top: '0px', width: '960px', height: '1350px'}); sh.body.append(box);
-  const input = el('input', 'chatinput', {}); input.maxLength = 60; input.placeholder = '说点什么…'; input.enterKeyHint = 'send';
+  const input = el('input', 'chatinput', {}); input.maxLength = 60; const canTalk = (S.realm ?? 0) > 0 || (S.layer ?? 1) >= 7; input.placeholder = canTalk ? '说点什么…' : '练气七层以上才能发言'; input.disabled = !canTalk; input.enterKeyHint = 'send';
   const send = async (share, emoji) => {
+    if (!((S.realm ?? 0) > 0 || (S.layer ?? 1) >= 7)) return toast('练气七层以上才能在世界频道发言');
     if (CHAT.muteUntil > Date.now()) return toast('你被禁言了');
     const t = emoji ? '' : input.value.trim(); if (!t && !share && !emoji) return;
     try { await req('chat-send', {text: t, ...(share ? {share} : {}), ...(emoji ? {emoji} : {})}); if (!emoji) input.value = ''; await chatPoll(); } catch (e) { toast(e.message); }
@@ -1256,7 +1257,7 @@ SCREENS.ring = {
       text(it.desc, 270, 176, it.go ? 400 : 620, 26, {textAlign: 'left', color: '#a9c0d6', whiteSpace: 'normal', lineHeight: '34px', height: '70px', overflow: 'hidden'}));
     if (it.go) this.detail.append(smallBtn(it.go[0], 690, 150, 220, it.go[1]));
     const share = it.gear ? {kind: 'gear', id: it.gear.id} : it.recipe ? {kind: 'recipe', id: it.recipe} : it.gongfa ? {kind: 'gongfa', id: it.gongfa} : null;
-    if (share && CHAT.on) this.detail.append(smallBtn('炫 耀', 690, it.go ? 232 : 150, 220, () => run(async () => { await req('chat-send', {text: '', share}); toast('已发到世界频道'); chatPoll(); })));
+    if (share && CHAT.on && ((S.realm ?? 0) > 0 || (S.layer ?? 1) >= 7)) this.detail.append(smallBtn('炫 耀', 690, it.go ? 232 : 150, 220, () => run(async () => { await req('chat-send', {text: '', share}); toast('已发到世界频道'); chatPoll(); })));
   },
 };
 

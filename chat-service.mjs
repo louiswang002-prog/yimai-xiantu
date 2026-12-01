@@ -1,6 +1,9 @@
 // 世界频道（Louis 2026-12-01）：所有人一个频道；名字前带境界；可"炫耀"储物戒里的装备 / 丹方 / 功法。
 // 存进 core_lab_chat（保留 3 天，上线拉最近 50 条）；开关、禁言、屏蔽词存 core_lab_kv。没有数据库时（单元测试）退回内存。
 // 防乱：每条最多 60 字，同一人 5 秒一条，屏蔽词打 *，后台可删消息、禁言、关频道。
+// 发言门槛（Louis 2026-12-01）：练气七层及以上才能在世界频道发言，低于的只能看——挡小号刷屏
+export const CHAT_MIN_REALM = 0, CHAT_MIN_LAYER = 7;
+export const canSpeak = s => (s.realm ?? 0) > CHAT_MIN_REALM || ((s.realm ?? 0) === CHAT_MIN_REALM && (s.layer ?? 1) >= CHAT_MIN_LAYER);
 export const CHAT_MAX = 60, CHAT_GAP_MS = 5000, CHAT_KEEP_MS = 3 * 24 * 3600 * 1000, CHAT_PAGE = 50;
 // 基础屏蔽词（脏话 / 引流 / 赌博色情类）；后台可以加。只做打码，不拦截整条。
 export const BASE_WORDS = ['傻逼', '煞笔', '沙比', '傻b', 'sb', '操你', '草你', '肏', '尼玛', '你妈', '妈的', '他妈', '日你', '去死', '贱人', '婊子', '狗日',
