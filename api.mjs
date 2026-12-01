@@ -7,6 +7,7 @@ import { loadCatalog, ring, ringView, wear, remove, addStack, enhance, recycle, 
 import { readJson } from './request.mjs';
 import { checkinView, claimCheckin } from './checkin.mjs';
 import { chatStore, cleanText } from './chat-service.mjs';
+import { leaderboards, trackRank } from './leaderboard.mjs';
 import { learnRecipe, decomposeRecipe } from './recipe-scroll.mjs';
 import { alchemyConfig } from './alchemy-rules.mjs';
 import { DECOMPOSE_HOURS } from './recipe-scroll.mjs';
@@ -118,7 +119,7 @@ const present = ({furnace, furnaceQueue, adventure, adventureQueue, ...state}, r
 // 品级色阶统一成 0 白 / 1 绿 / 2 蓝 / 3 紫 / 4 橙 / 5 赤 / 6 金（界面按这个上色）
 const HERB_Q = ['凡','灵','仙','神','道'], PILL_Q = {下品:1, 中品:2, 极品:4}, GF_Q = {凡:0,良:1,精:2,灵:3,玄:4,地:5,天:5,仙:6,神:6};
 const GEAR_Q = ['凡品','良品','精品','灵品','仙品'];
-export const snapshot = s => ({realm:s.realm ?? 0, herbs:{...(s.herbs ?? {})}, gear:new Set(Object.keys(s.ring?.gear ?? {})), recipes:new Set([...(s.unlockedRecipes ?? []), ...Object.keys(s.recipeScrolls ?? {})]),
+export const snapshot = s => ({realm:s.realm ?? 0, layer:s.layer ?? 1, herbs:{...(s.herbs ?? {})}, gear:new Set(Object.keys(s.ring?.gear ?? {})), recipes:new Set([...(s.unlockedRecipes ?? []), ...Object.keys(s.recipeScrolls ?? {})]),
   pills:{...(s.pills ?? {})}, manuals:new Set(Object.keys(s.ownedManuals ?? {}))});
 // 门槛是展示用（待确认.md）：万年或神品以上灵草、灵品以上装备、任何丹方、极品或稀有丹药、灵品以上功法
 export function trophies(before, s, catalog) {
@@ -206,6 +207,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
   };
   // 世界频道（chat-service.mjs）
   const chat = chatStore(db?.db ?? null);
+  const boards = leaderboards(() => db.list());
   const chatView = (m, me) => ({id:m.id, at:m.at, name:m.name, realm:m.realm, realmName:m.realmName, text:m.text, share:m.share ?? null, emoji:m.emoji ?? null, mine:m.pid === me});
   // 炫耀：只能发自己有的东西，服务器照存档生成快照（别人看到的属性是真的）
   const shareOf = (state, share) => {
@@ -462,6 +464,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           minRealm:map.minRealm,name:map.name,fee:runFee(map.tier,map.zoneId),stonesPerKill:adventureTerms(map.tier).stonesPerKill})),freeRuns:adventureConfig.freeRuns,herbPrices,herbSellDaily:30,zones:adventure.zones,manualPageId:manualRules?.pageId??null,seedChoice,epicPityKills:adventureConfig.epicPity?.kills ?? null,furnaceBonusPerLevel:alchemyConfig.furnaceBonusPerLevelPercent,decomposeHours:DECOMPOSE_HOURS});
       }
       if (path==='reminders' && method==='GET') return response(reminderView(state,now));
+      if (path === 'leaderboard' && method === 'GET') return response(await boards(new URL(request.url).searchParams.get('board') ?? 'realm', id, now));
       if (path === 'chat' && method === 'GET') {
         const set = await chat.settings(), mute = set.mutes[id]?.until > now ? set.mutes[id].until : 0;
         if (!set.on) return response({on:false, msgs:[], removed:[], muteUntil:mute});
@@ -483,7 +486,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       if (method === 'GET' && ['state','offline'].includes(path)) {
         const before=snapshot(state);
         const resumed=advance(row.data,now,false);
-        if (resumed) nameSeeds(state);
+        if (resumed) { nameSeeds(state); trackRank(before, state, now); }
         if (resumed && !await db.swap(id,row.revision,row.data)) throw fail('状态已更新，请重试',409);
         if (resumed) await announce(state, trophies(before, state, catalog), now);
         if (path==='offline') return response({summary:state.offlineSummary??null});
@@ -664,6 +667,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         }
         default: throw fail('未知操作');
       }
+      trackRank(before, state, now);
       const result = {state:{...present(structuredClone(state), row.revision + 1, now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId)}, message};
       if (action === 'breakthrough') breakthroughRequestIds.push(requestId);
       if (breakthroughRequestIds.length) row.data.breakthroughRequestIds = breakthroughRequestIds;

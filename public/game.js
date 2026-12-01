@@ -234,6 +234,7 @@ function show(name) {
     onTab: i => show(['home', 'cultivate', 'adventure', 'gongfa', 'profile'][i])});
   const ib = infoBadge(name); if (ib) stage.append(ib);
   const cb = chatBar(); if (cb) stage.append(cb);
+  stage.append(tap(820, 212, 320, 96, () => openRank()));   // 右上角「天下仙榜」
   toastEl = el('div', 'toast t'); stage.append(toastEl);
   shellUpdate(); current.update?.();
   show.timer = setInterval(() => { current.tick?.(); guide(); }, 1000);
@@ -1059,6 +1060,50 @@ function emojiPicker(done) {
   EMOJI_NAMES.forEach((nm, i) => { const x = (i % 4) * 240, y = Math.floor(i / 4) * 230, c = tap(x, y, 230, 220, () => { sh.close(); done(i + 1); });
     c.append(div(0, 0, 230, 220, {borderRadius: '20px', background: 'rgba(255,255,255,.06)', border: '1px solid rgba(255,220,140,.25)'}),
       img(emojiKey(i + 1), 8, 10, 214, 200, {objectFit: 'contain'})); sh.body.append(c); });
+}
+// ======================================================================
+// 天下仙榜：境界榜 / 灵石榜 / 秘境榜（秘境开放后接上）。前 50 名，自己的名次固定在底部
+// ======================================================================
+const RANK_TABS = [['realm', '境界榜'], ['stones', '灵石榜'], ['secret', '秘境榜']];
+const MEDAL = ['linear-gradient(145deg,#fff3b0,#e2b13c 45%,#9a6a12)', 'linear-gradient(145deg,#ffffff,#c9d2dc 45%,#7d8894)', 'linear-gradient(145deg,#ffd9b0,#c9803e 45%,#7a4416)'];
+const rankBadge = n => n <= 3
+  ? (ART['rank_medal_' + n] ? img('rank_medal_' + n, 0, 0, 96, 96, {objectFit: 'contain'})
+    : el('div', 'abs t', {left: '8px', top: '8px', width: '80px', height: '80px', lineHeight: '80px', borderRadius: '50%', background: MEDAL[n - 1], color: '#3a2406',
+        fontSize: '40px', fontWeight: 900, textAlign: 'center', boxShadow: '0 0 18px rgba(255,210,120,.55), inset 0 2px 4px rgba(255,255,255,.7)'}, String(n)))
+  : el('div', 'abs t', {left: '0', top: '18px', width: '96px', height: '60px', lineHeight: '60px', textAlign: 'center', fontSize: '38px', color: '#cfe0d0', fontWeight: 700}, String(n));
+function rankRow(p, board, y, mine) {
+  const r = div(0, y, 960, 112, {borderRadius: '18px', background: mine ? 'linear-gradient(90deg, rgba(120,90,20,.55), rgba(60,40,10,.35))' : p.rank <= 3 ? 'rgba(255,220,140,.10)' : 'rgba(255,255,255,.05)',
+    border: mine ? '2px solid #e8c56a' : '1px solid rgba(255,220,140,.18)', boxShadow: mine ? '0 0 20px rgba(232,197,106,.35)' : 'none'});
+  if (ART.rank_row && !mine) r.append(img('rank_row', 0, 0, 960, 112));
+  const badge = div(18, 8, 96, 96); badge.append(rankBadge(p.rank)); r.append(badge);
+  r.append(text(p.name + (p.me ? '（我）' : ''), 140, 18, 460, 40, {textAlign: 'left', color: realmColor(p.realm), fontWeight: 800, fontSize: '40px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}),
+    text(board === 'stones' ? `${p.realmName}${p.layer}层` : `修为 ${fmtNum(p.xp ?? 0)}`, 140, 66, 460, 30, {textAlign: 'left', color: '#9fb3bd', fontSize: '28px'}),
+    board === 'stones' ? text(fmtNum(p.stones), 520, 34, 340, 46, {textAlign: 'right', color: '#ffe08a', fontSize: '42px', fontWeight: 800})
+      : text(`${p.realmName} · ${p.layer}层`, 560, 34, 370, 46, {textAlign: 'right', color: realmColor(p.realm), fontSize: '38px', fontWeight: 800}));
+  if (board === 'stones') r.append(img('icon_stone', 874, 28, 58));
+  return r;
+}
+function openRank(tab = 'realm') {
+  const sh = sheet(150, 2180, '天下仙榜', '前 50 名 · 每分钟刷新'), b = sh.body;
+  b.style.height = '1880px'; b.style.overflow = 'hidden';
+  const tw = 960 / RANK_TABS.length;
+  RANK_TABS.forEach(([k, nm], i) => { const on = k === tab, w = on ? tw : tw - 16, h = w * ASP[on ? 'tab_on' : 'tab_off'];
+    const t = tap(i * tw, 0, tw, 110, () => { sh.close(); openRank(k); });
+    t.append(img(on ? 'tab_on' : 'tab_off', (tw - w) / 2, 110 - h, w, h), text(nm, 0, 110 - h / 2 - 22, tw, 40, {fontSize: on ? '42px' : '38px', color: on ? '#fff3c8' : '#cfe0d0', fontWeight: on ? 800 : 400}));
+    b.append(t); });
+  const box = el('div', 'scroll', {left: '0px', top: '130px', width: '960px', height: '1540px'}); b.append(box);
+  if (tab === 'secret') { box.append(text('秘境尚未开放', 0, 380, 960, 60, {fontSize: '50px', color: '#e6d6a8', fontWeight: 700}),
+    text('开放后按通关的最高层数排名，敬请期待', 0, 470, 960, 36, {color: '#9fb3bd'})); return; }
+  box.append(text('正在读取……', 0, 300, 960, 40, {color: '#9fb3bd'}));
+  req('leaderboard?board=' + tab).then(v => {
+    box.replaceChildren();
+    if (!v.top.length) return box.append(text('还没有人上榜', 0, 300, 960, 40, {color: '#9fb3bd'}));
+    v.top.forEach((p, i) => box.append(rankRow(p, tab, i * 126, p.me)));
+    box.append(div(0, v.top.length * 126, 10, 20));
+    const me = v.me;
+    b.append(me ? rankRow(me, tab, 1690, true) : text('你还没上榜', 0, 1710, 960, 40, {color: '#9fb3bd'}),
+      text(`共 ${v.total} 位道友上榜`, 0, 1812, 960, 28, {color: '#7f8f98', fontSize: '26px'}));
+  }).catch(e => { box.replaceChildren(text(e.message, 0, 300, 960, 40, {color: '#ff8a7a'})); });
 }
 function openChat() {
   CHAT.unread = 0; chatBarUpdate();
