@@ -165,6 +165,22 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
     pool.push(herb);
     herbsByTier.set(herb.tier,pool);
   }
+  // 种子带名字（Louis 2026-12-01）：种子一到手就随机定好是哪种灵草，存在 state.seedNames[段][品种] = 粒数，
+  // 总数始终等于 state.seeds[段]；播种时玩家挑一种种下（不挑就从袋里随机抽一粒）。返回是否有改动。
+  const seedPool = tier => { const pool = herbsByTier.get(tier); return pool?.length ? pool.map(h => h.id) : (species[tier - 1] ?? []); };
+  // 品种用独立随机源（不占用注入的 random，避免打乱突破、掉落等按次数校验的随机序列）
+  const seedRoll = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+  const nameSeeds = state => {
+    let changed = false;
+    for (const [tier, n] of Object.entries(state.seeds ?? {})) {
+      const ids = seedPool(Number(tier)); if (!ids.length || !Number.isSafeInteger(n)) continue;
+      state.seedNames ??= {}; const bag = state.seedNames[tier] ??= {};
+      let have = Object.values(bag).reduce((a, b) => a + b, 0);
+      while (have < n) { const id = ids[Math.floor(seedRoll() * ids.length)]; bag[id] = (bag[id] ?? 0) + 1; have++; changed = true; }
+      while (have > n) { const keys = Object.keys(bag).filter(k => bag[k] > 0); const k = keys[Math.floor(seedRoll() * keys.length)]; if (--bag[k] <= 0) delete bag[k]; have--; changed = true; }
+    }
+    return changed;
+  };
   const tables = Object.fromEntries(Object.entries(catalog).map(([key,entries]) => [key,entries.size]));
   const tries = limiter(), pings = new Map();
   // 传闻存进数据库（core_lab_news），保留 3 天：没在线的人上线后也能补看；没有数据库时（部分单元测试）退回内存
@@ -379,6 +395,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       if (method === 'GET' && ['state','offline'].includes(path)) {
         const before=snapshot(state);
         const resumed=advance(row.data,now,false);
+        if (resumed) nameSeeds(state);
         if (resumed && !await db.swap(id,row.revision,row.data)) throw fail('状态已更新，请重试',409);
         if (resumed) await announce(state, trophies(before, state, catalog), now);
         if (path==='offline') return response({summary:state.offlineSummary??null});
@@ -393,12 +410,12 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         return response({ok:true});
       }
       if (path !== 'action' || method !== 'POST') throw fail('未知接口', 404);
-      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId} =
-        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId']);
+      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips} =
+        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips']);
       if (typeof requestId !== 'string' || !/^[\w-]{1,64}$/.test(requestId) || (!Number.isSafeInteger(revision) || revision < 0)) throw fail('无效请求');
       const signature = JSON.stringify([revision, action, index, kind, tier, equipmentId, slot, recipeId, year, pillId, pillCount, herb, quality, quantity, offerId, mapId, discipleId,
         ...(years === undefined ? [] : [years]), ...(zoneId === undefined ? [] : ['zone', zoneId]), ...(herbId === undefined ? [] : ['herb', herbId]),
-        ...(action==='setReminders' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : [])]);
+        ...(action==='setReminders' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : []), ...(trips === undefined ? [] : ['trips', trips])]);
       const previous = receipts.find(entry => entry.id === requestId);
       if (previous) {
         if (previous.signature !== signature) throw fail('请求编号冲突', 409);
@@ -462,8 +479,8 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           message = '招募弟子，资质：' + recruit(state,now,random);
           break;
         case 'dispatch':
-          dispatch(state,discipleId,now);
-          message = '弟子已派遣';
+          dispatch(state,discipleId,now,trips ?? 1);
+          message = `弟子已派遣 ${trips ?? 1} 趟，${(trips ?? 1) * 4} 小时后回来`;
           break;
         case 'claimDispatch':
           claimDispatch(state,discipleId,now);
@@ -510,14 +527,16 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           if (!Number.isInteger(index) || index < 0 || index >= unlockedPlots(state.realm)) throw fail('田块未解锁');
           if (action === 'plant') {
             const pool=herbsByTier.get(tier);
-            let chosen;
-            if (herbId !== undefined) {
-              // 播种时自选品种（w02/herbs.json seedChoice = player）：只能选本段品种池里的。
-              if (seedChoice !== 'player') throw fail('当前不能自选品种');
-              chosen = pool?.length ? pool.find(h => h.id === herbId) : (species[tier - 1]?.includes(herbId) ? {name:herbId} : undefined);
-              if (!chosen) throw fail('该品种不属于此段位');
-            }
+            nameSeeds(state);
+            const bag = state.seedNames?.[tier] ?? {};
+            // 挑哪粒：指定了就必须袋里有；没指定就按袋里各品种粒数随机抽一粒
+            let pick = herbId;
+            if (pick !== undefined && !(bag[pick] > 0)) throw fail('没有这种种子');
+            if (pick === undefined) { const keys = Object.keys(bag).filter(k => bag[k] > 0), total = keys.reduce((a, k) => a + bag[k], 0);
+              let r = random() * total; pick = keys.find(k => (r -= bag[k]) < 0) ?? keys.at(-1); }
+            const chosen = pick === undefined ? undefined : pool?.length ? pool.find(h => h.id === pick) : {name:pick};
             plant(state,index,tier,now,random());
+            if (pick !== undefined && bag[pick] > 0 && --bag[pick] <= 0) delete bag[pick];
             if (chosen) Object.assign(state.plots[index], chosen.id ? {herbId:chosen.id,element:chosen.element,herbName:chosen.name} : {herbName:chosen.name});
             else if (pool?.length) {
               const herb=pool[Math.floor(random()*pool.length)];
@@ -551,6 +570,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       if (action === 'breakthrough') breakthroughRequestIds.push(requestId);
       if (breakthroughRequestIds.length) row.data.breakthroughRequestIds = breakthroughRequestIds;
       row.data.receipts = [...receipts.slice(-15), {id:requestId, signature, result}];
+      nameSeeds(state);
       if (!await db.swap(id, row.revision, row.data)) throw fail('状态已更新，请重试', 409);
       await announce(state, trophies(before, state, catalog), now);
       // 传闻放在响应头里（不进入回执，断线重放时响应体保持一致）

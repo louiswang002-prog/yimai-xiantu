@@ -5,7 +5,7 @@ const HOUR = 60 * 60 * 1000;
 const HOURS_PER_DAY = 24;
 const count = value => Number.isSafeInteger(value) && value >= 0;
 const source = museHerbs._meta?.shared_rules;
-const growth = source?.growth_base_hours_by_band;
+const growth = rules.growthHoursByTier ?? source?.growth_base_hours_by_band;   // w02 覆盖（Louis 2026-12-01）
 const probability = value => Number.isFinite(value) && value >= 0 && value <= 1;
 export const seedChoice = rules.seedChoice ?? 'random';
 const requireData = (ok, field) => {

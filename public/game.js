@@ -151,14 +151,14 @@ const INFO = {
   home: ['洞府', '你在修仙界的根基。各处设施都在这里：灵田种草、丹房炼丹、坊市买卖、营造扩建、灵脉蓄气、门庭收徒。',
     ['点岛屿进入对应设施', '离线时洞府照常运转，回来会告诉你这段时间发生了什么'], '洞府越大，能收的弟子越多；境界越高，能扩建得越高。'],
   field: ['灵田', '种下灵草种子，等它长成。灵草是炼丹的主料，也能拿去坊市卖灵石。',
-    ['种子随机长出百年、千年或万年灵草，年份越高越珍贵', '生长中会随机缺水、起虫、缺肥，及时照料品质就高（凡 → 灵 → 仙 → 神 → 道）', '收获得越多，灵田等级越高：长得更快、产得更多、养护费更低'],
+    ['每粒种子到手就定了是哪种灵草，播种时挑着种', '长出百年、千年还是万年全看气运：百年最快，万年最慢也最珍贵', '生长中会随机缺水、起虫、缺肥，及时照料品质就高（凡 → 灵 → 仙 → 神 → 道）', '收获得越多，灵田等级越高：长得更快、产得更多、养护费更低'],
     '每次收获都有一丝机缘：可能产量翻倍，也可能品质再升一档。道品灵草要靠运气才出得来。'],
   alchemy: ['丹房', '用灵草按丹方炼丹。丹药能加修为、回灵气、提升悟性，或帮你冲破境界瓶颈。',
     ['丹方开局送几张，更多的靠历练掉落', '灵草年份和品质越好，炼出的丹越好', '丹炉用得越久等级越高'], '有些丹方极为稀有，只在高段历练里偶然掉落；打得够多，总会遇上一张。'],
   market: ['坊市', '买种子、卖灵草的地方。', ['货架上的种子每天限购', '每天前若干株灵草原价收购，之后只给一成价'], '把万年、高品质的灵草留着炼丹，往往比卖掉更划算。'],
   build: ['营造', '扩建洞府。每扩一级，多一座建筑，门庭也能多收弟子。', ['扩建花灵石，越往上越贵', '能扩到多高取决于你的境界'], '建筑一座座亮起来，洞府会越来越气派。'],
   vein: ['灵脉', '洞府地下的灵脉，决定你能存多少灵气、回得多快。', ['突破境界要消耗灵气', '灵脉等级越高，灵气上限越高、恢复越快', '灵脉等级受境界限制'], '灵气不够时别硬等，先把灵脉升上去。'],
-  gate: ['门庭', '收弟子、派弟子外出办事，带回灵石和种子。', ['每天可招募一名弟子，资质随机', '派遣几个时辰后回来领赏', '资质越好，带回的越多'],
+  gate: ['门庭', '收弟子、派弟子外出办事，带回灵石和种子。', ['每天可招募一名弟子，资质随机', '每趟 4 小时，每名弟子每天最多 6 趟；没空常来就一次连派', '资质越好，带回的越多'],
     '资质从凡骨、灵根、地灵根到天灵根，天灵根可遇不可求。'],
   cultivate: ['修炼', '吐纳不停，修为自己会涨；修为够了就能突破，层数、境界越来越高。',
     ['离线也在吐纳，只是慢一些', '突破要消耗灵气，有几率失败，失败会掉一点修为', '大境界突破可以服丹提高成功率'], '每突破一个大境界，攻防气血大涨，也能进更高段的历练和灵田。'],
@@ -222,6 +222,7 @@ function playNews() {
 }
 
 const SCREENS = {};
+window.__yimai = {SCREENS, show: n => show(n)};   // 调试 / 截图用
 function show(name) {
   stage.replaceChildren(); clearInterval(show.timer);
   current = SCREENS[name]; current.build();
@@ -497,21 +498,26 @@ SCREENS.field = {
   },
   openSeeds(i) {
     const tiers = Object.entries(S.seeds).filter(([, n]) => n > 0).map(([t]) => Number(t));
-    if (!tiers.length) return toast('没有种子了，可去坊市货架购买');
+    if (!tiers.length) return toast('没有种子了，可去坊市货架、历练或门庭派遣获得');
     this.tier = tiers.includes(this.tier) ? this.tier : tiers.at(-1);
-    const pool = CAT.herbs.filter(h => h.tier === this.tier), choose = FAC?.seedChoice === 'player';
-    const sh = sheet(1080, 960, `${i + 1}号灵田 · 选择种子`, `${this.tier}段种子 ×${S.seeds[this.tier]} · ${choose ? '点一下就种下，种什么收什么' : '品种随机'}`);
+    // 种子带名字：按品种列出袋里的粒数，点哪种种哪种；还没定名的（新到手、未结算）显示为"未开袋"
+    const bag = Object.entries(S.seedNames?.[this.tier] ?? {}).filter(([, n]) => n > 0);
+    const named = bag.reduce((a, [, n]) => a + n, 0), unknown = Math.max(0, (S.seeds[this.tier] ?? 0) - named);
+    const herbOf = id => CAT.herbs.find(h => h.id === id) ?? {id, name: id};
+    const items = [...bag.map(([id, n]) => ({h: herbOf(id), n})), ...(unknown ? [{h: null, n: unknown}] : [])];
+    const sh = sheet(1000, 1040, `${i + 1}号灵田 · 选择种子`, `${this.tier}段种子 ×${S.seeds[this.tier]} · 长成百年 / 千年 / 万年看气运`);
     if (tiers.length > 1) tiers.forEach((t, k) => sh.body.append(smallBtn(t + '段', k * 180, 0, 170, () => { this.tier = t; sh.close(); this.openSeeds(i); }, t !== this.tier)));
     const top = tiers.length > 1 ? 80 : 0, sw = 150, gap = 45;
-    const plant = herb => run(async () => { sh.close(); await act('plant', {index: i, tier: this.tier, ...(herb && choose ? {herbId: herb.id} : {})}); toast(`${i + 1}号灵田种下${S.plots[i]?.herbName ?? ''}`); });
-    (choose ? pool : [null]).forEach((h, k) => { const x = (k % 5) * (sw + gap) + 15, y = top + Math.floor(k / 5) * (sw + 70);
-      const c = tap(x, y, sw, sw + 60, () => plant(h));
+    const plant = herb => run(async () => { sh.close(); await act('plant', {index: i, tier: this.tier, ...(herb ? {herbId: herb.id} : {})}); toast(`${i + 1}号灵田种下${S.plots[i]?.herbName ?? ''}`); });
+    items.forEach(({h, n}, k) => { const x = (k % 5) * (sw + gap) + 15, y = top + Math.floor(k / 5) * (sw + 90);
+      const c = tap(x, y, sw, sw + 80, () => plant(h));
       c.append(img('seed_slot', 0, 0, sw, sw * ASP.seed_slot), img(h ? herbKeyOf(h.id) : 'stage_sprout', sw * .14, sw * .1, sw * .72, sw * .8, {objectFit: 'contain'}),
-        text(h ? h.name : '随机', -20, sw + 4, sw + 40, 30)); sh.body.append(c); });
-    const fillAll = () => run(async () => { sh.close(); const h = choose ? pool[0] : null; let n = 0;
-      for (let j = 0; j < S.unlocked; j++) if (!S.plots[j] && (S.seeds[this.tier] ?? 0) > 0) { await act('plant', {index: j, tier: this.tier, ...(h ? {herbId: h.id} : {})}); n++; }
+        text(h ? h.name : '未开袋', -20, sw + 4, sw + 40, 30), text('×' + n, -20, sw + 40, sw + 40, 26, {color: '#ffe08a'})); sh.body.append(c); });
+    const rows = Math.ceil(items.length / 5);
+    const fillAll = () => run(async () => { sh.close(); let n = 0;
+      for (let j = 0; j < S.unlocked; j++) if (!S.plots[j] && (S.seeds[this.tier] ?? 0) > 0) { await act('plant', {index: j, tier: this.tier}); n++; }
       toast(`种满 ${n} 块地`); });
-    sh.body.append(smallBtn('随机种满空地', 300, top + 2 * (sw + 70) + 10, 360, fillAll));
+    sh.body.append(smallBtn('随机种满空地', 300, top + rows * (sw + 90) + 10, 360, fillAll));
   },
   openBook() {
     const sh = sheet(330, 1840, '药典', '一段灵草：用途与五行');
@@ -957,8 +963,13 @@ SCREENS.ring = {
       return {key: id, n, name: p?.name ?? id, icon: iconOfPill(id), q: qOfPill(p?.grade), title: p?.name ?? id, sub: `${p?.grade ?? ''} · ${PILL_USE[p?.kind] ?? '仅供收藏'}`,
         desc: shortEffect(p?.pill_effect),
         go: use ? ['服 用', () => run(async () => { toast(await act('usePill', {pillId: id})); })] : p?.kind === 'breakthrough' ? ['去修炼', () => show('cultivate')] : null}; });
-    return Object.entries(S.seeds ?? {}).filter(([, n]) => n > 0).map(([t, n]) => ({key: t, n, name: `${t}段种子`, icon: 'stage_seed',
-      title: `${t}段灵草种子`, sub: FAC?.seedChoice === 'player' ? '播种时可选品种' : '播种时品种随机', desc: `可种出${t}段灵草`, go: ['去灵田', () => show('field')]}));
+    return Object.entries(S.seeds ?? {}).filter(([, n]) => n > 0).flatMap(([t, n]) => {
+      const bag = Object.entries(S.seedNames?.[t] ?? {}).filter(([, c]) => c > 0), named = bag.reduce((a, [, c]) => a + c, 0);
+      const herb = id => CAT.herbs.find(h => h.id === id) ?? {id, name: id};
+      return [...bag.map(([id, c]) => ({key: t + ':' + id, n: c, name: herb(id).name + '种子', icon: herbKeyOf(id), title: `${herb(id).name}种子`,
+          sub: `${t}段 · 长成百年、千年还是万年看气运`, desc: herb(id).main_use ? '用途：' + herb(id).main_use : `可种出${t}段灵草`, go: ['去灵田', () => show('field')]})),
+        ...(n > named ? [{key: t + ':?', n: n - named, name: `${t}段种子`, icon: 'stage_seed', title: `${t}段灵草种子（未开袋）`, sub: '下次操作时开袋，随机是哪种灵草', desc: `可种出${t}段灵草`, go: ['去灵田', () => show('field')]}] : [])];
+    });
   },
   build() {
     try { localStorage.setItem('yimai-ring-seen', String(ringCount())); } catch {}
@@ -1347,7 +1358,8 @@ SCREENS.market = {
       for (const o of offers) { const left = o.dailyLimit - (bought[o.id] ?? 0);
         row(P, y, 110); P.append(img('icon_seed_bag', 130, y + 10, 90, 90, {objectFit: 'contain'}), text(`${o.tier}段灵草种子`, 240, y + 14, 400, 38, {textAlign: 'left'}, 't gold'),
           text(`单价 ${fmtNum(o.price)} 灵石 · 今日还可买 ${left}`, 240, y + 64, 460, 26, {textAlign: 'left', color: '#a9c0d6'}),
-          smallBtn('买 1 粒', 730, y + 22, 220, () => left <= 0 ? toast('今日已达限购') : run(async () => toast(await act('buySeeds', {offerId: o.id, quantity: 1}))), left <= 0));
+          smallBtn('买 1 粒', 730, y + 22, 220, () => left <= 0 ? toast('今日已达限购') : run(async () => { const was = {...(S.seedNames?.[o.tier] ?? {})}; await act('buySeeds', {offerId: o.id, quantity: 1});
+            const got = Object.entries(S.seedNames?.[o.tier] ?? {}).find(([id, n]) => n > (was[id] ?? 0)); toast(got ? `开袋：得到 ${CAT.herbs.find(h => h.id === got[0])?.name ?? got[0]}种子` : '买到 1 粒种子'); }), left <= 0));
         y += 126; }
       return;
     }
@@ -1419,7 +1431,7 @@ SCREENS.gate = {
     const key = JSON.stringify([e, S.spiritStones, ds.map(d => d.task && Math.ceil((d.task.readyAt - t) / 1000))]); if (key === this.key) return; this.key = key;
     const P = this.panel; P.replaceChildren();
     P.append(text(`门庭弟子 ${ds.length} / ${e.capacity ?? 0}`, 0, 74, 1080, 46, {}, 't gold'),
-      text('派遣弟子外出 4 小时，带回灵石和 2 粒一段种子；每名弟子每天一次', 0, 140, 1080, 26, {color: '#a9c0d6'}));
+      text(`每趟 ${e.tripHours ?? 4} 小时，带回灵石，偶有一段种子；每名弟子每天最多 ${e.tripsPerDay ?? 6} 趟，可一次连派`, 0, 140, 1080, 26, {color: '#a9c0d6'}));
     const rc = e.recruitCost, rb = rc == null ? '门庭人数已满，营造升级可扩容' : e.recruitedToday ? '今日已招募，明天再来' : S.spiritStones < rc ? '灵石不足' : null;
     P.append(img('icon_recruit', 120, 180, 80), text(rc == null ? '门庭已满' : `招募一名弟子需 ${fmtNum(rc)} 灵石（资质随机）`, 210, 214, 500, 28, {textAlign: 'left'}),
       smallBtn('招 募', 730, 196, 220, () => rb ? toast(rb) : run(async () => toast(await act('recruit'))), !!rb));
@@ -1429,10 +1441,14 @@ SCREENS.gate = {
       const face = div(122, y + 8, 116, 116, {borderRadius: '58px', overflow: 'hidden', border: `3px solid ${TALENT_COLOR[d.talent]}`, background: '#0b1a2c'});
       face.append(img('disciple_' + (i % 3 + 1), -20, 0, 156, 156 * ASP['disciple_' + (i % 3 + 1)])); P.append(face);
       P.append(text(`弟子 ${i + 1}`, 256, y + 16, 200, 36, {textAlign: 'left'}, 't gold'), text(d.talent, 400, y + 18, 200, 34, {textAlign: 'left', color: TALENT_COLOR[d.talent]}),
-        text(d.task ? (ready ? '已归来，可领取' : `外出中 · ${fmtTime(d.task.readyAt - t)} 后归来`) : d.dispatchedToday ? '今日已派遣' : `可派遣 · 带回 ${fmtNum(d.coins)} 灵石`, 256, y + 74, 420, 26, {textAlign: 'left', color: '#a9c0d6'}));
-      const why = d.dispatchedToday ? '今日已派遣' : e.seedsFull ? '种子已有 30 粒，暂不派遣' : S.spiritStones < e.dispatchCost ? '灵石不足' : null;
+        text(d.task ? (ready ? `已归来，可领取 ${fmtNum(d.task.coins)} 灵石${d.task.seeds ? ` · 种子 ${d.task.seeds}` : ''}` : `外出 ${d.task.trips ?? 1} 趟 · ${fmtTime(d.task.readyAt - t)} 后归来`)
+          : d.tripsLeft > 0 ? `今日还可派 ${d.tripsLeft} 趟 · 每趟约 ${fmtNum(d.tripCoins ?? d.coins)} 灵石` : '今日 6 趟已派完', 256, y + 74, 440, 26, {textAlign: 'left', color: '#a9c0d6'}));
+      const left = d.tripsLeft ?? (d.dispatchedToday ? 0 : 1);
+      const why = left <= 0 ? '今日派遣次数已满' : e.seedsFull ? '种子已有 30 粒，暂不派遣' : S.spiritStones < (e.tripCost ?? e.dispatchCost) ? '灵石不足' : null;
+      const go = n => why ? toast(why) : run(async () => toast(await act('dispatch', {discipleId: d.id, trips: n})));
       if (ready) P.append(smallBtn('领 取', 730, y + 30, 220, () => run(async () => toast(await act('claimDispatch', {discipleId: d.id})))));
-      else if (!d.task) P.append(smallBtn(`派遣 ${fmtNum(e.dispatchCost)}`, 700, y + 30, 250, () => why ? toast(why) : run(async () => toast(await act('dispatch', {discipleId: d.id}))), !!why));
+      else if (!d.task) P.append(smallBtn('派 1 趟', 700, y + 4, 250, () => go(1), !!why),
+        ...(left > 1 ? [smallBtn(`连派 ${left} 趟`, 700, y + 70, 250, () => go(left), !!why)] : []));
     });
   },
 };

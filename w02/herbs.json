@@ -41,12 +41,12 @@
     {
       "key": "qiannian",
       "year": 1000,
-      "growthMultiplier": 1.5
+      "growthMultiplier": 2
     },
     {
       "key": "wannian",
       "year": 10000,
-      "growthMultiplier": 2
+      "growthMultiplier": 4
     }
   ],
   "harvestFate": {
@@ -134,5 +134,15 @@
       0.85
     ],
     "_note": "Claude 2026-12-01（Louis 要求照料随机出现）：每块灵田种下时，服务器按随机数决定干旱(浇水)、虫害(除虫)、缺肥(施肥)各在生长进度的哪个区间出现；出现后一直等到处理，处理照样加 quality.careBonus，不影响产量。区间是表现用暂定值，待 Muse 确认。"
-  }
+  },
+  "growthHoursByTier": [
+    0.25,
+    0.5,
+    1,
+    2,
+    4,
+    7,
+    12
+  ],
+  "_growthHoursByTier": "Louis 2026-12-01 决定（为了每次上线都有事做）：一段百年 15 分钟、一段万年 1 小时……七段万年 48 小时。覆盖 Muse growth_base_hours_by_band [4,6,10,16,24,36,48]。年份倍率同时改为 百年×1 / 千年×2 / 万年×4。灵草产出受种子供给限制（每粒仍收 10 株，养护费仍按每茬至少 1 天收），待 Muse 复核总产出。"
 }

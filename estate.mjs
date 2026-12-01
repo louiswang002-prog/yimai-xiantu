@@ -27,27 +27,40 @@ function disciple(state,id) {
   return member;
 }
 
-export function dispatch(state,id,now) {
+// 派遣（Louis 2026-12-01）：每趟 4 小时，每名弟子每天最多 6 趟；一天的总花费和总收获与原来"每天一次"完全相同，
+// 只是拆成 6 份：每趟约 1/6。可以一次连派多趟（比如一天只上线一次就连派 6 趟，24 小时后领满一整天的份）。
+// 拆份用累计取整：第 k 趟累计值 = round(总额 × k / 6)，每满 6 趟正好等于原来一天的值，不多也不少。
+export const TRIP_HOURS = 4, TRIPS_PER_DAY = 6;
+const share = (base, from, to) => Math.round(base * to / TRIPS_PER_DAY) - Math.round(base * from / TRIPS_PER_DAY);
+export function tripsLeft(member, now) {
+  const day = Math.floor(now / (24 * HOUR));
+  return TRIPS_PER_DAY - (member.tripDay?.day === day ? member.tripDay.used : 0);
+}
+export function dispatch(state,id,now,trips = 1) {
   const member = disciple(state,id);
   const day = Math.floor(now / (24 * HOUR));
-  if (member.task || day <= (member.dispatchDay ?? -1)) throw new Error('已派遣或待领取');
+  if (member.task) throw new Error('已派遣或待领取');
+  const left = tripsLeft(member, now);
+  if (!Number.isInteger(trips) || trips < 1 || trips > left) throw new Error(left ? `今天最多还能派 ${left} 趟` : '今日派遣次数已满');
   const seeds = Object.values(state.seeds);
   if (!seeds.every(q => Number.isSafeInteger(q) && q >= 0) || seeds.reduce((a,b)=>a+b,0) >= 30) {
     throw new Error('种子已足或库存异常');
   }
-  const scale = 4 ** Math.floor(state.realm / 3);
-  charge(state,100*scale);
+  const scale = 4 ** Math.floor(state.realm / 3), p = member.tripPhase ?? 0, q = p + trips;
+  charge(state,share(100*scale,p,q));
+  member.tripPhase = q % TRIPS_PER_DAY;
+  member.tripDay = {day, used:(member.tripDay?.day === day ? member.tripDay.used : 0) + trips};
   member.dispatchDay = day;
-  member.task = {readyAt:now+4*HOUR,coins:returnByTalent.get(member.talent)*scale};
+  member.task = {readyAt:now+trips*TRIP_HOURS*HOUR, trips, coins:share(returnByTalent.get(member.talent)*scale,p,q), seeds:share(2,p,q)};
 }
 
 export function claimDispatch(state,id,now) {
   const member = disciple(state,id);
   if (!member.task || now < member.task.readyAt) throw new Error('任务未完成或已领取');
-  const seeds = state.seeds[1] ?? 0;
-  if (!Number.isSafeInteger(seeds+2) || seeds < 0) throw new Error('种子库存异常');
+  const seeds = state.seeds[1] ?? 0, add = member.task.seeds ?? 2;   // 老存档的任务按原来的 2 粒
+  if (!Number.isSafeInteger(seeds+add) || seeds < 0) throw new Error('种子库存异常');
   creditIncome(state,member.task.coins,now);
-  state.seeds[1] = seeds+2;
+  state.seeds[1] = seeds+add;
   delete member.task;
 }
 
@@ -75,7 +88,8 @@ export function estatePanel(state,now) {
   const seedTotal = Object.values(state.seeds ?? {}).reduce((a,b)=>a+(Number.isSafeInteger(b) ? b : 0),0);
   return {...view, maxLevel:max, upgradeCost:level >= max ? null : 2000 * 3 ** (level-1),
     recruitCost:count >= view.capacity ? null : 1000*(count+1), recruitedToday:day <= (state.recruitDay ?? -1),
-    dispatchCost:100*scale, seedsFull:seedTotal >= 30,
+    dispatchCost:100*scale, tripCost:Math.round(100*scale/TRIPS_PER_DAY), tripHours:TRIP_HOURS, tripsPerDay:TRIPS_PER_DAY, seedsFull:seedTotal >= 30,
     disciples:Object.entries(roster).map(([id,m]) => ({id,talent:m.talent,coins:(returnByTalent.get(m.talent) ?? 0)*scale,
-      task:m.task ?? null, dispatchedToday:day <= (m.dispatchDay ?? -1)}))};
+      tripCoins:Math.round((returnByTalent.get(m.talent) ?? 0)*scale/TRIPS_PER_DAY), tripsLeft:tripsLeft(m,now),
+      task:m.task ?? null, dispatchedToday:tripsLeft(m,now) <= 0}))};
 }
