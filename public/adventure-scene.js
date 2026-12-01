@@ -13,7 +13,8 @@ export const ZONE_ART = {
 };
 export const tierBand = tier => tier >= 6 ? 'high' : tier >= 3 ? 'mid' : 'low';
 const COMMON_ART = {hero:'cultivator/cultivator.png', cloud:'cultivator/cloud.png', slash:'fx/slash.png', hit:'fx/hit.png', aura:'fx/aura.png',
-  fx0:'fx/fx_sword.webp', fx1:'fx/fx_thunder.webp', fx2:'fx/fx_fire.webp', fx3:'fx/fx_ice.webp'};
+  fx0:'fx/fx_sword.webp', fx1:'fx/fx_thunder.webp', fx2:'fx/fx_fire.webp', fx3:'fx/fx_ice.webp',
+  fx4:'fx/fx_dark.webp', fx5:'fx/fx_light.webp', fx6:'fx/fx_chaos.webp', fx7:'fx/fx_wind.webp'};
 
 export async function loadAdventureArt(base = 'assets/adventure/') {
   const load = async file => { const image = new Image(); image.src = base + file; await image.decode(); return image; };
@@ -133,7 +134,7 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
     if (!tierArt[t].ready) tierArt[t].ready = tierArt[t].list.every(i => i.complete && i.naturalWidth > 0);   // 没加载完先用旧怪物图顶上
     return tierArt[t].ready ? tierArt[t].list : null; };
   const BASIC = {skill: '基础剑诀', mult: 1.3, el: null};
-  const EL_FX = {金: 0, 风: 0, 光: 0, 雷: 1, 暗: 1, 混沌: 1, 火: 2, 冰: 3};
+  const EL_FX = {金: 0, 雷: 1, 火: 2, 冰: 3, 暗: 4, 光: 5, 混沌: 6, 风: 7};
   const EL_COLOR = {金: '#ffe9a0', 风: '#b6f7cf', 光: '#fff3b0', 雷: '#d9c2ff', 暗: '#c58cff', 混沌: '#ff9ad5', 火: '#ffb15a', 冰: '#a8dcff'};
   const MONSTER_NAMES = [['青狼', '獠牙野猪', '赤尾狐', '山野毒蜂群', '黑风熊王'], ['影豹', '铁甲蜥', '青鳞蛇', '尸蝠群', '碧眼蟒王'],
     ['骨狼', '石傀儡', '游魂', '蚀金蚁群', '遗迹守护者'], ['雷翼鹰', '玄龟', '云中鹤妖', '幻蝶群', '雷鹏王'], ['炎狮', '熔岩巨人', '冰魄狐', '火鸦群', '赤炎麒麟'],
@@ -154,7 +155,10 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
       if (kind === 0) centered(fxi, lerp(STAGE.heroX + 160, x, ease(a * 1.4)), y, {scale: .9, alpha: fade});
       else if (kind === 1) centered(fxi, x, y - 90, {scale: 1.05, alpha: a < .1 ? a * 10 : fade});
       else if (kind === 2) centered(fxi, x, y, {scale: lerp(.45, 1.05, ease(a * 1.6)), alpha: fade});
-      else centered(fxi, x, y + 60, {scale: .95, sx: 1.2, alpha: a < .15 ? a / .15 : fade});
+      else if (kind === 3) centered(fxi, x, y + 60, {scale: .95, sx: 1.2, alpha: a < .15 ? a / .15 : fade});
+      else if (kind === 5) centered(fxi, x, y - 110, {scale: 1.1, alpha: a < .1 ? a * 10 : fade});   // 光：从天而降的光柱
+      else if (kind === 7) centered(fxi, x, y - 40, {scale: lerp(.7, 1, ease(a * 2)), alpha: a < .15 ? a / .15 : fade});   // 风：龙卷
+      else centered(fxi, x, y, {scale: lerp(.4, 1.1, ease(a * 1.5)), rot: a * 2.5, alpha: fade});   // 暗 / 混沌：旋涡
       ctx.restore(); return; }
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     if (kind === 0) {   // 剑气：三道新月弧飞过
@@ -247,7 +251,7 @@ export function createAdventureScene(canvas, img, getRun, clock = () => Date.now
         const dmg = Math.round((run.atk ?? 50) * (sk ? sk.mult : 1) * (.9 + .2 * rnd(enc, swingN, 5)) * (crit ? 2 : 1));
         floats.push({kind: 'dmg', at: wall, str: (crit ? '暴击 ' : '') + dmg.toLocaleString(), crit, color: sk ? (EL_COLOR[sk.el] ?? '#9ff3ff') : crit ? '#ffd24a' : '#ffffff', dx: (rnd(enc, swingN, 6) - .5) * 120});
         if (sk) { floats.push({kind: 'skill', at: wall, n: EL_FX[sk.el] ?? 0, name: sk.skill, color: EL_COLOR[sk.el] ?? '#9ff3ff'});
-          log([{t: '施展', c: '#a9c0d6'}, {t: `【${sk.skill}】`, c: EL_COLOR[sk.el] ?? '#9ff3ff'}, {t: `→ ${mName} `, c: '#a9c0d6'}, {t: (crit ? '暴击 ' : '') + dmg.toLocaleString(), c: crit ? '#ffd24a' : '#fff'}]); }
+          log([{icon: sk.id ? 'gf_' + sk.id : null, c: ''}, {t: '施展', c: '#a9c0d6'}, {t: `【${sk.skill}】`, c: EL_COLOR[sk.el] ?? '#9ff3ff'}, {t: `→ ${mName} `, c: '#a9c0d6'}, {t: (crit ? '暴击 ' : '') + dmg.toLocaleString(), c: crit ? '#ffd24a' : '#fff'}]); }
         else if (crit) log([{t: '一剑暴击 ', c: '#a9c0d6'}, {t: `${mName} -${dmg.toLocaleString()}`, c: '#ffd24a'}]);
       }
     }

@@ -917,7 +917,8 @@ SCREENS.gongfa = {
     this.list.replaceChildren(div(0, 0, 10, rows.length * 160));
     if (!rows.length) this.list.append(text('还没有功法', 0, 200, 800, 38, {}, 't gold'), text('历练会掉功法残页，攒够 10 张就能合成', 0, 260, 800, 28, {color: '#a9c0d6'}));
     rows.forEach(({m, xp, max}, i) => { const y = i * 160, pct = Math.min(1, xp / max);
-      this.list.append(img('entry_gongfa', 0, y + 10, 120, 120 * ASP.entry_gongfa),
+      const gk = 'gf_' + (m.gongfa_id ?? m.id);
+      this.list.append(ART[gk] ? img(gk, 0, y + 6, 124, 124, {filter: 'drop-shadow(0 2px 6px rgba(0,0,0,.6))'}) : img('entry_gongfa', 0, y + 10, 120, 120 * ASP.entry_gongfa),
         text(m.name ?? '未知功法', 140, y + 14, 420, 38, {textAlign: 'left'}, 't gold'),
         text(`${m.quality ?? ''}品 · ${m.type ?? ''} · ${m.main_stat ?? ''}`, 140, y + 62, 420, 26, {textAlign: 'left', color: '#cfe0d0'}),
         div(140, y + 104, 620, 16, {background: 'rgba(0,0,0,.45)', borderRadius: '8px', border: '1px solid rgba(255,220,140,.4)'}),
@@ -945,7 +946,7 @@ const ATTACK_STATS = ['攻击', '暴击'];
 const guessEl = n => /火|炎|焚/.test(n) ? '火' : /雷|霄/.test(n) ? '雷' : /冰|寒/.test(n) ? '冰' : /剑|金|兵/.test(n) ? '金' : /幽|冥|魂|死/.test(n) ? '暗' : /光|明|照/.test(n) ? '光' : /混沌|开天|本源/.test(n) ? '混沌' : null;
 function combatStats() {
   const owned = Object.keys(S.ownedManuals ?? {}), rows = (CAT.manuals ?? []).filter(r => owned.includes(r.id) && ATTACK_STATS.includes(r.main_stat));
-  const skills = rows.map(r => ({gongfa: r.name, skill: r.skill?.skill_name ?? r.name, mult: r.skill?.mult ?? 1.3 + .3 * Math.max(0, Q_ORDER.indexOf(r.grade)), el: r.skill?.element_name ?? guessEl(r.name)}));
+  const skills = rows.map(r => ({id: r.gongfa_id ?? r.id, gongfa: r.name, skill: r.skill?.skill_name ?? r.name, mult: r.skill?.mult ?? 1.3 + .3 * Math.max(0, Q_ORDER.indexOf(r.grade)), el: r.skill?.element_name ?? guessEl(r.name)}));
   const crit = Math.min(.3, .12 + .03 * rows.filter(r => r.main_stat === '暴击').length);
   return {atk: S.realmAttributes?.attack ?? 50, crit, skills};
 }
@@ -990,7 +991,8 @@ SCREENS.adventure = {
     (this.logLines ??= []).push(parts); if (this.logLines.length > 30) this.logLines.shift();
     if (!this.logBox) return;
     const row = el('div', null, {fontSize: '26px', lineHeight: '40px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', animation: 'fadein .3s'});
-    for (const p of parts) row.append(el('span', null, {color: p.c, fontWeight: p.rare ? 700 : 400, textShadow: p.rare ? `0 0 8px ${p.c}` : 'none'}, p.t));
+    for (const p of parts) { if (p.icon && ART[p.icon]) { const ic = new Image(); ic.src = ART[p.icon].src; Object.assign(ic.style, {position: 'static', width: '34px', height: '34px', verticalAlign: '-8px', marginRight: '6px'}); row.append(ic); }
+      if (p.t) row.append(el('span', null, {color: p.c, fontWeight: p.rare ? 700 : 400, textShadow: p.rare ? `0 0 8px ${p.c}` : 'none'}, p.t)); }
     this.logBox.append(row); while (this.logBox.childElementCount > 8) this.logBox.firstChild.remove();
   },
   showRun(P, adv, kills, t) {

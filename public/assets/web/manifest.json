@@ -1026,5 +1026,149 @@
  "cal_灵草生长中": {
   "src": "assets/web/cal_灵草生长中.webp",
   "asp": 0.4371
+ },
+ "gf_GF-001": {
+  "src": "assets/web/gf/GF-001.webp",
+  "asp": 1.0
+ },
+ "gf_GF-007": {
+  "src": "assets/web/gf/GF-007.webp",
+  "asp": 1.0
+ },
+ "gf_GF-010": {
+  "src": "assets/web/gf/GF-010.webp",
+  "asp": 1.0
+ },
+ "gf_GF-013": {
+  "src": "assets/web/gf/GF-013.webp",
+  "asp": 1.0
+ },
+ "gf_GF-014": {
+  "src": "assets/web/gf/GF-014.webp",
+  "asp": 1.0
+ },
+ "gf_GF-016": {
+  "src": "assets/web/gf/GF-016.webp",
+  "asp": 1.0
+ },
+ "gf_GF-022": {
+  "src": "assets/web/gf/GF-022.webp",
+  "asp": 1.0
+ },
+ "gf_GF-027": {
+  "src": "assets/web/gf/GF-027.webp",
+  "asp": 1.0
+ },
+ "gf_GF-029": {
+  "src": "assets/web/gf/GF-029.webp",
+  "asp": 1.0
+ },
+ "gf_GF-031": {
+  "src": "assets/web/gf/GF-031.webp",
+  "asp": 1.0
+ },
+ "gf_GF-034": {
+  "src": "assets/web/gf/GF-034.webp",
+  "asp": 1.0
+ },
+ "gf_GF-036": {
+  "src": "assets/web/gf/GF-036.webp",
+  "asp": 1.0
+ },
+ "gf_GF-038": {
+  "src": "assets/web/gf/GF-038.webp",
+  "asp": 1.0
+ },
+ "gf_GF-039": {
+  "src": "assets/web/gf/GF-039.webp",
+  "asp": 1.0
+ },
+ "gf_GF-043": {
+  "src": "assets/web/gf/GF-043.webp",
+  "asp": 1.0
+ },
+ "gf_GF-045": {
+  "src": "assets/web/gf/GF-045.webp",
+  "asp": 1.0
+ },
+ "gf_GF-046": {
+  "src": "assets/web/gf/GF-046.webp",
+  "asp": 1.0
+ },
+ "gf_GF-049": {
+  "src": "assets/web/gf/GF-049.webp",
+  "asp": 1.0
+ },
+ "gf_GF-051": {
+  "src": "assets/web/gf/GF-051.webp",
+  "asp": 1.0
+ },
+ "gf_GF-052": {
+  "src": "assets/web/gf/GF-052.webp",
+  "asp": 1.0
+ },
+ "gf_GF-055": {
+  "src": "assets/web/gf/GF-055.webp",
+  "asp": 1.0
+ },
+ "gf_GF-056": {
+  "src": "assets/web/gf/GF-056.webp",
+  "asp": 1.0
+ },
+ "gf_GF-060": {
+  "src": "assets/web/gf/GF-060.webp",
+  "asp": 1.0
+ },
+ "gf_GF-068": {
+  "src": "assets/web/gf/GF-068.webp",
+  "asp": 1.0
+ },
+ "gf_GF-069": {
+  "src": "assets/web/gf/GF-069.webp",
+  "asp": 1.0
+ },
+ "gf_GF-071": {
+  "src": "assets/web/gf/GF-071.webp",
+  "asp": 1.0
+ },
+ "gf_GF-072": {
+  "src": "assets/web/gf/GF-072.webp",
+  "asp": 1.0
+ },
+ "gf_GF-073": {
+  "src": "assets/web/gf/GF-073.webp",
+  "asp": 1.0
+ },
+ "gf_GF-075": {
+  "src": "assets/web/gf/GF-075.webp",
+  "asp": 1.0
+ },
+ "gf_GF-077": {
+  "src": "assets/web/gf/GF-077.webp",
+  "asp": 1.0
+ },
+ "gf_GF-078": {
+  "src": "assets/web/gf/GF-078.webp",
+  "asp": 1.0
+ },
+ "gf_GF-080": {
+  "src": "assets/web/gf/GF-080.webp",
+  "asp": 1.0
+ },
+ "gf_GF-087": {
+  "src": "assets/web/gf/GF-087.webp",
+  "asp": 1.0
+ },
+ "gf_GF-089": {
+  "src": "assets/web/gf/GF-089.webp",
+  "asp": 1.0
+ },
+ "gf_GF-090": {
+  "src": "assets/web/gf/GF-090.webp",
+  "asp": 1.0
+ },
+ "gf_GF-092": {
+  "src": "assets/web/gf/GF-092.webp",
+  "asp": 1.0
  }
 }
