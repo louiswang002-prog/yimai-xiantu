@@ -7,6 +7,9 @@ import { loadCatalog, ring, ringView, wear, remove, addStack, enhance, recycle, 
 import { readJson } from './request.mjs';
 import { checkinView, claimCheckin } from './checkin.mjs';
 import { chatStore, cleanText } from './chat-service.mjs';
+import { learnRecipe, decomposeRecipe } from './recipe-scroll.mjs';
+import { alchemyConfig } from './alchemy-rules.mjs';
+import { DECOMPOSE_HOURS } from './recipe-scroll.mjs';
 import { hashPassword, sameText, checkSignup, newInviteCode, limiter, playerSummary } from './account-service.mjs';
 import { serverDay, dayStartMs, adventureConfig, runFee, adventureTerms } from './adventure-rules.mjs';
 import {advanceSession, disconnect, reminderView, setReminders, acknowledgeReminder,
@@ -115,7 +118,7 @@ const present = ({furnace, furnaceQueue, adventure, adventureQueue, ...state}, r
 // 品级色阶统一成 0 白 / 1 绿 / 2 蓝 / 3 紫 / 4 橙 / 5 赤 / 6 金（界面按这个上色）
 const HERB_Q = ['凡','灵','仙','神','道'], PILL_Q = {下品:1, 中品:2, 极品:4}, GF_Q = {凡:0,良:1,精:2,灵:3,玄:4,地:5,天:5,仙:6,神:6};
 const GEAR_Q = ['凡品','良品','精品','灵品','仙品'];
-export const snapshot = s => ({realm:s.realm ?? 0, herbs:{...(s.herbs ?? {})}, gear:new Set(Object.keys(s.ring?.gear ?? {})), recipes:new Set(s.unlockedRecipes ?? []),
+export const snapshot = s => ({realm:s.realm ?? 0, herbs:{...(s.herbs ?? {})}, gear:new Set(Object.keys(s.ring?.gear ?? {})), recipes:new Set([...(s.unlockedRecipes ?? []), ...Object.keys(s.recipeScrolls ?? {})]),
   pills:{...(s.pills ?? {})}, manuals:new Set(Object.keys(s.ownedManuals ?? {}))});
 // 门槛是展示用（待确认.md）：万年或神品以上灵草、灵品以上装备、任何丹方、极品或稀有丹药、灵品以上功法
 export function trophies(before, s, catalog) {
@@ -133,7 +136,7 @@ export function trophies(before, s, catalog) {
     const d = catalog.equipment.get(g.definitionId);
     out.push({what:`${GEAR_Q[g.grade]} ${d?.name ?? '法宝'}`, kind:'装备', q:g.grade});
   }
-  for (const rid of s.unlockedRecipes ?? []) {
+  for (const rid of new Set([...(s.unlockedRecipes ?? []), ...Object.keys(s.recipeScrolls ?? {})])) {
     if (before.recipes.has(rid)) continue;
     const r = catalog.recipes.get(rid); if (!r) continue;
     out.push({what:`${r.grade}丹方《${r.name}》`, kind:'丹方', q:Math.max(3, PILL_Q[r.grade] ?? 3)});
@@ -456,7 +459,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       }
       if (path === 'facilities' && method === 'GET') {
         return response({seedOffers:[...seedOffers.values()],maps:[...adventure.maps].map(([id,map])=>({id,zoneId:map.zoneId,tier:map.tier,
-          minRealm:map.minRealm,name:map.name,fee:runFee(map.tier,map.zoneId),stonesPerKill:adventureTerms(map.tier).stonesPerKill})),freeRuns:adventureConfig.freeRuns,herbPrices,herbSellDaily:30,zones:adventure.zones,manualPageId:manualRules?.pageId??null,seedChoice,epicPityKills:adventureConfig.epicPity?.kills ?? null});
+          minRealm:map.minRealm,name:map.name,fee:runFee(map.tier,map.zoneId),stonesPerKill:adventureTerms(map.tier).stonesPerKill})),freeRuns:adventureConfig.freeRuns,herbPrices,herbSellDaily:30,zones:adventure.zones,manualPageId:manualRules?.pageId??null,seedChoice,epicPityKills:adventureConfig.epicPity?.kills ?? null,furnaceBonusPerLevel:alchemyConfig.furnaceBonusPerLevelPercent,decomposeHours:DECOMPOSE_HOURS});
       }
       if (path==='reminders' && method==='GET') return response(reminderView(state,now));
       if (path === 'chat' && method === 'GET') {
@@ -547,6 +550,12 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         case 'claimFurnace':
           message = claimFurnace(state,now);
           trackFurnaceQueue(state);
+          break;
+        case 'learnRecipe':
+          message = shown(() => learnRecipe(state,catalog,recipeId));
+          break;
+        case 'decomposeRecipe':
+          message = shown(() => decomposeRecipe(state,catalog,recipeId,quantity ?? 1));
           break;
         case 'usePill':
           message = usePill(state,catalog,pillId,now);

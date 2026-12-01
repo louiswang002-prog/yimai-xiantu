@@ -166,7 +166,7 @@ const INFO = {
   adventure: ['历练', '出门打妖兽，赚灵石、装备、丹方、功法残页、强化石。',
     ['每个副本掉的东西侧重不同，卡片上写着"多出"什么', '攻击越高打得越快；打不过会战败，已打的照样结算', '离开、下线也会继续打，最多能排队两场'], '天地秘境每天只开一次，机缘最盛；稀有掉落出现时战斗记录会金光一闪。'],
   gongfa: ['功法', '修炼功法能全面提升属性。', ['历练掉功法残页，攒够 10 张合成一部随机功法', '功法会自己慢慢修炼，越修越强', '攻击类功法在历练中会被施展，修得更快'], '功法有凡、良、精、灵、玄、地、天、仙、神多个品级，越高越难得。'],
-  ring: ['储物戒', '你所有的东西都在这里：装备、材料、灵草、丹药、种子、丹方、功法。', ['点装备直接和身上的比一比，可换上或回收', '回收装备得洗练石，用来洗练词条'], '同一件装备，品阶越高词条越好，洗练能把词条洗到更高。'],
+  ring: ['储物戒', '你所有的东西都在这里：装备、材料、灵草、丹药、种子、丹方、功法。', ['点装备直接和身上的比一比，可换上或回收', '回收装备得洗练石，用来洗练词条', '历练掉的丹方先放这里，点「使用」才学会；学会后多余的可分解成炼丹进度，丹炉升级、成丹率更高'], '同一件装备，品阶越高词条越好，洗练能把词条洗到更高。'],
   profile: ['人物', '你的修士：四件装备、属性和战力。', ['强化等级跟着部位走，换新装备不浪费', '洗练可以重掷装备词条', '点储物戒里的装备可以直接对比'], '战力决定你能打多高段的历练。'],
 };
 function infoBadge(name) {
@@ -194,7 +194,7 @@ function openInfo([title, what, how, surprise]) {
 // 品级色阶（与服务端 trophies 一致）：0 白 / 1 绿 / 2 蓝 / 3 紫 / 4 橙 / 5 赤 / 6 金
 const QCOLOR = ['#e6e6e6', '#7be07b', '#6fb8ff', '#c78cff', '#ffad4a', '#ff6a5a', '#ffe066'];
 const qOfGrade = g => g ?? 0, qOfHerb = q => Math.max(0, ['凡', '灵', '仙', '神', '道'].indexOf(q));
-const qOfPill = g => ({下品: 1, 中品: 2, 上品: 2, 极品: 4}[g] ?? 5), qOfGf = q => ({凡: 0, 良: 1, 精: 2, 灵: 3, 玄: 4, 地: 5, 天: 5, 仙: 6, 神: 6}[q] ?? 0);
+const qOfPill = g => ({下品: 1, 中品: 2, 上品: 3, 极品: 4}[g] ?? 5), qOfGf = q => ({凡: 0, 良: 1, 精: 2, 灵: 3, 玄: 4, 地: 5, 天: 5, 仙: 6, 神: 6}[q] ?? 0);
 const qGlow = q => q >= 3 ? `0 0 10px ${QCOLOR[q]}` : 'none';
 const ticker = {queue: [], playing: false, seen: new Set(JSON.parse(localStorage.getItem('yimai-news') ?? '[]'))};
 function feedNews(list) {
@@ -770,6 +770,11 @@ const pillIcon = (effect, grade) => `pill_${effect ?? 'xp'}_${GRADE_N[grade] ?? 
 const pillOf = id => CAT.pills.find(p => p.id === id);
 const recipeOf = id => CAT.recipes.find(r => r.recipe_id === id || r.id === id);
 const iconOfRecipe = r => pillIcon(EFFECT_KEY[r?.effect_category] ?? KIND_KEY[pillOf(r?.pill_id)?.kind], r?.grade);
+// 丹方（卷轴）图标：按品级分色（下绿 / 中蓝 / 上紫 / 极橙），右下角是它炼出的丹；有 ChatGPT 正式图（recipe_<品级>）时优先用
+const RGRADE_N = {下品: 1, 中品: 2, 上品: 3, 极品: 4};
+const scrollIcon = r => { const g = RGRADE_N[r?.grade] ?? 1; if (ART['recipe_' + g]) return 'recipe_' + g;
+  const k = `rscroll_${EFFECT_KEY[r?.effect_category] ?? KIND_KEY[pillOf(r?.pill_id)?.kind] ?? 'xp'}_${g}`; return ART[k] ? k : iconOfRecipe(r); };
+const decomposeH = r => r ? (r.band + 1) * (FAC?.decomposeHours?.[r.grade] ?? 1) : 0;
 const iconOfPill = id => { const r = CAT.recipes.find(x => x.pill_id === id), p = pillOf(id); return r ? iconOfRecipe(r) : pillIcon(KIND_KEY[p?.kind], p?.grade); };
 SCREENS.alchemy = {
   seal: '丹房', back: 'home',
@@ -937,7 +942,7 @@ const seenSet = (k, all) => { try { const v = localStorage.getItem(k); if (v) re
   if (S) localStorage.setItem(k, JSON.stringify(all)); return new Set(all); } catch { return new Set(all); } };
 const recipeSeen = () => seenSet('yimai-recipe-seen', S?.unlockedRecipes ?? []);
 const gfSeen = () => seenSet('yimai-gf-seen', Object.keys(S?.ownedManuals ?? {}));
-const newRecipes = () => { const seen = recipeSeen(); return (S?.unlockedRecipes ?? []).filter(id => !seen.has(id)); };
+const newRecipes = () => { const own = new Set(S?.unlockedRecipes ?? []); return Object.keys(S?.recipeScrolls ?? {}).filter(id => S.recipeScrolls[id] > 0 && !own.has(id)); };
 const newGongfa = () => { const seen = gfSeen(); return Object.keys(S?.ownedManuals ?? {}).filter(id => !seen.has(id)); };
 const markSeen = (k, get, ids) => { try { const seen = get(); ids.forEach(id => seen.add(id)); localStorage.setItem(k, JSON.stringify([...seen])); } catch {} };
 const markRecipeSeen = ids => markSeen('yimai-recipe-seen', recipeSeen, ids), markGfSeen = ids => markSeen('yimai-gf-seen', gfSeen, ids);
@@ -961,10 +966,30 @@ function treasureCard(card) {
   next();
 }
 // 历练中掉了丹方
-const recipeDrop = ids => ids.forEach(id => { const r = recipeOf(id);
-  treasureCard({title: '获得丹方', from: '历练掉落 · 已放入储物戒「丹方」', icon: iconOfRecipe(r), name: r?.name ?? id, color: QCOLOR[qOfPill(r?.grade)] ?? '#c78cff',
-    sub: r ? `${r.band + 1}段 · ${r.grade} · ${r.effect_category}` : '', desc: shortEffect(pillOf(r?.pill_id)?.pill_effect) || '可在丹房开炉炼制',
-    go: ['去炼丹', () => show('alchemy')], seen: () => markRecipeSeen([id])}); });
+const recipeDrop = ids => ids.forEach(id => { const r = recipeOf(id), learned = (S.unlockedRecipes ?? []).includes(id);
+  treasureCard({title: learned ? '获得丹方（已学会）' : '获得丹方', from: '历练掉落 · 已放入储物戒「丹方」', icon: scrollIcon(r), name: r?.name ?? id, color: QCOLOR[qOfPill(r?.grade)] ?? '#c78cff',
+    sub: r ? `${r.band + 1}段 · ${r.grade} · ${r.effect_category}` : '',
+    desc: learned ? `这张已经会了，可在储物戒分解：炼丹进度 +${decomposeH(r)} 小时` : (shortEffect(pillOf(r?.pill_id)?.pill_effect) || '使用后收入丹方册，可开炉炼制'),
+    go: learned ? ['分 解', () => recipeAct('decomposeRecipe', id)] : ['使 用', () => recipeAct('learnRecipe', id)]}); });
+const recipeAct = (action, id, quantity) => run(async () => { const m = await act(action, {recipeId: id, ...(quantity ? {quantity} : {})}); toast(m);
+  if (action === 'learnRecipe') { const e = img('pill_burst', 355, 1000, 460, null, {mixBlendMode: 'screen', animation: 'fxpop 1.4s ease-out forwards', zIndex: 30}); stage.append(e); setTimeout(() => e.remove(), 1500); } });
+// 储物戒里点丹方：弹窗看详情，没学会的"使用"，已学会的"分解"（化成炼丹进度）
+function recipeSheet(id) {
+  const r = recipeOf(id), n = S.recipeScrolls?.[id] ?? 0, learned = (S.unlockedRecipes ?? []).includes(id), c = QCOLOR[qOfPill(r?.grade)] ?? '#c78cff';
+  const sh = sheet(420, 1340, r?.name ?? id, `丹方 · ${r ? r.band + 1 + '段 · ' + r.grade + ' · ' + r.effect_category : ''} · 储物戒里 ${n} 张`), b = sh.body;
+  b.append(div(330, 0, 300, 300, {borderRadius: '50%', background: `radial-gradient(circle, ${c}66, transparent 68%)`}), img(scrollIcon(r), 350, 10, 260, 260, {objectFit: 'contain'}),
+    text(learned ? '已学会' : '未参悟', 0, 280, 960, 40, {color: learned ? '#9fb3bd' : '#ffd27a', fontWeight: 700}),
+    text('炼成：' + (shortEffect(pillOf(r?.pill_id)?.pill_effect) || r?.name || ''), 60, 340, 840, 30, {color: '#cfe0d0', whiteSpace: 'normal', lineHeight: '42px', height: '90px'}));
+  const lvl = S.alchemy?.level ?? 1, hours = (S.furnaceMs ?? 0) / 3600e3, nextH = FURNACE_HOURS[lvl], per = FAC?.furnaceBonusPerLevel ?? 1;
+  const note = learned
+    ? `分解：每张化为炼丹进度 +${decomposeH(r)} 小时（按段位和品级，越高越多）。\n炼丹进度就是丹炉的累计炉时，攒够升丹炉等级，每级成丹率 +${per}%。现在丹炉 ${lvl} 级` + (nextH != null ? `，已累计 ${Math.floor(hours)} 小时，升 ${lvl + 1} 级要 ${nextH} 小时。` : '，已满级。')
+    : '使用：参悟这张丹方，收入丹方册，之后就能在丹房开炉炼制。\n学会以后再得到同样的丹方，可以在这里分解成炼丹进度。';
+  b.append(text(note, 60, 450, 840, 28, {color: '#a9c0d6', whiteSpace: 'pre-line', textAlign: 'left', lineHeight: '42px', height: '180px'}));
+  if (!learned) b.append(smallBtn('使 用', 300, 680, 360, () => { sh.close(); recipeAct('learnRecipe', id); }));
+  else { b.append(smallBtn('分解 1 张', 120, 680, 340, () => { sh.close(); recipeAct('decomposeRecipe', id); }));
+    if (n > 1) b.append(smallBtn(`全部分解 ×${n}`, 500, 680, 340, () => { sh.close(); recipeAct('decomposeRecipe', id, n); })); }
+  b.append(smallBtn('看丹方册', 300, 820, 360, () => { sh.close(); show('alchemy'); setTimeout(() => SCREENS.alchemy.openBook?.(), 200); }));
+}
 // 合成出了功法
 const gongfaDrop = id => { const m = gfOf(id) ?? {};
   treasureCard({title: '合成功法', from: '十张残页化为一部 · 已放入储物戒「功法」', icon: gfIconKey(id), name: m.name ?? '未知功法', color: QCOLOR[qOfGf(m.quality)] ?? '#fff',
@@ -994,10 +1019,10 @@ function chatBar() {
   if (!CHAT.on) return null;
   const b = tap(70, 2168, 1030, 62, () => openChat(), {background: 'linear-gradient(90deg, rgba(6,14,26,.25), rgba(6,14,26,.82) 8%, rgba(6,14,26,.82) 92%, rgba(6,14,26,.25))',
     borderRadius: '31px', border: '1px solid rgba(255,220,140,.35)', zIndex: 15, overflow: 'hidden'});
-  CHAT.bar = b; chatBarUpdate(); return b;
+  CHAT.bar = b; chatBarUpdate(true); return b;
 }
-function chatBarUpdate() {
-  const b = CHAT.bar; if (!b || !b.isConnected) return;
+function chatBarUpdate(force) {
+  const b = CHAT.bar; if (!b || (!force && !b.isConnected)) return;
   const m = CHAT.msgs.at(-1);
   b.replaceChildren(el('div', 'abs t', {left: '26px', top: '8px', height: '46px', lineHeight: '46px', fontSize: '28px', color: '#f3d58a', fontWeight: 700}, '世界'),
     el('div', 'abs', {left: '108px', top: '8px', width: '850px', height: '46px', lineHeight: '46px', fontSize: '30px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#e8e2d0'},
@@ -1007,7 +1032,7 @@ function chatBarUpdate() {
 }
 function shareDetail(sh) {
   const c = shareColor(sh), d = sheet(700, 760, shareTitle(sh), '道友炫耀'), b = d.body;
-  const icon = sh.kind === 'gear' ? gearIcon(sh.slot, sh.tier) : sh.kind === 'recipe' ? iconOfRecipe(recipeOf(sh.id)) : gfIconKey(sh.id);
+  const icon = sh.kind === 'gear' ? gearIcon(sh.slot, sh.tier) : sh.kind === 'recipe' ? scrollIcon(recipeOf(sh.id)) : gfIconKey(sh.id);
   const lines = sh.kind === 'gear' ? [...Object.entries(sh.stats ?? {}).filter(([k, v]) => STAT_NAME[k] && v).map(([k, v]) => `${STAT_NAME[k]} ${fmtStat(k, v)}`),
       sh.affixCap ? `词条 +${(sh.affix * 100).toFixed(1)}%` : null, `战力 ${fmtNum(Math.round(sh.power ?? 0))}`]
     : sh.kind === 'recipe' ? [`${sh.band + 1}段 · ${sh.grade} · ${sh.effect}`] : [`${sh.quality}品 · ${sh.type} · ${sh.stat}`, sh.skill ? `技能【${sh.skill}】` : null];
@@ -1017,7 +1042,7 @@ function shareDetail(sh) {
 function sharePicker(done) {
   const st = S.storage ?? {}, list = [
     ...(st.equipment ?? []).filter(e => e.slot).sort((a, b) => (b.power ?? 0) - (a.power ?? 0)).map(e => ({share: {kind: 'gear', id: e.id}, icon: gearIcon(e.slot, e.tier), name: e.name, c: QCOLOR[e.grade], sub: `${e.tier}阶${GRADE_NAME[e.grade]}${e.worn ? ' · 穿戴中' : ''}`})),
-    ...(S.unlockedRecipes ?? []).map(id => ({id, r: recipeOf(id)})).filter(x => x.r).sort((a, b) => b.r.band - a.r.band).map(({id, r}) => ({share: {kind: 'recipe', id}, icon: iconOfRecipe(r), name: r.name, c: QCOLOR[qOfPill(r.grade)], sub: `丹方 · ${r.grade}`})),
+    ...(S.unlockedRecipes ?? []).map(id => ({id, r: recipeOf(id)})).filter(x => x.r).sort((a, b) => b.r.band - a.r.band).map(({id, r}) => ({share: {kind: 'recipe', id}, icon: scrollIcon(r), name: r.name, c: QCOLOR[qOfPill(r.grade)], sub: `丹方 · ${r.grade}`})),
     ...Object.keys(S.ownedManuals ?? {}).map(id => ({id, m: gfOf(id) ?? {}})).map(({id, m}) => ({share: {kind: 'gongfa', id}, icon: gfIconKey(id), name: m.name ?? id, c: QCOLOR[qOfGf(m.quality)], sub: `功法 · ${m.quality ?? ''}品`}))];
   const sh = sheet(300, 1800, '炫耀', '挑一件发到世界频道，别人能点开看属性');
   if (!list.length) sh.body.append(text('储物戒里还没有能炫耀的东西', 0, 60, 960, 34, {color: '#a9c0d6'}));
@@ -1104,11 +1129,13 @@ SCREENS.ring = {
       return {key: id, n, name: p?.name ?? id, icon: iconOfPill(id), q: qOfPill(p?.grade), title: p?.name ?? id, sub: `${p?.grade ?? ''} · ${PILL_USE[p?.kind] ?? '仅供收藏'}`,
         desc: shortEffect(p?.pill_effect),
         go: use ? ['服 用', () => run(async () => { toast(await act('usePill', {pillId: id})); })] : p?.kind === 'breakthrough' ? ['去修炼', () => show('cultivate')] : null}; });
-    if (this.cat === 5) { const fresh = new Set(newRecipes());
-      return (S.unlockedRecipes ?? []).map(id => ({id, r: recipeOf(id)})).filter(x => x.r).sort((a, b) => fresh.has(b.id) - fresh.has(a.id) || b.r.band - a.r.band)
-        .map(({id, r}) => ({key: 'r' + id, n: 1, name: r.name, icon: iconOfRecipe(r), q: qOfPill(r.grade), recipe: id, tag: fresh.has(id) ? '新' : null, tagColor: '#ff6a5a',
-          title: r.name, sub: `丹方 · ${r.band + 1}段 · ${r.grade} · ${r.effect_category}`, desc: shortEffect(pillOf(r.pill_id)?.pill_effect) || '可在丹房开炉炼制',
-          go: ['去炼丹', () => show('alchemy')]})); }
+    if (this.cat === 5) { const own = new Set(S.unlockedRecipes ?? []);
+      return Object.entries(S.recipeScrolls ?? {}).filter(([, n]) => n > 0).map(([id, n]) => ({id, n, r: recipeOf(id)})).filter(x => x.r)
+        .sort((a, b) => own.has(a.id) - own.has(b.id) || b.r.band - a.r.band || qOfPill(b.r.grade) - qOfPill(a.r.grade))
+        .map(({id, n, r}) => ({key: 'r' + id, n, name: r.name, icon: scrollIcon(r), q: qOfPill(r.grade), recipe: id, tag: own.has(id) ? null : '新',
+          title: r.name, sub: `丹方 · ${r.band + 1}段 · ${r.grade} · ${own.has(id) ? '已学会，可分解' : '未参悟'}`,
+          desc: own.has(id) ? `分解每张炼丹进度 +${decomposeH(r)} 小时` : '点「使用」学会，收入丹方册',
+          open: () => recipeSheet(id), go: own.has(id) ? ['分 解', () => recipeSheet(id)] : ['使 用', () => recipeSheet(id)]})); }
     if (this.cat === 6) { const fresh = new Set(newGongfa());
       return Object.entries(S.ownedManuals ?? {}).map(([id, xp]) => ({id, xp, m: gfOf(id) ?? {}})).sort((a, b) => fresh.has(b.id) - fresh.has(a.id) || qOfGf(b.m.quality) - qOfGf(a.m.quality))
         .map(({id, xp, m}) => { const max = m.exp_table?.total_exp_to_max ?? m.maxXp ?? 1;
@@ -1143,14 +1170,14 @@ SCREENS.ring = {
     if (!this.sel || !items.some(x => x.key === this.sel)) this.sel = items[0]?.key ?? null;
     for (let i = 0; i < Math.max(16, Math.ceil(items.length / 4) * 4); i++) {
       const it = items[i], x = (i % 4) * (cs + gap), y = Math.floor(i / 4) * rh, sh = cs * ASP.item_slot;
-      const c = tap(x, y, cs, sh, () => { if (it) { this.sel = it.key; if (it.recipe) { markRecipeSeen([it.recipe]); this.key = ''; } if (it.gongfa) { markGfSeen([it.gongfa]); this.key = ''; } this.update(); if (it.gear) gearCompare(it.gear, () => { this.key = ''; this.update(); }); } });
+      const c = tap(x, y, cs, sh, () => { if (it) { this.sel = it.key; if (it.open) it.open(); if (it.gongfa) { markGfSeen([it.gongfa]); this.key = ''; } this.update(); if (it.gear) gearCompare(it.gear, () => { this.key = ''; this.update(); }); } });
       c.append(img('item_slot', 0, 0, cs, sh));
       if (it) {
         if (it.grade != null) c.append(img('frame_g' + (it.grade + 1), -6, -4, cs + 12, (cs + 12) * ASP['frame_g' + (it.grade + 1)]));
         else if (it.q >= 1) c.append(div(14, 12, cs - 28, sh - 26, {borderRadius: '22px', pointerEvents: 'none', boxShadow: `inset 0 0 18px ${QCOLOR[it.q]}, 0 0 ${it.q >= 3 ? 14 : 6}px ${QCOLOR[it.q]}`, border: `2px solid ${QCOLOR[it.q]}`, opacity: .85}));
         if (it.key === this.sel) c.append(img('item_slot_sel', -24, -12, cs + 48, (cs + 48) * ASP.item_slot_sel, {animation: 'pulse 2.4s ease-in-out infinite'}));
         c.append(img(it.icon, cs * .16, sh * .14, cs * .68, sh * .66, {objectFit: 'contain'}),
-          it.recipe || it.gongfa ? '' : text('×' + fmtNum(it.n), cs * .3, sh - 58, cs * .6, 28, {textAlign: 'right'}));
+          it.gongfa || (it.recipe && it.n < 2) ? '' : text('×' + fmtNum(it.n), cs * .3, sh - 58, cs * .6, 28, {textAlign: 'right'}));
         if (it.tag === '新') c.append(text('新', cs - 66, 6, 54, 54, {height: '54px', lineHeight: '54px', fontSize: '30px', fontWeight: 800, color: '#fff', borderRadius: '50%',
           background: 'radial-gradient(circle at 35% 30%, #ff8a6a, #c81e1e)', boxShadow: '0 0 14px #ff4a3a', animation: 'pulse 1.6s ease-in-out infinite'}));
         else if (it.tag) c.append(text(it.tag, 18, 20, 80, 24, {textAlign: 'left', color: it.tagColor}));
@@ -1161,7 +1188,7 @@ SCREENS.ring = {
     this.detail.replaceChildren(img('stat_frame', 0, 0, 960));
     if (!it) return this.detail.append(text(`还没有${this.CATS[this.cat]}`, 0, 120, 960, 36, {color: '#a9c0d6'}));
     this.detail.append(img(it.icon, 80, 80, 160, 160, {objectFit: 'contain'}),
-      text(it.recipe || it.gongfa ? it.title : `${it.title} ×${fmtNum(it.n)}`, 270, 82, 640, 42, {textAlign: 'left', ...(it.q != null ? {color: QCOLOR[it.q], fontWeight: 700} : {})}, it.q != null ? 't' : 't gold'),
+      text(it.gongfa ? it.title : `${it.title} ×${fmtNum(it.n)}`, 270, 82, 640, 42, {textAlign: 'left', ...(it.q != null ? {color: QCOLOR[it.q], fontWeight: 700} : {})}, it.q != null ? 't' : 't gold'),
       text(it.sub, 270, 138, 640, 28, {textAlign: 'left', color: '#cfe0d0'}),
       text(it.desc, 270, 176, it.go ? 400 : 620, 26, {textAlign: 'left', color: '#a9c0d6', whiteSpace: 'normal', lineHeight: '34px', height: '70px', overflow: 'hidden'}));
     if (it.go) this.detail.append(smallBtn(it.go[0], 690, 150, 220, it.go[1]));

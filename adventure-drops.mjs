@@ -7,17 +7,21 @@ const gradeCdf = config.gear.gradeWeights.reduce((list,weight)=>[...list,(list.a
 const pick = (list,random) => list[Math.floor(random()*list.length)];
 const hit = (chance,random) => chance > 0 && random() < chance;
 
+// 丹方掉落先进储物戒（state.recipeScrolls：丹方 id → 张数），玩家"使用"才学会；已学会的多余丹方可分解成炼丹进度（recipe-scroll.mjs）。
+// 掉落池仍只出"没学会、手里也没有"的；某段的池子空了（都有了），这一格掉落改出一张已有的（只能分解），不再落空。
 function recipePools(state,catalog,tier) {
-  const owned = new Set(state.unlockedRecipes ?? []);
+  const owned = new Set([...(state.unlockedRecipes ?? []), ...Object.keys(state.recipeScrolls ?? {}).filter(id => state.recipeScrolls[id] > 0)]);
   for (const run of [state.adventure, ...(state.adventureQueue ?? [])]) {
     for (const event of run?.events ?? []) for (const id of event.recipes ?? []) owned.add(id);
   }
-  const normal = [], epic = [];
+  const normal = [], epic = [], allNormal = [], allEpic = [];
   for (const recipe of catalog.recipes.values()) {
-    if (recipe.tier > tier || owned.has(recipe.id)) continue;
-    (catalog.pills.get(recipe.pillId)?.grade === '极品' ? epic : normal).push(recipe.id);
+    if (recipe.tier > tier) continue;
+    const isEpic = catalog.pills.get(recipe.pillId)?.grade === '极品';
+    (isEpic ? allEpic : allNormal).push(recipe.id);
+    if (!owned.has(recipe.id)) (isEpic ? epic : normal).push(recipe.id);
   }
-  return {normal,epic};
+  return {normal,epic,allNormal,allEpic};
 }
 
 export function rollLoot(state,catalog,plan,random) {
@@ -27,8 +31,9 @@ export function rollLoot(state,catalog,plan,random) {
   const fragmentTiers = config.fragments.tierStartBands.filter(start => start <= band).length;
   const missingPills = band >= config.dropOnlyPills.minBand ?
     config.dropOnlyPills.ids.filter(id => !(state.pills?.[id] > 0)) : [];
-  const take = (pool,chance) => {
-    if (!pool.length || !hit(chance,random)) return null;
+  const take = (pool,chance,all) => {
+    if (!pool.length) return all?.length && hit(chance,random) ? all[Math.floor(random()*all.length)] : null;   // 都有了：出一张重复的
+    if (!hit(chance,random)) return null;
     return pool.splice(Math.floor(random()*pool.length),1)[0];
   };
   for (let k = 0; k < plan.kills; k++) {
@@ -50,7 +55,7 @@ export function rollLoot(state,catalog,plan,random) {
       event.gear = {tier: random() < config.gear.sameTierChance ? band + 1 : Math.max(band,1),
         slot: pick(config.gear.slots,random), grade: gradeCdf.findIndex(limit => roll < limit)};
     }
-    const recipes = [take(pools.normal,zone.recipe * low),take(pools.epic,zone.epicRecipe * low)].filter(Boolean);
+    const recipes = [take(pools.normal,zone.recipe * low,pools.allNormal),take(pools.epic,zone.epicRecipe * low,pools.allEpic)].filter(Boolean);
     if (recipes.length) event.recipes = recipes;
     const pill = take(missingPills,config.dropOnlyPills.rate);
     if (pill) event.pill = pill;
@@ -63,7 +68,7 @@ export function rollLoot(state,catalog,plan,random) {
 export function grantLoot(state,catalog,run,kills,pageId,{from = 0, pity: doPity = true} = {}) {
   const result = {seeds:0,manualPages:0,enhanceStones:0,materials:0,fragments:[],recipes:[],equipment:[],pills:[]};
   const loot = state.loot ??= {};
-  const owned = new Set(state.unlockedRecipes ?? []);
+  const scrolls = state.recipeScrolls ??= {};
   const stone = catalog.equipmentMaterials?.enhancementStone;
   for (const event of run.events ?? []) {
     if (event.k < from) continue;
@@ -78,8 +83,8 @@ export function grantLoot(state,catalog,run,kills,pageId,{from = 0, pity: doPity
       result.fragments.push(event.fragment);
     }
     for (const id of event.recipes ?? []) {
-      if (owned.has(id)) continue;
-      owned.add(id);
+      if (!catalog.recipes.has(id)) continue;
+      scrolls[id] = (scrolls[id] ?? 0) + 1;   // 进储物戒，使用后才学会
       result.recipes.push(id);
     }
     if (event.pill) {
@@ -117,7 +122,6 @@ export function grantLoot(state,catalog,run,kills,pageId,{from = 0, pity: doPity
     loot.materials ??= {};
     loot.materials[run.tier] = (loot.materials[run.tier] ?? 0) + result.materials;
   }
-  if (result.recipes.length) state.unlockedRecipes = [...owned];
   // 极品丹方保底（Muse 第 10 批 P3，epicPity.kills）：本场没得极品丹方就累加实际击杀数，够数后从未得的同段及以下极品丹方里给一张并清零；
   // 本场得了任意极品丹方即清零；池空时不给，计数停在上限
   const pity = config.epicPity;
@@ -130,7 +134,7 @@ export function grantLoot(state,catalog,run,kills,pageId,{from = 0, pity: doPity
         const pool = recipePools(state,catalog,run.tier).epic;
         if (pool.length) {
           const id = pool[(run.serial ?? 0) % pool.length];
-          state.unlockedRecipes = [...(state.unlockedRecipes ?? []), id];
+          scrolls[id] = (scrolls[id] ?? 0) + 1;
           result.recipes.push(id);
           result.pity = id;
           count = 0;
