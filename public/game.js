@@ -136,13 +136,17 @@ SCREENS.home = {
       g.append(img(isl, 0, 0, w, w));
       if (name === '灵脉') g.append(img('vein_aura', cx - 90, cy - 250, 180, 262, {mixBlendMode: 'screen', animation: 'aura 3.2s ease-in-out infinite', transformOrigin: '50% 100%'}));
       if (bld) { const bw = w * bf, bh = bw * ASP[bld]; g.append(img(bld, cx - bw / 2, cy + w * .13 - bh, bw, bh)); }
-      // 岛名：墨云衬底 + 鎏金大字（有书法字图 cal_xx 时自动换成图）
-      const pw = 260, pyy = cy + w * (bld ? .1 : .12);
-      g.append(div(cx - 190, pyy - 34, 380, 150, {pointerEvents: 'none', borderRadius: '50%',
-        background: 'radial-gradient(ellipse at 50% 50%,rgba(4,12,26,.78),rgba(4,12,26,.45) 45%,rgba(4,12,26,0) 70%)'}));
+      // 岛名牌：小匾额（深青漆底 + 双层细金边 + 两侧菱形金饰），里面放书法字，字小而精
+      const pw = 210, plH = 78, pyy = cy + w * (bld ? .14 : .16), plX = cx - pw / 2;
+      const plate = div(plX, pyy, pw, plH, {pointerEvents: 'none', borderRadius: '10px',
+        background: 'linear-gradient(rgba(16,44,48,.92),rgba(6,20,26,.92))',
+        border: '2px solid #d9b46a', boxShadow: 'inset 0 0 0 4px rgba(6,20,26,.95),inset 0 0 0 5px rgba(217,180,106,.55),0 4px 12px rgba(0,0,0,.55),0 0 14px rgba(255,214,140,.25)'});
+      for (const side of [-1, 1]) plate.append(el('div', 'abs', {left: (side < 0 ? -11 : pw - 13) + 'px', top: plH / 2 - 13 + 'px', width: '20px', height: '20px', transform: 'rotate(45deg)',
+        background: 'linear-gradient(135deg,#fff0b8,#c9933c)', border: '2px solid #2a1606', boxShadow: '0 0 6px rgba(255,214,140,.6)'}));
       const cal = 'cal_' + name;
-      g.append(ART[cal] ? img(cal, cx - 130, pyy - 20, 260, 260 * ASP[cal], {filter: 'drop-shadow(0 0 10px rgba(255,214,140,.5))'})
-        : text(name, cx - 160, pyy - 6, 320, 64, {height: '84px', lineHeight: '84px', letterSpacing: '14px', textIndent: '14px'}, 'cal'));
+      if (ART[cal]) { const ch = 54, cw = Math.min(pw - 44, ch / ASP[cal]); plate.append(img(cal, (pw - cw) / 2 - 2, (plH - cw * ASP[cal]) / 2 - 2, cw, cw * ASP[cal])); }
+      else plate.append(text(name, 0, 14, pw, 40, {height: '50px', lineHeight: '50px', letterSpacing: '8px', textIndent: '8px'}, 'cal'));
+      g.append(plate);
       const dot = img('notify_dot', cx + pw / 2 - 26, pyy - 26, 50, 50, {animation: 'bob 1.6s ease-in-out infinite', display: 'none'});
       g.append(dot); this.dots[name] = dot; stage.append(g);
     }
