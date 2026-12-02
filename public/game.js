@@ -223,8 +223,9 @@ function playNews() {
 }
 
 const SCREENS = {};
-window.__yimai = {SCREENS, show: n => show(n), recipeDrop: ids => recipeDrop(ids), gongfaDrop: id => gongfaDrop(id), S: () => S};   // 调试 / 截图用
+window.__yimai = {SCREENS, show: n => show(n), recipeDrop: ids => recipeDrop(ids), gongfaDrop: id => gongfaDrop(id), S: () => S, get LIL() { return LIL; }};   // 调试 / 截图用
 function show(name) {
+  if (name !== 'adventure') lilianStop();   // 离开历练页就停掉 2.5D 画面的动画循环
   stage.replaceChildren(); clearInterval(show.timer);
   current = SCREENS[name]; current.build();
   const tab = {home: 0, field: 0, alchemy: 0, market: 0, build: 0, vein: 0, gate: 0, cultivate: 1, adventure: 2, gongfa: 3, profile: 4, ring: 4}[name];
@@ -1477,15 +1478,83 @@ SCREENS.gongfa = {
 // ======================================================================
 // 历练：上半是动画（adventure-scene.js，时间轴全由服务端推出），下半是选区 / 进行中 / 结算
 // ======================================================================
+// 2.5D 战斗画面（lilian/lilian.js，auto:false）：只播放。每只妖兽的剧本（技能、每一下伤害、暴击、血量、回击、掉落）
+// 都由服务器 GET adventure-script 给出；画面按服务器的击杀时间往前追，落后太多就跳到最新一只。加载失败时退回旧画面 adventure-scene.js。
 let advScene = null;
-const advCanvas = () => {
-  if (advScene) return advScene.canvas;
-  const canvas = el('canvas', 'abs', {left: '0px', top: '0px', width: '1170px', height: '780px'}); canvas.width = 1170; canvas.height = 780;
-  advScene = {canvas, ready: import('./adventure-scene.js').then(async m => {
+const LIL = {token: 0, L: null, logAt: 0};
+const loadLilian = () => window.Lilian ? Promise.resolve() : (loadLilian.p ??= new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'lilian/lilian.js';
+  sc.onload = ok; sc.onerror = () => { loadLilian.p = null; no(new Error('战斗画面加载失败')); }; document.head.append(sc); }));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const LQ = ['#e9eef2', '#4aa8ff', '#b36bff', '#ffc23d'];
+const advKillsNow = a => { const t = now(); return t >= a.endsAt ? a.plannedKills : Math.min(a.plannedKills, Math.floor(Math.max(0, t - a.startedAt) / a.killMs)); };
+// 离开历练页：停掉动画循环但保留实例（L.destroy 只停循环；回来用 L.resume 接着跑，不重建画布）
+function lilianStop() { LIL.token++; try { LIL.L?.destroy(); } catch {} }
+async function lilianStart(canvas) {
+  lilianStop(); const tok = LIL.token, alive = () => tok === LIL.token && canvas.isConnected;
+  if (LIL.L && LIL.canvas === canvas) { LIL.L.resume(); LIL.L.setStats({ring: ringCount()}); lilianLoop(LIL.L, alive); return; }
+  try {
+    await loadLilian(); if (!alive()) return;
+    const L = Lilian.create(canvas, {base: 'lilian/img/', auto: false, vehicle: 'cloud', hero: {name: S?.name ?? '修士', title: `${S?.realmName ?? ''}${LAYER[(S?.layer ?? 1) - 1] ?? ''}层`, hp: 1000, maxHp: 1000},
+      stage: S?.adventure ? `${S.adventure.zoneName} · ${S.adventure.tier}段` : '洞府外 · 待命',
+      onLoot: () => { try { LIL.L?.setStats({ring: ringCount()}); } catch {} } });   // 只更新画面里储物戒的数字；真正入库在服务器
+    LIL.L = L; LIL.canvas = canvas; canvas.style.visibility = 'hidden';
+    await L.ready; canvas.style.visibility = 'visible'; if (!alive()) return;   // 中途离开又回来：由回来那次的 resume 接管 L.setStats({ring: ringCount()});
+    lilianLoop(L, alive);
+    // 自动降画质：开头 4 秒测帧率，低于 40 帧就关掉 2.5D 景深 / 光效（README 里的 setFx(false)），手机上更顺
+    if (localStorage.getItem('yimai-lilian-fx') === '0') L.setFx(false);
+    else { let n = 0; const t0 = performance.now(), c = () => { if (!alive()) return; n++; if (performance.now() - t0 < 4000) requestAnimationFrame(c);
+      else if (n / 4 < 40) { L.setFx(false); LIL.lowFx = true; } }; requestAnimationFrame(c); }
+  } catch (e) { if (alive()) { advScene.error = e.message; oldScene(canvas); } }
+}
+async function lilianLoop(L, alive) {
+  let run = null, next = 0; const cache = new Map();
+  while (alive()) {
+    const adv = S?.adventure;
+    if (!adv) { if (run) { run = null; L.setStage('洞府外 · 待命'); L.setSpeed(1); } await sleep(1000); continue; }
+    if (run !== adv.startedAt) { run = adv.startedAt; cache.clear(); next = Math.max(0, advKillsNow(adv) - 1);
+      L.setStage(`${adv.zoneName} · ${adv.tier}段`); L.setStats({kills: next, stones: Math.round(next * adv.stonesPerKill), ring: ringCount()}); }
+    const have = advKillsNow(adv);
+    if (next >= have) { await sleep(500); continue; }
+    if (have - next > 3) { next = have - 1; L.setStats({kills: next, stones: Math.round(next * adv.stonesPerKill)}); }   // 落后太多：前面的只记数，直接演最新一只
+    L.setSpeed(have - next > 1 ? 1.6 : 1);
+    let sc = cache.get(next);
+    if (!sc) { let r; try { r = await req('adventure-script?from=' + next); } catch { await sleep(2000); continue; }
+      if (!alive()) return; if (!r.active || r.startedAt !== run) { await sleep(1000); continue; }
+      for (const x of r.scripts) cache.set(x.k, x); sc = cache.get(next); if (!sc) { await sleep(800); continue; } }
+    await playKill(L, sc, alive, have - next <= 1); cache.delete(next); next++;
+  }
+}
+async function playKill(L, sc, alive, live) {
+  const A = SCREENS.adventure, m = sc.monster;
+  L.setHero({name: S.name ?? '修士', title: `${S.realmName ?? ''}${LAYER[(S.layer ?? 1) - 1] ?? ''}层`, hp: sc.hero.hp, maxHp: sc.hero.maxHp});
+  A.pushLog([{t: `遭遇 ${m.name}`, c: '#e6d6a8'}, {t: ` · ${m.tier}段妖兽 · 血量 ${fmtNum(m.hp)}`, c: '#9fb3bd'}]);
+  await L.encounter(m); if (!alive()) return;
+  for (const r of sc.rounds) {
+    const dmg = r.hits.reduce((a, h) => a + h.dmg, 0), crit = r.hits.some(h => h.crit);
+    if (r.gongfa && Date.now() - LIL.logAt > 2500) { LIL.logAt = Date.now();
+      A.pushLog([{t: '施展', c: '#c9d6de'}, {t: `【${r.skill}】`, c: '#9ff3ff'}, {t: `→ ${m.name} `, c: '#c9d6de'}, {t: (crit ? '暴击 ' : '') + fmtNum(dmg), c: crit ? '#ffd24a' : '#fff'}]); }
+    await L.attack(r.skill, r.hits, r.monHp); if (!alive()) return;
+    if (r.counter?.dodge) { if (Date.now() - LIL.logAt > 2500) { LIL.logAt = Date.now(); A.pushLog([{t: `闪开了 ${m.name} 的扑击`, c: '#9ff3ff'}]); } }
+    else if (r.counter) { await L.hurt(r.counter); if (!alive()) return; }
+  }
+  A.pushLog([{t: `击败 ${m.name}`, c: '#e6d6a8'}, {t: ' 战利品 ', c: '#9fb3bd'}, {t: `灵石 +${sc.stones}`, c: '#bfe8ff'},
+    ...sc.drops.map(d => ({t: ' · ' + d.name, c: LQ[d.quality] ?? '#fff', rare: d.quality >= 2}))]);
+  if (live && sc.dropsRaw?.recipes?.length) recipeDrop(sc.dropsRaw.recipes);
+  await L.kill(sc.drops, sc.stones);
+}
+// 旧画面（加载 2.5D 失败时用）
+function oldScene(canvas) {
+  canvas.width = 1170; canvas.height = 780; canvas.style.height = '780px'; canvas.style.top = '-60px'; canvas.style.visibility = 'visible';
+  import('./adventure-scene.js').then(async m => {
     const art = await m.loadAdventureArt('assets/adventure/');
     m.createAdventureScene(canvas, art, () => current === SCREENS.adventure && S?.adventure ? {...m.runFromView(S.adventure), ...combatStats()} : null, now,
       {onLog: parts => SCREENS.adventure.pushLog(parts), recipeName: id => recipeOf(id)?.name, onRecipe: ids => recipeDrop(ids)});
-  }).catch(e => { advScene.error = e.message; })};
+  }).catch(() => {});
+}
+const advCanvas = () => {
+  if (advScene) return advScene.canvas;
+  const canvas = el('canvas', 'abs', {left: '0px', top: '0px', width: '1170px', height: '660px'});
+  advScene = {canvas};
   return canvas;
 };
 // 历练表现用的战斗数据：攻击取境界攻击；技能 = 已学的攻击类功法（主属性攻击/暴击），没有技能配置的按名字猜元素、按品级给倍率（只影响画面数字）
@@ -1515,10 +1584,11 @@ SCREENS.adventure = {
   seal: '历练', mode: 'start', tier: null, exitArm: false,
   build() {
     stage.append(img('bg_sky', 0, 0, W, H), mist(1500, 90, .3, 1));
-    const frame = div(0, 540, W, 780, {overflow: 'hidden', borderTop: '3px solid #c9a55a', borderBottom: '3px solid #c9a55a', boxShadow: '0 0 30px rgba(0,0,0,.6)', background: '#0b1a2c'});
+    const frame = div(0, 600, W, 660, {overflow: 'hidden', borderTop: '3px solid #c9a55a', borderBottom: '3px solid #c9a55a', boxShadow: '0 0 30px rgba(0,0,0,.6)', background: '#0b1a2c'});
     // 没在历练时，画面停在所选历练地的远景（far / mid / ground 三层叠起来）
-    this.preview = div(0, 0, W, 780); this.previewZone = '';
+    this.preview = div(0, 0, W, 660); this.previewZone = '';
     frame.append(this.preview, advCanvas()); stage.append(frame);
+    if (!advScene.error) lilianStart(advScene.canvas);
     this.idle = text('', 0, 880, W, 40, {color: '#cfe0d0'}); stage.append(this.idle);
     const box = xFrame(45, 1350, 1080, 870);
     this.panel = div(45, 1350, 1080, 870); stage.append(box, this.panel);
@@ -1532,7 +1602,7 @@ SCREENS.adventure = {
     const pz = run ? '' : (this.zone ?? 'mountain');
     if (pz !== this.previewZone) { this.previewZone = pz;
       this.preview.replaceChildren(...(pz ? ['far', 'mid', 'ground'].map(n => { const i = new Image(); i.src = `assets/adventure/bg/${pz}/${n}.png`;
-        Object.assign(i.style, {position: 'absolute', left: '0px', top: '0px', height: '780px', width: 'auto'}); return i; }) : [])); }
+        Object.assign(i.style, {position: 'absolute', left: '0px', top: '0px', height: '660px', width: 'auto'}); return i; }) : [])); }
     this.idle.style.display = 'none';
     const kills = run ? (t >= run.endsAt ? run.plannedKills : Math.min(run.plannedKills, Math.floor(Math.max(0, t - run.startedAt) / run.killMs))) : 0;
     // 每秒只改数字，不重建面板（重建会让记录框和按钮一闪一闪）

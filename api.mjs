@@ -8,6 +8,7 @@ import { readJson } from './request.mjs';
 import { checkinView, claimCheckin } from './checkin.mjs';
 import { chatStore, cleanText, canSpeak } from './chat-service.mjs';
 import { leaderboards, trackRank } from './leaderboard.mjs';
+import { adventureScript } from './lilian-script.mjs';
 import { learnRecipe, decomposeRecipe } from './recipe-scroll.mjs';
 import { alchemyConfig } from './alchemy-rules.mjs';
 import { DECOMPOSE_HOURS } from './recipe-scroll.mjs';
@@ -467,6 +468,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           minRealm:map.minRealm,name:map.name,fee:runFee(map.tier,map.zoneId),stonesPerKill:adventureTerms(map.tier).stonesPerKill})),freeRuns:adventureConfig.freeRuns,herbPrices,herbSellDaily:30,zones:adventure.zones,manualPageId:manualRules?.pageId??null,seedChoice,epicPityKills:adventureConfig.epicPity?.kills ?? null,furnaceBonusPerLevel:alchemyConfig.furnaceBonusPerLevelPercent,decomposeHours:DECOMPOSE_HOURS});
       }
       if (path==='reminders' && method==='GET') return response(reminderView(state,now));
+      if (path === 'adventure-script' && method === 'GET') return response(adventureScript(state, catalog, now, Number(new URL(request.url).searchParams.get('from'))));
       if (path === 'leaderboard' && method === 'GET') return response(await boards(new URL(request.url).searchParams.get('board') ?? 'realm', id, now));
       if (path === 'chat' && method === 'GET') {
         const set = await chat.settings(), mute = set.mutes[id]?.until > now ? set.mutes[id].until : 0;
