@@ -36,11 +36,24 @@ function today(state, now) {
   return state.adventureDay;
 }
 
+// 功法加成 gf（FINAL5 第九节）：攻、防 ×(1 + gf)，血 ×(1 + 1.5 × gf)；技能期望倍率另算（activeSkill）
 export function playerStats(state, catalog) {
   const base = realmAttributes(state.realm, state.layer);
-  const bonus = 1 + manualBonus(state);
+  const gf = manualBonus(state);
   const gear = equipmentBonuses(state, catalog);
-  return {attack:base.attack * bonus + gear.attack, defense:base.defense * bonus + gear.defense, evasion:gear.evasion, health:(base.health ?? 0) * bonus + (gear.health ?? 0)};
+  return {attack:base.attack * (1 + gf) + gear.attack, defense:base.defense * (1 + gf) + gear.defense, evasion:gear.evasion,
+    health:(base.health ?? 0) * (1 + 1.5 * gf) + (gear.health ?? 0), dmgMult:activeSkill(state, catalog)?.dmgMult ?? 1};
+}
+// 生效的主修技能：已学功法里带技能的（34 部主修），只取 rate × (mult − 1) 最大的那一个（FINAL5 第九节）
+export function activeSkill(state, catalog) {
+  let best = null;
+  for (const id of Object.keys(state.ownedManuals ?? {})) {
+    const m = catalog.manuals?.get(id), sk = m?.skill;
+    if (!sk || !(sk.rate > 0) || !(sk.mult > 1)) continue;
+    const v = sk.rate * (sk.mult - 1);
+    if (!best || v > best.v) best = {v, id, gongfa:m.name, name:sk.skill_name, mult:sk.mult, rate:sk.rate, el:sk.element_name ?? null, dmgMult:1 + v};
+  }
+  return best;
 }
 
 // 开场或排队都在这一步定局：校验、预扣入场费、按当时属性算本场击杀与时长、预掷掉落。

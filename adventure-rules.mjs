@@ -27,11 +27,13 @@ export function runFee(tier, zoneId) {
 
 // 与模拟 _kills_for_band 同式：每击伤害 = 攻击 − 妖兽防御（下限 10%）；每杀 = 赶路 120 秒 + 战斗时间；
 // 单杀战斗 > 300 秒判负（整场 0 杀）；承伤 g = 0.5 × 妖攻/(妖攻+玩家防御) × (1 − 闪避)，每杀回血 15%。
-export function combatOutcome(tier, {attack, defense, evasion = 0}) {
+// dmgMult：主修功法技能的期望倍率 1 + rate × (mult − 1)（FINAL5 第九节，只取最高的一个），乘在攻击上
+export function combatOutcome(tier, {attack, defense, evasion = 0, dmgMult = 1}) {
   const terms = adventureTerms(tier);
   if (!Number.isFinite(attack) || attack <= 0 || !Number.isFinite(defense) || defense < 0) throw new RangeError('玩家属性无效');
   const dodge = Math.min(1, Math.max(0, evasion));
-  const strike = Math.max(attack - terms.defense, .1 * attack);
+  const hit = attack * (Number.isFinite(dmgMult) && dmgMult > 0 ? dmgMult : 1);
+  const strike = Math.max(hit - terms.defense, .1 * hit);
   const combatSeconds = terms.health / strike;
   const killSeconds = config.travelSeconds + combatSeconds;
   if (combatSeconds > config.defeatCombatSeconds) {

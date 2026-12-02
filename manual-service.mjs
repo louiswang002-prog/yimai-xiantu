@@ -52,5 +52,5 @@ export function trainManuals(state,rules,elapsedMs,now=Date.now()) {
 export function manualBonus(state) {
   const values=Object.values(state.ownedManuals??{});
   const xp=values.reduce((total,value)=>total+(Number.isFinite(value)&&value>0 ? value : 0),0);
-  return .5*Math.min(values.length/92,xp/4233000);
+  return .5*Math.min(values.length/92,xp/4262000);   // FINAL5 第九节：分母 4,262,000（= 九档升满经验之和；旧 4,233,000 作废）
 }

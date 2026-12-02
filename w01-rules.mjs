@@ -2,7 +2,7 @@ import config from './w01/W-01_修炼配置.json' with {type:'json'};
 
 export const HOUR = 60 * 60 * 1000;
 const SECONDS_PER_HOUR = HOUR / 1000;
-const {realms,tuna,breakthrough,attributes,qi} = config;
+const {realms,tuna,breakthrough,attributes,qi,spirit_vein:vein} = config;
 export const realmNames = Object.freeze([...realms.names]);
 export const layersPerRealm = realms.layers_per_realm;
 export const sessionGraceMs = tuna.session_grace_ms;
@@ -45,10 +45,17 @@ export function rawRealmRequirement(realm) {
 export const realmRequirement = realm => rawRealmRequirement(realm) * tuna.gentle_b.need_scale;
 export const layerThreshold = (realm, layer) => layer * (realmRequirement(realm) / layersPerRealm);
 
-export function cultivationRate(realm) {
+// 灵脉（FINAL5 第三节，Louis 2026-12-01 定以总表为主）：等级上限 min(10, 大境 + 2)；升级费 1000 × 3^(等级 − 1)；
+// 吐纳倍率 g = 1 + 0.04 × (等级 − 1)，基础吐纳再除以"升满时的 g"做归一化——升满的人速度不变，没升满的人变慢。
+export const veinCap = realm => Math.min(10, realm + 2);
+export const veinUpgradeCost = level => vein.upgrade_cost.base * vein.upgrade_cost.multiplier ** (level - 1);
+export const veinTunaMult = level => 1 + vein.tuna_per_level * (level - 1);
+// 吐纳速度（每秒修为）。不传灵脉等级 = 按升满算（与旧口径相同，供只看境界基线的地方用）
+export function cultivationRate(realm, veinLevel = veinCap(realm)) {
   const rawRate = tuna.rate.share * rawRealmRequirement(realm) / realms.days[realm] /
     (tuna.rate.calibration_hours * SECONDS_PER_HOUR);
-  return rawRate * tuna.gentle_b.tuna_mult;
+  const lv = Math.max(1, Math.min(veinCap(realm), veinLevel | 0 || 1));
+  return rawRate * tuna.gentle_b.tuna_mult * veinTunaMult(lv) / veinTunaMult(veinCap(realm));
 }
 
 export function breakthroughRules(major, failures, pillCount) {

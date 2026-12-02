@@ -155,7 +155,7 @@ export function openFurnace(state, catalog, recipeId, requested, now, random) {
   state.firstFurnaceDone = true;
   queue.push({recipeId, pillId: pill.id, startedAt, readyAt: startedAt + durationMs, durationMs,
     successPercent: terms.successPercent, quantity: successful ? terms.yieldCount : 0,
-    dose: pill.kind === 'cultivation' ? cultivationRate(state.realm) * pillBreathingMs(pill.grade) / 1000 : null});
+    dose: pill.kind === 'cultivation' ? cultivationRate(state.realm, state.vein) * pillBreathingMs(pill.grade) / 1000 : null});
 }
 
 function deliver(state, batch) {

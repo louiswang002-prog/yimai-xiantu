@@ -130,7 +130,7 @@ export function equipmentBonuses(state,catalog) {
   return total;
 }
 
-export function enhance(state,catalog,id,random) {
+export function enhance(state,catalog,id,random,now = Date.now()) {
   const {definition} = equipment(state,catalog,id);
   const storage = ring(state);
   const {slot,tier} = definition;
@@ -140,9 +140,14 @@ export function enhance(state,catalog,id,random) {
   const terms = enhancementTerms(tier,Math.floor(state.realm / 3) + 1,level);
   const material = catalog.equipmentMaterials.enhancementStone;
   if (!material) throw new Error('强化石配置尚未导入');
+  // 每天最多强化 N 次（FINAL5 第八节；东八区 0 点重置，成功失败都算）
+  const perDay = catalog.equipmentMaterials.enhancePerDay, day = Math.floor((now + 8 * 3600000) / 86400000);
+  const used = state.enhanceDay?.day === day ? state.enhanceDay.count : 0;
+  if (perDay && used >= perDay) throw new Error(`今天已强化 ${perDay} 次，明天再来`);
   if (!Number.isSafeInteger(state.spiritStones) || state.spiritStones < terms.cost) throw new Error('灵石不足');
   addStack(state,catalog,material,-terms.stones);
   state.spiritStones -= terms.cost;
+  if (perDay) state.enhanceDay = {day, count:used + 1};
   const success = random() < terms.chance;
   storage.upgrade[slot] = success ? level + 1 : level >= 5 ? level - 1 : level;
   return success ? '强化成功' : '强化失败';
@@ -154,10 +159,12 @@ export function refine(state,catalog,id,now,random) {
   if (catalog.equipmentMaterials.affixCaps) {
     const cap = affixCap(catalog,entry.grade), material = catalog.equipmentMaterials.refiningStone;
     if (!(cap > 0)) throw new Error('凡品没有可洗练的词条');
+    // 洗练按 FINAL5：只有灵品、仙品能洗；每件每天 1 次（东八区 0 点重置）
+    const minGrade = catalog.equipmentMaterials.refineMinGrade ?? 0;
+    if (entry.grade < minGrade) throw new Error('只有灵品、仙品装备可以洗练');
     if (!material) throw new Error('洗练石配置尚未导入');
-    const day = Math.max(state.refinement?.day ?? 0,Math.floor(now/86400000));
-    const count = state.refinement?.day === day ? state.refinement.count : 0;
-    if (count >= 10) throw new Error('达到每日洗练上限');
+    const day = Math.floor((now + 8 * 3600000) / 86400000);
+    if (entry.refinedDay === day) throw new Error('这件装备今天已经洗练过了，明天再来');
     const cost = refineCost(catalog,definition.tier);
     if (cost === null) throw new Error('洗练费用取整口径待确认');
     if (!Number.isSafeInteger(state.spiritStones) || state.spiritStones < cost) throw new Error('灵石不足');
@@ -165,7 +172,7 @@ export function refine(state,catalog,id,now,random) {
     state.spiritStones -= cost;
     const before = affixRatio(entry);
     entry.affix = cap*(.5+.5*random());
-    state.refinement = {day,count:count+1};
+    entry.refinedDay = day;
     return `洗练完成：词条 ${(before*100).toFixed(1)}% → ${(entry.affix*100).toFixed(1)}%`;
   }
   const rules = definition.refineCaps;
@@ -227,7 +234,7 @@ export function ringView(state,catalog) {
     if (level >= cap) return {level, cap, blocked:definition.tier === currentTier ? '已强化到上限' : '非当前阶装备最多 +3'};
     const terms = enhancementTerms(definition.tier,Math.max(currentTier,definition.tier),level);
     return {level, cap, chance:terms.chance, stones:terms.stones, stonesHave:count(materials.enhancementStone), cost:terms.cost,
-      dropOnFail:level >= 5, blocked:debtBlocked ? '欠账尚未结清' : !materials.enhancementStone ? '强化石配置尚未导入' : null};
+      dropOnFail:level >= 5, perDay:catalog.equipmentMaterials.enhancePerDay ?? null, blocked:debtBlocked ? '欠账尚未结清' : !materials.enhancementStone ? '强化石配置尚未导入' : null};
   };
   return {
     stacks:Object.entries(storage.stacks).map(([id,quantity]) => ({id,quantity,name:catalog.items.get(id)?.name ?? id})),
@@ -250,6 +257,7 @@ export function ringView(state,catalog) {
       return {id,name:definition.name,slot:definition.slot,tier:definition.tier,grade:entry.grade,worn,
         stats, power:combatPower({attack:stats.attack ?? 0,defense:stats.defense ?? 0,health:stats.health ?? 0}),
         affix:affixRatio(entry), affixCap:cap, refineCost:cap > 0 ? refineCost(catalog,definition.tier) : null,
+        refinable:cap > 0 && entry.grade >= (materials.refineMinGrade ?? 0), refinedToday:entry.refinedDay === Math.floor((Date.now() + 8 * 3600000) / 86400000),
         wearable:definition.tier <= currentTier, downgrade:!!wornTier && definition.tier < wornTier, swapDebt, recycleYield};
     }),
     upgrade:{...storage.upgrade},

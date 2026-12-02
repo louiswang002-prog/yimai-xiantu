@@ -18,7 +18,7 @@ import {advanceSession, disconnect, reminderView, setReminders, acknowledgeRemin
   trackAdventureQueue, trackFurnaceQueue} from './offline-service.mjs';
 import {
   cultivationRate, breakthroughRules, breakthroughPillMax, recoverQi, qiCapacity, HOUR, qiRegenPerHour, breakthroughPillBonus,
-  layerThreshold, layersPerRealm, realmRequirement, realmNames, realmAttributes, combatPower,
+  layerThreshold, layersPerRealm, realmRequirement, realmNames, realmAttributes, combatPower, veinCap, veinUpgradeCost,
   offlineRate, offlineCapMs, sessionGraceMs,
 } from './w01-rules.mjs';
 import { createFarmRules, fieldBaseHours, fieldProgress, maxFieldPlots, unlockedPlots, seedChoice } from './farm-rules.mjs';
@@ -61,7 +61,7 @@ export function settle(s, now, manualRules) {
     const onlineBoost=Math.max(0,Math.min(boostedUntil,onlineUntil)-s.since);
     const offlineBoost=counted.reduce((t,[a,b])=>t+Math.max(0,Math.min(b,boostedUntil)-a),0);
     trainManuals(s,manualRules,online+offline*offlineRate+.5*(onlineBoost+offlineBoost*offlineRate),now);
-    s.xp += cultivationRate(s.realm) * (online + offline * offlineRate) / 1000;
+    s.xp += cultivationRate(s.realm, s.vein) * (online + offline * offlineRate) / 1000;
   }
   s.since = now;
 }
@@ -90,10 +90,10 @@ export function attempt(s, random = roll, pillCount = 0, consume = () => {}) {
 }
 export function upgradeVein(state) {
   const level = state.vein;
-  if (!Number.isInteger(level) || level < 1 || level >= Math.min(10,state.realm + 2)) {
+  if (!Number.isInteger(level) || level < 1 || level >= veinCap(state.realm)) {
     throw fail('灵脉已达当前境界上限');
   }
-  const cost = 1000 * 2 ** (level - 1);
+  const cost = veinUpgradeCost(level);
   if (!Number.isSafeInteger(state.spiritStones) || state.spiritStones < cost) {
     throw fail('灵石不足或余额未接入');
   }
@@ -106,10 +106,10 @@ const present = ({furnace, furnaceQueue, adventure, adventureQueue, ...state}, r
   estatePanel:estatePanel(state,now),
   veinPanel:{level:state.vein, maxLevel:Math.min(10,state.realm+2), qiMax:qiCapacity(state.vein),
     nextQiMax:state.vein < Math.min(10,state.realm+2) ? qiCapacity(state.vein+1) : null,
-    upgradeCost:state.vein < Math.min(10,state.realm+2) ? 1000 * 2 ** (state.vein - 1) : null},
+    upgradeCost:state.vein < veinCap(state.realm) ? veinUpgradeCost(state.vein) : null},
   realmName: realmNames[state.realm], realmAttributes:realmAttributes(state.realm,state.layer),
   // 修炼页要的实时数字：吐纳每秒修为、离线倍率、灵气每小时恢复、下一次突破的成功率与消耗（全部来自 W-01 配置）
-  cultivation:{xpRate:cultivationRate(state.realm), offlineRate, qiPerHour:qiRegenPerHour(state.vein),
+  cultivation:{xpRate:cultivationRate(state.realm, state.vein), xpRateMax:cultivationRate(state.realm), offlineRate, qiPerHour:qiRegenPerHour(state.vein),
     next:{major:state.layer===layersPerRealm, ...breakthroughRules(state.layer===layersPerRealm, state.failures, 0),
       pillBonus:breakthroughPillBonus, pillMax:breakthroughPillMax, failures:state.failures,
       withPills:state.layer===layersPerRealm ? Array.from({length:breakthroughPillMax},(_,i)=>breakthroughRules(true,state.failures,i+1).chance) : []}},
@@ -613,7 +613,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           message = sellHerbs(state,{herb,year,quality,quantity},now);
           break;
         case 'enhance':
-          message = shown(() => enhance(state,catalog,equipmentId,random));
+          message = shown(() => enhance(state,catalog,equipmentId,random,now));
           break;
         case 'refine':
           message = shown(() => refine(state,catalog,equipmentId,now,random));

@@ -212,5 +212,17 @@
   "qi": {
     "capacity_per_level": 2000,
     "recovery_per_level_per_hour": 120
+  },
+  "spirit_vein": {
+    "source": "FINAL5 数值总表第三节（Louis 2026-12-01：灵脉以总表为主）",
+    "level_cap": "min(10, 大境序号 + 2)",
+    "upgrade_cost": {
+      "base": 1000,
+      "multiplier": 3,
+      "formula": "1000 × 3^(当前等级 − 1)"
+    },
+    "tuna_per_level": 0.04,
+    "tuna_formula": "g = 1 + 0.04 × (灵脉等级 − 1)，作用于基础吐纳与丹药折合吐纳（机缘顿悟代码里尚无）",
+    "normalize": "基础吐纳 ÷ (1 + 0.04 × (等级上限 − 1))：升满的人速度不变，没升满的人变慢"
   }
 }

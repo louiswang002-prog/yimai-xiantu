@@ -44,7 +44,8 @@ export function rollLoot(state,catalog,plan,random) {
       if (seeds) event.seeds = seeds;
     }
     if (hit(zone.page * config.pageMult * low,random)) event.pages = 1;
-    if (hit(zone.enhanceStone * low,random)) event.enhanceStones = Math.floor(config.enhanceStonesPerDrop) + (random() < config.enhanceStonesPerDrop % 1 ? 1 : 0);
+    // 强化石按段打折（FINAL5：1 / 1 / 1 / 0.6 / 0.3 / 0.15 / 0.1），每次掉的块数不变
+    if (hit(zone.enhanceStone * low * (config.enhanceStoneBandMult?.[band] ?? 1),random)) event.enhanceStones = Math.floor(config.enhanceStonesPerDrop) + (random() < config.enhanceStonesPerDrop % 1 ? 1 : 0);
     if (hit(zone.material,random)) event.materials = 1;
     if (fragmentTiers && hit(config.fragments.rate * zone.fragmentMult * low,random)) {
       event.fragment = [Math.floor(random()*fragmentTiers),Math.floor(random()*config.fragments.manualsPerTier),

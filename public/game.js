@@ -158,7 +158,7 @@ const INFO = {
     ['丹方开局送几张，更多的靠历练掉落', '灵草年份和品质越好，炼出的丹越好', '丹炉用得越久等级越高'], '有些丹方极为稀有，只在高段历练里偶然掉落；打得够多，总会遇上一张。'],
   market: ['坊市', '买种子、卖灵草的地方。', ['货架上的种子每天限购', '每天前若干株灵草原价收购，之后只给一成价'], '把万年、高品质的灵草留着炼丹，往往比卖掉更划算。'],
   build: ['营造', '扩建洞府。每扩一级，多一座建筑，门庭也能多收弟子。', ['扩建花灵石，越往上越贵', '能扩到多高取决于你的境界'], '建筑一座座亮起来，洞府会越来越气派。'],
-  vein: ['灵脉', '洞府地下的灵脉，决定你能存多少灵气、回得多快。', ['突破境界要消耗灵气', '灵脉等级越高，灵气上限越高、恢复越快', '灵脉等级受境界限制'], '灵气不够时别硬等，先把灵脉升上去。'],
+  vein: ['灵脉', '洞府地下的灵脉，决定你能存多少灵气、回得多快。', ['突破境界要消耗灵气', '灵脉等级越高，灵气上限越高、恢复越快', '每升一级吐纳 +4%：没升满的修炼会慢一些', '灵脉等级受境界限制（大境界 + 2，最多 10 级）'], '灵气不够时别硬等，先把灵脉升上去。'],
   gate: ['门庭', '收弟子、派弟子外出办事，带回灵石和种子。', ['每天可招募一名弟子，资质随机', '每趟 4 小时，一趟一趟派；弟子歇得越久，下一趟带回越多（最多 3 份），每天合计 6 份', '资质越好，带回的越多'],
     '资质从凡骨、灵根、地灵根到天灵根，天灵根可遇不可求。'],
   cultivate: ['修炼', '吐纳不停，修为自己会涨；修为够了就能突破，层数、境界越来越高。',
@@ -1408,17 +1408,18 @@ SCREENS.profile = {
     if (worn) {
       gearRow(worn, y); y += 180;
       // 强化
-      const eb = enh.blocked || (enh.stonesHave < enh.stones ? '强化石不足' : S.spiritStones < enh.cost ? '灵石不足' : null);
+      const eDay = Math.floor((now() + 8 * 3600e3) / 864e5), eLeft = enh.perDay ? enh.perDay - (S.enhanceDay?.day === eDay ? S.enhanceDay.count : 0) : null;
+      const eb = enh.blocked || (eLeft != null && eLeft <= 0 ? `今天已强化 ${enh.perDay} 次，明天再来` : enh.stonesHave < enh.stones ? '强化石不足' : S.spiritStones < enh.cost ? '灵石不足' : null);
       sh.body.append(text(enh.chance == null ? (enh.blocked ?? '') : `强化 +${enh.level} → +${enh.level + 1} · 成功率 ${Math.round(enh.chance * 100)}% · 强化石 ${enh.stonesHave}/${enh.stones} · 灵石 ${fmtNum(enh.cost)}`,
         0, y, 960, 28, {textAlign: 'left', whiteSpace: 'normal'}),
-        text(enh.dropOnFail ? '这一级失败会掉 1 级' : '这一级失败不掉级', 0, y + 40, 600, 24, {textAlign: 'left', color: enh.dropOnFail ? '#ff9a7a' : '#a9c0d6'}),
+        text((enh.dropOnFail ? '这一级失败会掉 1 级' : '这一级失败不掉级') + (eLeft != null ? ` · 今日还可强化 ${Math.max(0, eLeft)} 次` : ''), 0, y + 40, 640, 24, {textAlign: 'left', color: enh.dropOnFail ? '#ff9a7a' : '#a9c0d6'}),
         smallBtn('强 化', 700, y + 10, 240, () => (eb || enh.chance == null) ? toast(eb || enh.blocked || '暂不能强化') : run(async () => { const msg = await act('enhance', {equipmentId: worn.id}); toast(msg); fxBurst(/成功/.test(msg) ? 'fx_enhance' : 'fx_enhance_fail'); reopen(); }), !!eb || enh.chance == null));
       y += 110;
       // 洗练
-      const rb = debt ? '欠账' : !worn.affixCap ? '凡品' : (st.refineToday ?? 0) >= (st.refineDailyMax ?? 10) ? '已满' : null;
-      sh.body.append(text(worn.affixCap ? `洗练：词条重掷为上限的 50%–100% · 洗练石 1 · 灵石 ${fmtNum(worn.refineCost ?? 0)} · 今日 ${st.refineToday ?? 0}/${st.refineDailyMax ?? 10}` : '洗练：凡品没有词条',
+      const rb = debt ? '欠账' : !worn.affixCap ? '凡品' : worn.refinable === false ? '品级' : worn.refinedToday ? '已满' : null;
+      sh.body.append(text(!worn.affixCap ? '洗练：凡品没有词条' : worn.refinable === false ? '洗练：只有灵品、仙品装备可以洗练' : `洗练：词条重掷为上限的 50%–100% · 洗练石 1 · 灵石 ${fmtNum(worn.refineCost ?? 0)} · 每件每天 1 次${worn.refinedToday ? '（今天已洗）' : ''}`,
         0, y, 680, 28, {textAlign: 'left', whiteSpace: 'normal', lineHeight: '36px'}),
-        smallBtn('洗 练', 700, y + 4, 240, () => rb ? toast({欠账: '欠账尚未结清', 凡品: '凡品没有词条', 已满: '今天洗练次数已用完'}[rb]) : run(async () => { toast(await act('refine', {equipmentId: worn.id})); reopen(); }), !!rb));
+        smallBtn('洗 练', 700, y + 4, 240, () => rb ? toast({欠账: '欠账尚未结清', 凡品: '凡品没有词条', 品级: '只有灵品、仙品装备可以洗练', 已满: '这件装备今天已经洗练过了'}[rb]) : run(async () => { toast(await act('refine', {equipmentId: worn.id})); reopen(); }), !!rb));
       y += 120;
     }
     sh.body.append(text(cands.length ? '储物戒里可换的' : '储物戒里没有其他' + name, 0, y, 960, 32, {}, 't gold')); y += 60;
@@ -1529,13 +1530,15 @@ async function playKill(L, sc, alive, live) {
   L.setHero({name: S.name ?? '修士', title: `${S.realmName ?? ''}${LAYER[(S.layer ?? 1) - 1] ?? ''}层`, hp: sc.hero.hp, maxHp: sc.hero.maxHp});
   A.pushLog([{t: `遭遇 ${m.name}`, c: '#e6d6a8'}, {t: ` · ${m.tier}段妖兽 · 血量 ${fmtNum(m.hp)}`, c: '#9fb3bd'}]);
   await L.encounter(m); if (!alive()) return;
-  for (const r of sc.rounds) {
-    const dmg = r.hits.reduce((a, h) => a + h.dmg, 0), crit = r.hits.some(h => h.crit);
-    if (r.gongfa && Date.now() - LIL.logAt > 2500) { LIL.logAt = Date.now();
-      A.pushLog([{t: '施展', c: '#c9d6de'}, {t: `【${r.skill}】`, c: '#9ff3ff'}, {t: `→ ${m.name} `, c: '#c9d6de'}, {t: (crit ? '暴击 ' : '') + fmtNum(dmg), c: crit ? '#ffd24a' : '#fff'}]); }
-    await L.attack(r.skill, r.hits, r.monHp); if (!alive()) return;
-    if (r.counter?.dodge) { if (Date.now() - LIL.logAt > 2500) { LIL.logAt = Date.now(); A.pushLog([{t: `闪开了 ${m.name} 的扑击`, c: '#9ff3ff'}]); } }
-    else if (r.counter) { await L.hurt(r.counter); if (!alive()) return; }
+  for (const x of sc.steps ?? []) {
+    if (x.type === 'attack') {
+      const dmg = x.hits.reduce((a, h) => a + h.dmg, 0), crit = x.hits.some(h => h.crit);
+      if (x.gongfa && Date.now() - LIL.logAt > 2500) { LIL.logAt = Date.now();
+        A.pushLog([{t: '施展', c: '#c9d6de'}, {t: `【${x.skillName ?? x.skill}】`, c: '#9ff3ff'}, {t: `→ ${m.name} `, c: '#c9d6de'}, {t: (crit ? '暴击 ' : '') + fmtNum(dmg), c: crit ? '#ffd24a' : '#fff'}]); }
+      await L.attack(x.skill, x.hits, x.monHp);
+    } else if (x.type === 'hurt') await L.hurt(x);
+    else if (x.type === 'dodge' && Date.now() - LIL.logAt > 2500) { LIL.logAt = Date.now(); A.pushLog([{t: `闪开了 ${m.name} 的扑击`, c: '#9ff3ff'}]); }
+    if (!alive()) return;
   }
   A.pushLog([{t: `击败 ${m.name}`, c: '#e6d6a8'}, {t: ' 战利品 ', c: '#9fb3bd'}, {t: `灵石 +${sc.stones}`, c: '#bfe8ff'},
     ...sc.drops.map(d => ({t: ' · ' + d.name, c: LQ[d.quality] ?? '#fff', rare: d.quality >= 2}))]);
@@ -1768,13 +1771,13 @@ SCREENS.vein = {
     const P = this.panel; P.replaceChildren();
     const pct = Math.min(1, (S.qi ?? 0) / (v.qiMax || 1));
     P.append(text(`灵脉 ${v.level ?? 1} 级`, 0, 74, 1080, 46, {}, 't gold'),
-      text('灵脉决定灵气容量；突破境界要消耗灵气，灵气会随时间恢复', 0, 140, 1080, 26, {color: '#a9c0d6'}),
+      text(`灵脉决定灵气容量和吐纳速度：每级吐纳 +4%，现在 ×${(1 + .04 * ((v.level ?? 1) - 1)).toFixed(2)}${S.cultivation?.xpRateMax ? `（本境界升满的 ${Math.round(100 * S.cultivation.xpRate / S.cultivation.xpRateMax)}%）` : ''}`, 0, 140, 1080, 26, {color: '#a9c0d6'}),
       text(`灵气 ${fmtNum(S.qi ?? 0)} / ${fmtNum(v.qiMax ?? 0)}`, 0, 230, 1080, 34, {}, 't gold'),
       img('bar_qi_frame', 190, 270, 700),
       div(270, 352, 540, 40, {background: 'rgba(0,0,0,.35)', borderRadius: '20px'}),
       div(270, 352, 540 * pct, 40, {background: 'linear-gradient(90deg,#2fa8b4,#9ff0e8)', borderRadius: '20px', boxShadow: '0 0 18px rgba(120,240,220,.6)'}));
     const cost = v.upgradeCost;
-    P.append(text(cost == null ? '已达当前境界上限，突破大境后可继续升级' : `升到 ${v.level + 1} 级：灵气上限 ${fmtNum(v.qiMax)} → ${fmtNum(v.nextQiMax)} · 需 ${fmtNum(cost)} 灵石`, 0, 520, 1080, 30, {color: '#cfe0d0'}),
+    P.append(text(cost == null ? '已达当前境界上限，突破大境后可继续升级' : `升到 ${v.level + 1} 级：灵气上限 ${fmtNum(v.qiMax)} → ${fmtNum(v.nextQiMax)} · 吐纳 +4% · 需 ${fmtNum(cost)} 灵石`, 0, 520, 1080, 30, {color: '#cfe0d0'}),
       smallBtn('升 级', 390, 590, 300, () => cost == null ? toast('已达当前境界上限') : S.spiritStones < cost ? toast('灵石不足') : run(async () => { toast(await act('upgradeVein')); fxBurst('fx_upgrade'); }), cost == null || S.spiritStones < cost));
   },
 };

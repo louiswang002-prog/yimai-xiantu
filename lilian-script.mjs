@@ -4,7 +4,7 @@
 // - 同一场同一只怪，任何时候算出来都一样（按场次编号和击杀序号做确定性随机，不动存档里的随机数）。
 // - 总伤害 = 妖兽显示血量；回击按开场时算好的承伤（hero.gross / evasion），与战败判定同式。
 // - 掉落就是开场时预掷好的 run.events，只发已经打完的那几只（不剧透）。
-import {adventureView} from './adventure-service.mjs';
+import {adventureView, activeSkill} from './adventure-service.mjs';
 
 // lilian.js 里 SKILLS 表每个技能打几下（lilian-script.test.mjs 会对照 lilian.js 校验，改技能表时两边一起改）
 export const LILIAN_HITS = {基础剑诀:1, 青莲剑气:2, 烈焰剑诀:2, 离火术:1, 寒冰锥:3, 御剑术:2, 青冥旋风:4, 震天波:1, 九天雷引:1, 紫霄神雷:3, 万剑归宗:9};
@@ -24,18 +24,20 @@ const toLilianQ = g => [0, 1, 1, 2, 3][g] ?? 3;   // 我们五档 → 画面四�
 // 确定性随机：同场同怪同一处，永远同一个数
 const rnd = (a, b, c) => { let h = (a * 73856093) ^ (b * 19349663) ^ (c * 83492791); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
-// 能在画面里施展的功法：已学会、主属性是攻击或暴击
-export function heroSkills(state, catalog) {
-  const rows = Object.keys(state.ownedManuals ?? {}).map(id => catalog.manuals.get(id)).filter(m => m && ['攻击', '暴击'].includes(m.main_stat));
-  const skills = rows.map(m => { const el = m.skill?.element_name ?? guessEl(m.name);
-    return {gongfa:m.name, skill:EL_SKILL[el] ?? '青莲剑气', mult:m.skill?.mult ?? 1.3 + .3 * Math.max(0, Q_ORDER.indexOf(m.quality))}; });
-  return {skills, crit:Math.min(.3, .12 + .03 * rows.filter(m => m.main_stat === '暴击').length)};
+// 画面上的技能：只有生效的那一门主修技能（FINAL5：只取 rate × (mult − 1) 最大的一个），按元素对应 lilian 技能名
+export function heroSkill(state, catalog) {
+  const sk = activeSkill(state, catalog);
+  if (!sk) return null;
+  const el = sk.el ?? guessEl(sk.gongfa ?? '') ?? guessEl(sk.name ?? '');
+  return {...sk, lilian:EL_SKILL[el] ?? '青莲剑气'};
 }
+// 画面暴击（只影响数字分布，总伤害仍 = 妖兽血量）：基础 12%，每门主修暴击功法 +3%，最多 30%；暴击一下按 ×1.5 分量
+const critOf = (state, catalog) => Math.min(.3, .12 + .03 * Object.keys(state.ownedManuals ?? {}).filter(id => catalog.manuals.get(id)?.main_stat === '暴击').length);
 
 export function dropsOf(e, catalog, recipeName = id => catalog.recipes.get(id)?.name ?? id) {
   if (!e) return [];
   const out = [];
-  if (e.gear) out.push({name:`${e.gear.tier}阶${GRADE[e.gear.grade] ?? ''}${GEAR_SLOT[e.gear.slot] ?? '装备'}`, quality:toLilianQ(e.gear.grade), icon:GEAR_ICON[e.gear.slot] ?? 'robe', kind:'gear'});
+  if (e.gear) out.push({name:`${GRADE[e.gear.grade] ?? ''}·${catalog.equipment?.get(`EQ-${e.gear.slot}-${e.gear.tier}`)?.name ?? `${e.gear.tier}阶${GEAR_SLOT[e.gear.slot] ?? '装备'}`}`, quality:toLilianQ(e.gear.grade), icon:GEAR_ICON[e.gear.slot] ?? 'robe', kind:'gear'});
   for (const id of e.recipes ?? []) out.push({name:'丹方·' + recipeName(id), quality:2, icon:'orb', kind:'recipe', id});
   if (e.pill) out.push({name:'稀有丹药', quality:3, icon:'orb', kind:'pill'});
   if (e.fragment) out.push({name:'功法碎片', quality:2, icon:'pendant', kind:'fragment'});
@@ -48,36 +50,40 @@ export function dropsOf(e, catalog, recipeName = id => catalog.recipes.get(id)?.
 
 export function fightScript(state, catalog, run, view, k) {
   const tier = run.tier ?? 1, slot = k % 5, seed = (run.serial ?? 0) * 100003 + (run.startedAt % 1e9);
+  const r = (i, j) => rnd(seed, k * 7919 + i, j);
   const name = MONSTER_NAMES[tier - 1]?.[slot] ?? '妖兽', hp = Math.round(view.monsterHp ?? 1000);
-  const fightS = (run.fightMs ?? (run.killMs - (view.travelMs ?? 0))) / 1000;
-  const {skills, crit} = heroSkills(state, catalog);
-  const R = Math.max(1, Math.min(6, Math.round(fightS / 1.6)));
-  // 每一回合：基础剑诀或随机一门功法；每一下的分量 = 倍率 × 暴击 × 浮动，最后按妖兽血量分摊
-  const rounds = Array.from({length:R}, (_, i) => {
-    const use = skills.length && rnd(seed, k * 31 + i, 2) < .35 ? skills[Math.floor(rnd(seed, k * 31 + i, 3) * skills.length)] : null;
-    const skill = use?.skill ?? '基础剑诀', n = LILIAN_HITS[skill] ?? 1, mult = use?.mult ?? 1;
-    const hits = Array.from({length:n}, (_, j) => { const c = rnd(seed, k * 131 + i * 13 + j, 4) < crit; return {w:mult / n * (c ? 2 : 1) * (.9 + .2 * rnd(seed, k * 131 + i * 13 + j, 5)), crit:c}; });
-    return {skill, gongfa:use?.gongfa ?? null, hits};
+  const fightS = Math.max(.5, (run.fightMs ?? (run.killMs - (view.travelMs ?? 0))) / 1000);
+  const sk = heroSkill(state, catalog), crit = critOf(state, catalog);
+  // 出手次数：按交手秒数（1 秒一击），±30% 随机，至少 1、最多 8 下（画面再长就拖不动了）
+  const N = Math.max(1, Math.min(8, Math.round(fightS * (.7 + .6 * r(0, 1)))));
+  // 每一击：按技能触发率随机放主修技能（技能分量 = 倍率，按 lilian 段数拆开），否则普通一击（基础剑诀）
+  const attacks = Array.from({length:N}, (_, i) => {
+    const cast = sk && r(i, 2) < sk.rate, skill = cast ? sk.lilian : '基础剑诀', n = LILIAN_HITS[skill] ?? 1, mult = cast ? sk.mult : 1;
+    const hits = Array.from({length:n}, (_, j) => { const c = r(i * 13 + j, 4) < crit; return {w:mult / n * (c ? 1.5 : 1) * (.9 + .2 * r(i * 13 + j, 5)), crit:c}; });
+    return {type:'attack', skill, gongfa:cast ? sk.gongfa : null, skillName:cast ? sk.name : null, hits};
   });
-  const total = rounds.reduce((a, r) => a + r.hits.reduce((b, h) => b + h.w, 0), 0);
+  const total = attacks.reduce((a, x) => a + x.hits.reduce((b, h) => b + h.w, 0), 0);
   let left = hp;
-  for (const r of rounds) { for (const h of r.hits) { h.dmg = Math.max(1, Math.round(hp * h.w / total)); left -= h.dmg; delete h.w; } r.monHp = Math.max(0, left); }
-  rounds.at(-1).monHp = 0;
-  // 修士气血：每杀承伤 gross、杀后回血 regen（与服务端战败判定同式）；回击平分这一只的承伤，闪掉的那下为 0
+  for (const x of attacks) { for (const h of x.hits) { h.dmg = Math.max(1, Math.round(hp * h.w / total)); left -= h.dmg; delete h.w; } x.monHp = Math.max(0, left); }
+  attacks.at(-1).monHp = 0;
+  // 妖兽回击：每 2 秒一下，次数 = max(1, ⌈交手秒数 ÷ 2⌉)（02 规格）；闪避演成"未命中"，每下伤害固定，期望总承伤 = 本只承伤
   const H = run.hero ?? {hp:1000, gross:0, regen:0, evasion:0}, max = Math.max(1, H.hp || 1000), ev = H.evasion ?? 0;
   let frac = 1; for (let j = 0; j < Math.min(k, 400); j++) frac = Math.min(1, frac - (H.gross ?? 0) + (H.regen ?? 0));
-  frac = Math.max(0, frac);
-  const heroStart = Math.round(frac * max), per = (H.gross ?? 0) / Math.max(.05, 1 - ev) / Math.max(1, R - 1);
+  const heroStart = Math.round(Math.max(0, frac) * max);
+  const C = Math.max(1, Math.ceil(fightS / 2)), per = (H.gross ?? 0) / Math.max(.05, 1 - ev) / C;
   let heroHp = heroStart;
-  rounds.forEach((r, i) => {
-    if (i === R - 1) { r.counter = null; return; }
-    if (rnd(seed, k * 17 + i, 9) < ev) { r.counter = {dodge:true}; return; }
-    const dmg = Math.round(per * max); heroHp = Math.max(0, heroHp - dmg); r.counter = {dmg, crit:false, hp:heroHp};
+  const counters = Array.from({length:C}, (_, i) => {
+    if (r(100 + i, 9) < ev) return {type:'dodge'};
+    const dmg = Math.round(per * max); heroHp = Math.max(0, heroHp - dmg); return {type:'hurt', dmg, crit:false, hp:heroHp};
   });
+  // 排顺序：回击穿插在两次出手之间；出手少、回击多时，多的回击先于第一击（妖兽抢攻）
+  const steps = [], gaps = Math.max(0, N - 1), lead = Math.max(0, C - gaps);
+  steps.push(...counters.slice(0, lead));
+  attacks.forEach((x, i) => { steps.push(x); if (i < N - 1 && lead + i < C) steps.push(counters[lead + i]); });
   const e = (run.events ?? []).find(x => x.k === k);
   const stones = Math.round((k + 1) * run.stonesPerKill) - Math.round(k * run.stonesPerKill);
   return {k, monster:{name, lv:(tier - 1) * 9 + slot * 2 + 1, hp, maxHp:hp, kind:'wolf', tier}, hero:{hp:heroStart, maxHp:max},
-    rounds, drops:dropsOf(e, catalog), stones, dropsRaw:e ?? null};
+    steps, drops:dropsOf(e, catalog), stones, dropsRaw:e ?? null};
 }
 
 // GET adventure-script?from=k：从第 k 只起、已经打完的最多 6 只的剧本
