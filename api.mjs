@@ -10,6 +10,8 @@ import { chatStore, cleanText, canSpeak } from './chat-service.mjs';
 import { leaderboards, trackRank } from './leaderboard.mjs';
 import { ensureNewbieMail, claimMail } from './mail-service.mjs';
 import { buyRealmPill, realmPillShop } from './realm-pill.mjs';
+import { ensurePet, setPet } from './pets.mjs';
+import { codexSync } from './codex.mjs';
 import { ensureQuests, questView, claimQuest, refreshQuest, buyQuestShop } from './quest-service.mjs';
 import { qbump } from './quest-stat.mjs';
 import { adventureScript } from './lilian-script.mjs';
@@ -267,6 +269,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
     Object.assign(state, extra.state ?? {});
     giveStarterKit(state);
     ensureNewbieMail(state, catalog, now);
+    ensurePet(state);
     const id = await digest(token());
     await db.insert(id, {state, receipts:[], sessions:[], profile:extra.profile});
     return id;
@@ -522,12 +525,12 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         return response({ok:true});
       }
       if (path !== 'action' || method !== 'POST') throw fail('未知接口', 404);
-      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips, mailId, realmPillId, questId} =
-        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips','mailId','realmPillId','questId']);
+      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips, mailId, realmPillId, questId, petId} =
+        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips','mailId','realmPillId','questId','petId']);
       if (typeof requestId !== 'string' || !/^[\w-]{1,64}$/.test(requestId) || (!Number.isSafeInteger(revision) || revision < 0)) throw fail('无效请求');
       const signature = JSON.stringify([revision, action, index, kind, tier, equipmentId, slot, recipeId, year, pillId, pillCount, herb, quality, quantity, offerId, mapId, discipleId,
         ...(years === undefined ? [] : [years]), ...(zoneId === undefined ? [] : ['zone', zoneId]), ...(herbId === undefined ? [] : ['herb', herbId]),
-        ...(action==='setReminders' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : []), ...(trips === undefined ? [] : ['trips', trips]), ...(mailId === undefined ? [] : ['mail', mailId]), ...(realmPillId === undefined ? [] : ['rp', realmPillId]), ...(questId === undefined ? [] : ['q', questId])]);
+        ...(action==='setReminders' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : []), ...(trips === undefined ? [] : ['trips', trips]), ...(mailId === undefined ? [] : ['mail', mailId]), ...(realmPillId === undefined ? [] : ['rp', realmPillId]), ...(questId === undefined ? [] : ['q', questId]), ...(petId === undefined ? [] : ['pet', petId])]);
       const previous = receipts.find(entry => entry.id === requestId);
       if (previous) {
         if (previous.signature !== signature) throw fail('请求编号冲突', 409);
@@ -544,6 +547,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       giveStarterKit(state);
       ensureNewbieMail(state, catalog, now);
       ensureQuests(state, catalog, now);
+      ensurePet(state);
       let message = '', questNews = null;
       switch (action) {
         case 'tick':
@@ -561,6 +565,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           const out = shown(() => claimQuest(state, catalog, questId, now, manualRules?.pageId)); message = out.message;
           if (out.urgent) questNews = {verb:'完成急报', what:out.urgent.title, kind:'悬赏', q:4};
           break; }
+        case 'setPet': if (petId !== null && typeof petId !== 'string') throw fail('没有这只神宠'); message = shown(() => setPet(state, petId)); break;
         case 'refreshQuest': if (typeof questId !== 'string') throw fail('没有这张悬赏'); message = shown(() => refreshQuest(state, catalog, questId, now)); break;
         case 'questShop': if (typeof offerId !== 'string') throw fail('没有这件货'); message = shown(() => buyQuestShop(state, catalog, offerId, manualRules?.pageId)); break;
         case 'claimMail':
@@ -726,6 +731,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         if (action === 'dispatch') qbump(state, 'dispatch', trips ?? 1);
         if (action === 'sellHerbs' && hb > ha) qbump(state, 'sell', hb - ha); }
       trackRank(before, state, now);
+      codexSync(state);
       const result = {state:{...present(structuredClone(state), row.revision + 1, now),adventureMaps:mapForecast(state,catalog),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId)}, message};
       if (action === 'breakthrough') breakthroughRequestIds.push(requestId);
       if (breakthroughRequestIds.length) row.data.breakthroughRequestIds = breakthroughRequestIds;

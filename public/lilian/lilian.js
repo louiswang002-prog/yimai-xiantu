@@ -24,7 +24,7 @@ const POSE={hero_idle:{dx:-196,lift:0},hero_atk:{dx:-226,lift:0},hero_hurt:{dx:-
 const FXI={arc:{a0:0,ay:.5},beam:{a0:-.75,ay:.5},beam2:{a0:0,ay:.5},sword:{a0:0,ay:.5},fire:{a0:.69,ay:.5},ice:{a0:2.44,ay:.5},bolt:{a0:0,ay:1},boom:{a0:0,ay:.92},boomF:{a0:0,ay:.9},
   tornado:{a0:0,ay:.97},shock:{a0:0,ay:.5},circle:{a0:0,ay:.5},mote:{a0:0,ay:.5}};
 // ===== 赶路方式 =====
-const VEH={cloud:{n:'祥云',img:'v_cloud',fly:190,dy:-8},sword:{n:'飞剑',img:'v_sword',fly:210,dy:-34,sc:1.35,glow:.45},qilin:{n:'麒麟',img:'v_qilin',fly:0,ride:1}};
+const VEH={cloud:{n:'祥云',img:'v_cloud',fly:190,dy:-8},sword:{n:'飞剑',img:'v_sword',fly:210,dy:-34,sc:1.35,glow:.45},qilin:{n:'麒麟',img:'v_qilin',fly:0,ride:1},mount:{n:'神宠',img:'mount',fly:0,ride:1,sky:0}};
 
 // ===== 技能表：加技能只改这里，不用新画图 =====
 // shots 每一发：kind = arc 贴脸斩 / proj 直线飞 / lob 抛物线 / rain 天降 / strike 落雷 / wind 地面旋风 / ground 目标脚下 / boom 目标处爆炸 / self 自己脚下(回血)
@@ -204,7 +204,7 @@ function draw(){if(!ready)return;
   shadow(hx,150*(1-.45*P.hy/vf),.55*(1-.6*P.hy/vf));if(M&&M.a>0)shadow(M.x+ox+ml+mk2,210*(M.pose=='atk'?.75:1),.55*M.a);
   for(const it of loot)if(it.st!='collect')drawLoot(it,ox);
   const V=VEH[veh];
-  if(V.ride){const q=IMG.v_qilin,gal=P.ride>0&&phase=='travel'?Math.abs(Math.sin(t*9))*14:0;if(P.ride>0){ctx.save();ctx.globalAlpha=P.ride;ctx.drawImage(q,hx-q.width/2+40,FOOT-q.height-gal);ctx.restore()}
+  if(V.ride){const q=IMG[V.img]||IMG.v_qilin,moving=phase=='travel'||(phase=='hover'&&cruise),gal=P.ride>0&&moving?(V.sky?Math.sin(t*2.4)*14+V.sky:Math.abs(Math.sin(t*9))*14):(V.sky?V.sky*P.ride:0);if(P.ride>0){ctx.save();ctx.globalAlpha=P.ride;ctx.drawImage(q,hx-q.width/2+40,FOOT-q.height-gal);ctx.restore()}
     if(P.ride<1){ctx.save();ctx.globalAlpha=1-P.ride;actor('hero',P,hx,0);ctx.restore()}}
   else{actor('hero',P,hx,hy);if(P.cloud>0){const v=IMG[V.img],vs=V.sc||1,vw=v.width*vs,vh=v.height*vs;ctx.save();ctx.globalAlpha=P.cloud;ctx.drawImage(v,hx-vw/2-20,FOOT-hy+V.dy,vw,vh);ctx.globalCompositeOperation='lighter';ctx.globalAlpha=P.cloud*(V.glow||.15);ctx.drawImage(v,hx-vw/2-20,FOOT-hy+V.dy,vw,vh);ctx.restore()}}if(M&&M.a>0)actor(M.kind,M,M.x+ox+ml+mk2,0);
   for(const f of fxs)drawFx(f,ox);
@@ -258,6 +258,9 @@ return {
   setStage(s){STAGE=String(s)},
   /** 赶路巡航：hover 时场景持续往前卷动（修士处于前进状态），遇怪前关掉 */
   setCruise(on){cruise=!!on},
+  // 神宠坐骑（一脉仙途：神宠图鉴）：id 为空就换回祥云；sky：飞禽类离地的高度
+  setMount(id,name,sky){if(!id){veh='cloud';return Promise.resolve(false)}
+    return new Promise(ok=>{const i=new Image();i.onload=()=>{IMG.mount=i;VEH.mount.n=name||'神宠';VEH.mount.sky=sky||0;veh='mount';ok(true)};i.onerror=()=>ok(false);i.src=(opts.petBase||'lilian/pet/')+id+'_ride.webp'})},
   /** 载入一种怪物的三张图（dir+kind+'_idle/_atk/_hurt.webp'），立足点取图片底边中点；没载到的怪用狼顶上 */
   loadMonster(kind,dir){if(!kind||IMG[kind+'_idle'])return Promise.resolve(true);if(MISS.has(kind))return Promise.resolve(false);
     return Promise.all(['idle','atk','hurt'].map(p=>new Promise(ok=>{const i=new Image();i.onload=()=>ok([p,i]);i.onerror=()=>ok(null);i.src=dir+kind+'_'+p+'.webp'})))

@@ -7,7 +7,11 @@ export function qbump(state, key, n = 1) {
 }
 // 历练第 from…to−1 只（k 从 0 起）倒下：按妖兽编号 m<段><第几只>（每张图 5 种轮流，第 5 种是首领）和地图计数；回低段打的不算
 export function qcountKills(state, run, from, to) {
-  if (run.low || !(to > from)) return;
+  if (!(to > from)) return;
+  // 图鉴：回低段打的也算见过
+  const c = state.codex ??= {mon: [], pill: [], herb: [], gf: []}; c.mon ??= [];
+  for (let k = from; k < Math.min(to, from + 5); k++) { const id = `m${run.tier}${k % 5 + 1}`; if (!c.mon.includes(id)) c.mon.push(id); }
+  if (run.low) return;
   const map = run.mapId ?? `${run.tier}:${run.layer ?? 1}`;
   for (let k = from; k < to; k++) qbump(state, `k:m${run.tier}${k % 5 + 1}@${map}`);
   qbump(state, `kall:${run.tier}`, to - from);

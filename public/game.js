@@ -595,7 +595,7 @@ SCREENS.cultivate = {
     // 道场 · 时辰 · 天象 + 洞天图录
     const chip = {height: '64px', padding: '0 26px', fontSize: '30px', background: 'rgba(8,16,28,.68)', border: '2px solid rgba(214,180,108,.6)', color: '#eef3f7'};
     this.place = el('div', 'pill t', {left: '40px', top: '628px', ...chip}); stage.append(this.place);
-    const gal = tap(W - 300, 628, 260, 64, () => this.gallery()); gal.append(el('div', 'pill t', {left: 0, top: 0, width: '260px', ...chip, padding: 0, color: '#ffe7a8'}, '洞天图录')); stage.append(gal);
+    // 洞天图录 已并入图鉴「道场」（Louis 2026-12-02）
     // 每日签到：左侧小印，没领时发光带红点
     this.ck = tap(44, 720, 150, 190, () => openCheckin()); this.ck.className = 'tap ckbadge';
     // 玉牌图标（ChatGPT 出图）：普通 / 亮起两张叠着，有可领时显示亮起那张
@@ -613,6 +613,14 @@ SCREENS.cultivate = {
     this.questBtn = tap(44, 1200, 150, 190, () => openQuests()); this.questBtn.className = 'tap ckbadge'; this.questBtn.dataset.guide = '悬赏';
     badgeArt(this.questBtn, 'btn_quest', '赏', ''); this.questBtn.append(text('悬赏阁', -20, 150, 190, 30, {color: '#ffe7a8'}));
     this.questDot = img('notify_dot', 112, -6, 44, 44, {display: 'none'}); this.questBtn.append(this.questDot); stage.append(this.questBtn);
+    // 图鉴入口（右侧玉牌）：有新收录没看过时亮起
+    this.codexBtn = tap(W - 194, 830, 150, 190, () => openCodex()); this.codexBtn.className = 'tap ckbadge';
+    badgeArt(this.codexBtn, 'btn_codex', '鉴', ''); this.codexBtn.append(text('万象图鉴', -20, 150, 190, 30, {color: '#ffe7a8'}));
+    this.codexDotEl = img('notify_dot', 112, -6, 44, 44, {display: 'none'}); this.codexBtn.append(this.codexDotEl); stage.append(this.codexBtn);
+    this.codexDot = () => { if (!this.codexBtn?.isConnected) return; const f = codexFresh(); this.codexBtn.classList.toggle('lit', f); this.codexDotEl.style.display = f ? '' : 'none'; };
+    this.codexDot();
+    // 随身神宠：在石台前来回溜达
+    this.petLayer = div(0, 0, W, H, {pointerEvents: 'none'}); stage.append(this.petLayer); this.petSpawn();
     this.buffT = el('div', 'pill t', {right: '40px', top: '720px', ...chip, display: 'none', color: '#9ff3ff'}); stage.append(this.buffT);
     if (DEV) { const dv = tap(40, 712, 300, 56, () => this.devRealm()); dv.append(el('div', 'pill t', {left: 0, top: 0, width: '300px', ...chip, height: '56px', fontSize: '26px', borderColor: '#d06060', color: '#ffb0a0'}, '调试 · 设置境界')); stage.append(dv); }
     // 底部：鎏金玉框面板（参考寻道大千/一念逍遥：进度一直看得见、点修士有反馈），不再用整块黑底
@@ -686,7 +694,7 @@ SCREENS.cultivate = {
     this.buffT.style.display = ins > 0 ? '' : 'none'; if (ins > 0) this.buffT.textContent = `悟道加速 · 剩余 ${fmtTime(ins)}`;
     const canPill = Object.entries(S.pills ?? {}).some(([id, n]) => n > 0 && ['cultivation', 'recovery', 'insight'].includes(pillOf(id)?.kind));
     this.pillDot.style.display = canPill ? '' : 'none'; this.pillBtn.classList.toggle('lit', canPill);
-    const qc = S.questView?.claimable ?? 0; this.questDot.style.display = qc ? '' : 'none'; this.questBtn.classList.toggle('lit', qc > 0);
+    this.codexDot?.(); const qc = S.questView?.claimable ?? 0; this.questDot.style.display = qc ? '' : 'none'; this.questBtn.classList.toggle('lit', qc > 0);
     const nextName = nx.major ? REALMS[S.realm + 1] : `${LAYER[S.layer] ?? S.layer + 1}层`;
     const qiShort = S.qi < nx.qi;
     this.bt.style.display = full ? '' : 'none'; this.hint.style.display = full ? 'none' : '';
@@ -777,8 +785,32 @@ SCREENS.cultivate = {
       else this.banner('突破 · ' + S.realmName + (S.realm !== before.realm ? '' : (LAYER[S.layer - 1] ?? S.layer) + '层'), '境界稳固');
       this.update(); });
   },
-  gallery() {
-    const sh = sheet(560, 1640, '洞天图录', '突破大段解锁新道场；已解锁的可自选，选「随境界」则自动跟随'), max = bandOf(this.realmShown());
+  gallery() { const sh = sheet(560, 1640, '洞天图录', '突破大段解锁新道场；已解锁的可自选，选「随境界」则自动跟随'); this.galleryInto(sh.body, () => sh.close()); },
+  // 随身神宠：修炼页上在石台前左右溜达，走走停停，偶尔回头
+  petSpawn() {
+    if (!this.petLayer?.isConnected) return;
+    this.petLayer.replaceChildren(); clearTimeout(this.petT);
+    const p = petOf(petActive()); if (!p) return;
+    const pw = 290, FOOTY = PLAT_Y + 120, wrap = div(0, 0, pw, null, {transition: 'none', pointerEvents: 'auto', cursor: 'pointer'}), body = rawImg(petSrc(p.id, 'walk'), 0, 0, pw, null, {transformOrigin: '50% 100%'});
+    wrap.append(body); this.petLayer.append(wrap);
+    let x = 80, face = 1;
+    const place = () => { wrap.style.left = x + 'px'; wrap.style.top = (FOOTY - (body.offsetHeight || pw * .6) - (p.sky ? 40 : 0)) + 'px'; wrap.style.transform = `scaleX(${face})`; };
+    body.onload = place; place();
+    wrap.onclick = e => { e.stopPropagation(); toast(`${p.n}蹭了蹭你`); body.animate([{transform: 'translateY(0)'}, {transform: 'translateY(-40px)'}, {transform: 'translateY(0)'}], {duration: 500, easing: 'ease-out'}); };
+    const step = () => {
+      if (!wrap.isConnected) return;
+      // 避开中间打坐的修士：只在左右两边走
+      const left = Math.random() < .5, nx = left ? 10 + Math.random() * 120 : W - pw - 10 - Math.random() * 120;
+      const d = Math.abs(nx - x), dur = Math.max(1.5, d / 90);
+      if (d > 30) { face = nx > x ? 1 : -1; wrap.style.transform = `scaleX(${face})`;
+        body.style.animation = REDUCED ? '' : `petbob ${p.sky ? 1.6 : .5}s ease-in-out infinite`;
+        wrap.style.transition = `left ${dur}s linear`; x = nx; wrap.style.left = x + 'px'; }
+      this.petT = setTimeout(() => { body.style.animation = REDUCED ? '' : `petidle 3s ease-in-out infinite`; this.petT = setTimeout(step, 2500 + Math.random() * 4000); }, d > 30 ? dur * 1000 : 0);
+    };
+    this.petT = setTimeout(step, 1500);
+  },
+  galleryInto(box, close) {
+    const sh = {body: box, close}, max = bandOf(this.realmShown());
     let pick = 'auto'; try { pick = localStorage.getItem('yimai-dojo') ?? 'auto'; } catch {}
     const items = [['auto', '随境界', null], ...DOJO.map((d, i) => [String(i), d.n, d.d])];
     items.forEach(([k, n, key], i) => { const x = (i % 3) * 320, y = Math.floor(i / 3) * 340, ok = k === 'auto' || +k <= max;
@@ -1585,14 +1617,14 @@ const advKillsNow = a => { const t = now(); return t >= a.endsAt ? a.plannedKill
 function lilianStop() { LIL.token++; try { LIL.L?.destroy(); } catch {} }
 async function lilianStart(canvas) {
   lilianStop(); const tok = LIL.token, alive = () => tok === LIL.token && canvas.isConnected;
-  if (LIL.L && LIL.canvas === canvas) { LIL.L.resume(); LIL.L.setStats({ring: ringCount()}); lilianLoop(LIL.L, alive); return; }
+  if (LIL.L && LIL.canvas === canvas) { LIL.L.resume(); LIL.L.setStats({ring: ringCount()}); { const p = petOf(petActive()); LIL.L.setMount(p?.id, p?.n, p?.sky); } lilianLoop(LIL.L, alive); return; }
   try {
     await loadLilian(); if (!alive()) return;
     const L = Lilian.create(canvas, {base: 'lilian/img/', auto: false, vehicle: 'cloud', hero: {name: S?.name ?? '修士', title: `${S?.realmName ?? ''}${LAYER[(S?.layer ?? 1) - 1] ?? ''}层`, hp: 1000, maxHp: 1000},
       stage: S?.adventure ? `${S.adventure.tier}段 · ${S.adventure.zoneName}` : '洞府外 · 待命',
       onLoot: () => { try { LIL.L?.setStats({ring: ringCount()}); } catch {} } });   // 只更新画面里储物戒的数字；真正入库在服务器
     LIL.L = L; LIL.canvas = canvas; canvas.style.visibility = 'hidden';
-    await L.ready; canvas.style.visibility = 'visible'; if (!alive()) return;   // 中途离开又回来：由回来那次的 resume 接管 L.setStats({ring: ringCount()});
+    await L.ready; { const p = petOf(petActive()); if (p) await L.setMount(p.id, p.n, p.sky); } canvas.style.visibility = 'visible'; if (!alive()) return;   // 中途离开又回来：由回来那次的 resume 接管 L.setStats({ring: ringCount()});
     lilianLoop(L, alive);
     // 自动降画质：开头 4 秒测帧率，低于 40 帧就关掉 2.5D 景深 / 光效（README 里的 setFx(false)），手机上更顺
     if (localStorage.getItem('yimai-lilian-fx') === '0') L.setFx(false);
@@ -1976,6 +2008,119 @@ function questReceive() {
     QUEST.seenUrgent.add(u.id); try { localStorage.setItem('yimai-urgent', JSON.stringify([...QUEST.seenUrgent].slice(-20))); } catch {}
     setTimeout(() => toast(`【急报】${u.desc}，两小时内完成赏金翻倍！`), 600); }
   QUEST.sheet?.render?.();
+}
+// ===== 图鉴 + 神宠（Louis 2026-12-02：修炼页一个图鉴入口，别处的图鉴都归到这里；神宠修炼页跟着走、历练骑着赶路）=====
+const PETS = [
+  {id: 'deer', n: '冰魄雪鹿', g: 0, d: '雪域灵鹿，鹿角凝冰，踏雪而行，周身流转淡蓝冰纹。性情温顺，是修士最常见的随身灵宠。', how: '开局赠送'},
+  {id: 'lion', n: '赤焰狻猊', g: 0, d: '狮形神兽，鬃毛是燃烧的赤金火焰，额生独角。性烈护主，奔走时火光拖出长尾。'},
+  {id: 'tiger', n: '啸天雷虎', g: 0, d: '银白巨虎，周身青紫雷纹。一声长啸雷光缠尾，山中百兽闻声退避。'},
+  {id: 'luan', n: '青鸾', g: 1, sky: 70, d: '青碧神鸟，尾翎如飘带，鸣声清越。相传见青鸾者，仙缘将至。'},
+  {id: 'fox', n: '九尾天狐', g: 1, d: '上古灵狐之尊，九尾如扇，额心一点朱纹。通晓人心，灵性极高。'},
+  {id: 'baize', n: '白泽', g: 1, d: '通万物之灵的瑞兽，知天下异兽之情。性情温和聪慧，伴主修行。'},
+  {id: 'turtle', n: '镇海玄武', g: 2, d: '墨绿巨龟，背负古篆阵纹，玄蛇缠身。足踏海浪，可镇一方水脉。'},
+  {id: 'kun', n: '北冥鲲', g: 2, sky: 90, d: '北冥有鱼，其名为鲲。深海蓝身缀满星点，鳍如云翼，游于九天。'},
+  {id: 'peng', n: '金翅大鹏', g: 2, sky: 80, d: '金羽巨鸟，双翅如金刃，一振九万里。目光所及，妖邪难藏。'},
+  {id: 'dragon', n: '应龙', g: 3, sky: 90, d: '生有双翼的神龙，金鳞流光。上古助禹治水，万兽之尊。'}];
+const PET_GRADE = [{n: '灵品', c: '#8ff0b0', bg: 'linear-gradient(#3a9a68,#16503a)'}, {n: '仙品', c: '#d9a8ff', bg: 'linear-gradient(#9a5cd0,#4a2470)'},
+  {n: '神品', c: '#ffc27a', bg: 'linear-gradient(#d0702a,#6a2a10)'}, {n: '至尊', c: '#fff0a0', bg: 'linear-gradient(90deg,#d94a4a,#e8b43a,#4ac07a,#4a8ad9,#b04ad9)'}];
+const petOf = id => PETS.find(p => p.id === id);
+const petOwned = () => S?.pet?.owned ?? ['deer'];
+const petActive = () => (S?.pet ? S.pet.active : 'deer') ?? null;
+const petSrc = (id, part) => `lilian/pet/${id}_${part}.webp`;
+const rawImg = (src, x, y, w, h, extra) => { const i = img('', x, y, w, h, extra); i.src = src; return i; };
+const MON_NAMES = [['青狼', '獠牙野猪', '赤尾狐', '山野毒蜂群', '黑风熊王'], ['影豹', '铁甲蜥', '青鳞蛇', '尸蝠群', '碧眼蟒王'],
+  ['骨狼', '石傀儡', '游魂', '蚀金蚁群', '遗迹守护者'], ['雷翼鹰', '玄龟', '云中鹤妖', '幻蝶群', '雷鹏王'], ['炎狮', '熔岩巨人', '冰魄狐', '火鸦群', '赤炎麒麟'],
+  ['魔将', '天兵傀儡', '虚空鳐', '天魔虫群', '堕天魔君'], ['噬星蛟', '混沌兽', '虚无之影', '太古凶虫群', '饕餮']];
+const MON_ART = new Set('m11 m12 m13 m14 m21 m22 m23 m24 m31 m32 m33 m34 m41 m42 m43 m44 m45 m51 m52 m53 m54 m55 m61 m62 m63 m64 m65 m71 m72 m73 m74 m75'.split(' '));
+const SEG = ['一', '二', '三', '四', '五', '六', '七'];
+// 每一类：条目列表 { id, name, art(图), raw(是不是直接给地址), got, q(颜色档), lines(详情文字) }
+const CODEX = {tab: 0, sheet: null};
+const codexTabs = () => {
+  const C = S?.codex ?? {}, has = (k, id) => (C[k] ?? []).includes(id);
+  const own = new Set(petOwned());
+  const pets = PETS.map(p => ({id: p.id, name: p.n, raw: petSrc(p.id, 'walk'), got: own.has(p.id), pet: p}));
+  const mons = MON_NAMES.flatMap((row, t) => row.map((n, s) => { const id = `m${t + 1}${s + 1}`;
+    return {id, name: n, raw: MON_ART.has(id) ? `lilian/mon/${id}_idle.webp` : 'lilian/img/wolf_idle.webp', got: has('mon', id), boss: s === 4,
+      lines: [`出没：历练 · ${SEG[t]}段各处${s === 4 ? '（首领）' : ''}`, s === 4 ? '每张图的第五只，体魄远胜同段妖兽' : `${SEG[t]}段常见妖兽`]}; }));
+  const pills = (CAT.pills ?? []).filter(p => p.kind !== 'realm').map(p => ({id: p.id, name: p.name, art: iconOfPill(p.id), got: has('pill', p.id), q: qOfPill(p.grade),
+    lines: [`${p.grade ?? ''} · ${PILL_USE[p.kind] ?? '仅供收藏'}`, CAT.recipes.some(r => r.pill_id === p.id) ? '获得：丹房炼制' : '获得：历练掉落 · 稀有收藏']}));
+  const herbs = (CAT.herbs ?? []).map(h => ({id: h.id, name: h.name, art: herbKeyOf(h.id), got: has('herb', h.name), q: Math.min(6, (h.tier ?? 1)),
+    lines: [`${h.tier ?? 1} 阶灵草`, '获得：灵田种植 · 每日签到 · 坊市']}));
+  const gfs = (CAT.manuals ?? []).map(m => { const id = m.gongfa_id ?? m.id; return {id, name: m.name ?? id, art: gfIconKey(id), got: has('gf', id) || !!(S?.ownedManuals ?? {})[id], q: qOfGf(m.quality),
+    lines: [`${m.quality ?? ''}品功法${m.min_realm ? ` · ${m.min_realm}可修` : ''}`, '获得：历练掉落残页，十页合成一部']}; });
+  return [['神宠', pets, 3], ['妖兽', mons, 4], ['丹药', pills, 4], ['灵草', herbs, 4], ['功法', gfs, 4], ['道场', null, 3]];
+};
+const codexCount = () => codexTabs().reduce((a, [, l]) => a + (l ? l.filter(e => e.got).length : 0), 0);
+const codexFresh = () => { let seen = 0; try { seen = +(localStorage.getItem('yimai-codex-seen') ?? 0); } catch {} return codexCount() > seen; };
+function openCodex(tab) {
+  if (tab != null) CODEX.tab = tab;
+  try { localStorage.setItem('yimai-codex-seen', String(codexCount())); } catch {}
+  SCREENS.cultivate.codexDot?.();
+  const sh = sheet(150, 2150, '万象图鉴', ''); CODEX.sheet = sh;
+  const render = () => {
+    const tabs = codexTabs(), B = sh.body; B.replaceChildren();
+    tabs.forEach(([n, list], i) => { const on = i === CODEX.tab, c = tap(i * 160, 0, 150, 76, () => { CODEX.tab = i; render(); });
+      c.append(div(0, 0, 150, 76, {borderRadius: '14px', background: on ? 'linear-gradient(#f6dc94,#c08c3a)' : 'linear-gradient(#1e4a46,#0e2a2c)', border: `2px solid ${on ? '#fff0b8' : '#8a7340'}`,
+        boxShadow: on ? '0 0 18px rgba(255,214,120,.55)' : 'none'}), text(n, 0, 20, 150, 36, {color: on ? '#3a2208' : '#d6e6dc', fontWeight: on ? 700 : 400}));
+      B.append(c); });
+    const [name, list, cols] = tabs[CODEX.tab];
+    const box = el('div', 'scroll', {left: '0px', top: list ? '180px' : '110px', width: '960px', height: list ? '1740px' : '1810px'}); B.append(box);
+    if (!list) { SCREENS.cultivate.galleryInto(box, () => sh.close()); return; }
+    const got = list.filter(e => e.got).length;
+    B.append(text(`已收录 ${got} / ${list.length}`, 0, 104, 300, 34, {textAlign: 'left', color: '#ffe7a8'}),
+      div(310, 116, 650, 18, {borderRadius: '9px', background: 'rgba(0,0,0,.55)', border: '2px solid #a8874a'}),
+      div(312, 118, 646 * got / Math.max(1, list.length), 14, {borderRadius: '7px', background: 'linear-gradient(90deg,#3fc8a0,#f3d58a)', boxShadow: '0 0 10px rgba(243,213,138,.7)'}));
+    const cw = cols === 3 ? 306 : 228, gap = (960 - cols * cw) / (cols - 1), ch = cw * 4 / 3;
+    list.forEach((e, i) => { const x = (i % cols) * (cw + gap), y = Math.floor(i / cols) * (ch + 20);
+      const active = e.pet && petActive() === e.id;
+      const b = tap(x, y, cw, ch, () => e.got || e.pet ? codexDetail(e, name, render) : toast(e.lines?.[0] ? `尚未收录 · ${e.lines[e.lines.length - 1]}` : '尚未收录'));
+      b.append(img(e.got || e.raw ? 'ui_codex_card' : 'ui_codex_lock', 0, 0, cw, ch, e.got ? {} : e.raw ? {filter: 'grayscale(1) brightness(.42)'} : {}));
+      const pad = cw * .12, iw = cw - pad * 2, ih = ch * .62;
+      if (e.raw) b.append(rawImg(e.raw, pad, ch * .1, iw, ih, {objectFit: 'contain', filter: e.got ? 'drop-shadow(0 6px 8px rgba(0,0,0,.35))' : 'brightness(0) opacity(.55)'}));
+      else if (e.art && e.got) b.append(img(e.art, pad + iw * .15, ch * .14, iw * .7, ih * .8, {objectFit: 'contain'}));
+      b.append(div(cw * .08, ch * .78, cw * .84, ch * .13, {borderRadius: '10px', background: e.got ? 'rgba(20,48,44,.82)' : 'rgba(20,20,22,.7)', border: '1px solid rgba(214,180,108,.6)'}),
+        text(e.got ? e.name : '？？？', cw * .08, ch * .78 + (ch * .13 - 30) / 2, cw * .84, 30, {fontSize: cw > 260 ? '28px' : '24px', color: e.got ? (e.q != null ? QCOLOR[e.q] ?? '#fff' : '#f4ead0') : '#8a8a8a',
+          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}));
+      if (e.pet) { const G = PET_GRADE[e.pet.g]; b.append(div(cw - 92, 14, 80, 40, {borderRadius: '20px', background: G.bg, border: '2px solid #f3d58a', opacity: e.got ? 1 : .6}),
+        text(G.n, cw - 92, 18, 80, 30, {fontSize: '22px', color: '#fff', textShadow: '0 1px 2px #000'})); }
+      if (e.boss) b.append(text('首领', 12, 12, 70, 30, {fontSize: '22px', color: '#ffb0a0', textShadow: '0 1px 3px #000'}));
+      if (active) { b.prepend(img('ui_codex_card_on', -cw * .08, -ch * .08, cw * 1.16, ch * 1.16, {pointerEvents: 'none'}));
+        b.append(div(cw / 2 - 70, ch * .66, 140, 38, {borderRadius: '19px', background: 'linear-gradient(#f6dc94,#c08c3a)'}), text('随身中', cw / 2 - 70, ch * .66 + 4, 140, 30, {fontSize: '22px', color: '#3a2208'})); }
+      box.append(b); });
+    box.append(div(0, Math.ceil(list.length / cols) * (ch + 20) + 40, 10, 10));
+  };
+  CODEX.render = render; render();
+}
+function codexDetail(e, cat, back) {
+  const sh = sheet(240, 1900, cat === '神宠' ? '神宠图鉴' : cat + '图鉴', ''), B = sh.body;
+  B.append(div(60, 0, 840, 760, {borderRadius: '30px', background: 'radial-gradient(60% 55% at 50% 55%,rgba(180,230,255,.35),rgba(10,30,40,.0) 70%)'}));
+  if (e.raw) B.append(rawImg(e.got || e.pet ? e.raw : '', 80, 40, 800, 660, {objectFit: 'contain', filter: e.got ? 'drop-shadow(0 18px 20px rgba(0,0,0,.45))' : 'brightness(0) opacity(.6)'}));
+  else if (e.art) B.append(img(e.art, 280, 120, 400, 400, {objectFit: 'contain'}));
+  B.append(div(230, 740, 500, 100, {borderRadius: '50px', background: 'linear-gradient(#24584f,#0f2e2c)', border: '3px solid #d6b46c', boxShadow: '0 0 24px rgba(214,180,108,.4)'}),
+    text(e.got ? e.name : '？？？', 230, 762, 500, 56, {fontSize: '48px', color: '#ffe7a8', letterSpacing: '6px'}, 'cal'));
+  let y = 870;
+  if (e.pet) { const G = PET_GRADE[e.pet.g]; B.append(div(400, y, 160, 54, {borderRadius: '27px', background: G.bg, border: '2px solid #f3d58a'}), text(G.n, 400, y + 10, 160, 34, {color: '#fff', textShadow: '0 1px 3px #000'})); y += 90; }
+  const lines = e.pet ? [e.pet.d] : e.lines ?? [];
+  const card = div(40, y, 880, e.pet ? 420 : 260, {borderRadius: '24px', background: 'rgba(250,244,226,.94)', border: '3px solid #c9a55a', boxSizing: 'border-box', padding: '34px 44px', color: '#3a3020', fontSize: '32px', lineHeight: '54px', textAlign: 'left'});
+  card.className += ' t';
+  card.append(el('div', null, null, lines[0] ?? ''));
+  if (e.pet) {
+    card.append(el('div', null, {marginTop: '18px', fontSize: '28px', color: '#5a4a2a'}, '随身：修炼页陪你四处走动　坐骑：历练赶路骑着它'),
+      el('div', null, {marginTop: '10px', fontSize: '28px', color: '#2f6a58'}, '获取途径：' + (e.pet.how ?? '暂未开放 · 敬请期待')));
+  } else lines.slice(1).forEach(l => card.append(el('div', null, {marginTop: '10px', fontSize: '28px', color: '#5a4a2a'}, l)));
+  B.append(card); y += (e.pet ? 420 : 260) + 50;
+  if (e.pet) {
+    const on = petActive() === e.id;
+    if (!e.got) B.append(text('尚未收服', 0, y + 20, 960, 40, {color: '#9aa4ac'}));
+    else if (on) B.append(smallBtn('让它回洞府歇息', 280, y, 400, () => run(async () => { toast(await act('setPet', {petId: null})); petChanged(); sh.close(); back?.(); })));
+    else B.append(smallBtn('选为灵宠', 280, y, 400, () => run(async () => { toast(await act('setPet', {petId: e.id})); fxBurst?.('fx_upgrade'); petChanged(); sh.close(); back?.(); })));
+  }
+}
+// 神宠换了：修炼页那只、历练坐骑都跟着换
+function petChanged() {
+  SCREENS.cultivate.petSpawn?.();
+  const p = petOf(petActive());
+  if (LIL.L) LIL.L.setMount(p?.id, p?.n, p?.sky);
 }
 async function openQuests() {
   try { await act('tick'); } catch {}
