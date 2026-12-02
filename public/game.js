@@ -284,8 +284,14 @@ function sheet(top, h, title, sub) {
   panel.append(text(title, 0, ART.ui_plaque ? 86 : 104, 1080, ART.ui_plaque ? 44 : 50, {}, 't gold'));
   if (sub) panel.append(text(sub, 60, 172, 960, 30, {color: '#c4d4dc', whiteSpace: 'normal'}));
   const body = el('div', 'scroll', {left: '60px', top: '230px', width: '960px', height: h - 300 + 'px'});
-  panel.append(body); mask.append(box, panel); stage.append(mask);
-  return {mask, body, close: () => mask.remove()};
+  panel.append(body);
+  // 右上角关闭按钮（Louis 2026-12-01：聊天窗盖满屏幕时点外面关不掉，"回不去"）
+  const x = el('div', 'sheetx t', {position: 'absolute', left: '948px', top: '36px', width: '92px', height: '92px', lineHeight: '86px', textAlign: 'center', fontSize: '56px',
+    color: '#ffe7a8', borderRadius: '50%', border: '3px solid #c9a55a', background: 'radial-gradient(circle at 40% 35%,#2b4a52,#0d1c22 75%)', boxShadow: '0 4px 12px rgba(0,0,0,.6)', cursor: 'pointer', zIndex: 2}, '×');
+  x.onclick = e => { e.stopPropagation(); res.close(); }; panel.append(x);
+  mask.append(box, panel); stage.append(mask);
+  const res = {mask, body, close: () => mask.remove()};
+  return res;
 }
 // 按钮四色（第 8 批 UI）：金 = 主要操作，青玉 = 一般，朱红 = 回收 / 退出这类要小心的，灰墨 = 不可用
 const BTN_KIND = label => { const k = label.replace(/\s/g, '');
@@ -1207,7 +1213,7 @@ function openChat() {
       if (m.mine) head.children[m.title ? 1 : 0].style.textShadow = '0 0 10px rgba(255,220,140,.6)';
       if (m.text) body.append(el('span', null, {}, m.text));
       if (m.emoji && ART[emojiKey(m.emoji)]) { const e = new Image(); e.src = ART[emojiKey(m.emoji)].src; e.alt = EMOJI_NAMES[m.emoji - 1] ?? '';
-        Object.assign(e.style, {display: 'block', width: '300px', marginTop: '6px', filter: 'drop-shadow(0 4px 10px rgba(0,0,0,.5))'}); body.append(e); }
+        Object.assign(e.style, {position: 'static', display: 'block', width: '300px', height: 'auto', marginTop: '6px', filter: 'drop-shadow(0 4px 10px rgba(0,0,0,.5))'}); body.append(e); }
       if (m.share) { const c = shareColor(m.share), chip = el('span', null, {display: 'inline-block', marginLeft: m.text ? '12px' : '0', padding: '0 18px', borderRadius: '24px',
           border: `2px solid ${c}`, color: c, fontWeight: 700, background: 'rgba(0,0,0,.35)', boxShadow: `0 0 12px ${c}66`, cursor: 'pointer'}, `「${shareTitle(m.share)}」`);
         chip.onclick = e => { e.stopPropagation(); shareDetail(m.share); }; body.append(chip); }
