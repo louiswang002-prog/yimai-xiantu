@@ -786,28 +786,34 @@ SCREENS.cultivate = {
       this.update(); });
   },
   gallery() { const sh = sheet(560, 1640, '洞天图录', '突破大段解锁新道场；已解锁的可自选，选「随境界」则自动跟随'); this.galleryInto(sh.body, () => sh.close()); },
-  // 随身神宠：修炼页上在石台前左右溜达，走走停停，偶尔回头
+  // 随身神宠：静静伴在修士右前方（Louis 2026-12-02：来回平移像纸片在滑，太不自然）
+  // 不再走动；地上有影子、按时辰压暗；偶尔回头 / 轻跳 / 抖一抖，飞禽在半空慢慢浮动
   petSpawn() {
     if (!this.petLayer?.isConnected) return;
     this.petLayer.replaceChildren(); clearTimeout(this.petT);
     const p = petOf(petActive()); if (!p) return;
-    const pw = 290, FOOTY = PLAT_Y + 120, wrap = div(0, 0, pw, null, {transition: 'none', pointerEvents: 'auto', cursor: 'pointer'}), body = rawImg(petSrc(p.id, 'walk'), 0, 0, pw, null, {transformOrigin: '50% 100%'});
-    wrap.append(body); this.petLayer.append(wrap);
-    let x = 80, face = 1;
-    const place = () => { wrap.style.left = x + 'px'; wrap.style.top = (FOOTY - (body.offsetHeight || pw * .6) - (p.sky ? 40 : 0)) + 'px'; wrap.style.transform = `scaleX(${face})`; };
+    const sit = ART['pet_' + p.id + '_sit'];   // 有卧姿图就用卧姿（待 ChatGPT 出图），没有就用站姿
+    const pw = sit ? 300 : 250, cx = 900, FOOTY = PLAT_Y + 70, lift = p.sky ? 150 : 0;
+    const tod = timeOfDay(), tone = {night: 'brightness(.7) saturate(.8) hue-rotate(-8deg)', dusk: 'brightness(.92) sepia(.18)', dawn: 'brightness(.96) sepia(.1)', day: ''}[tod];
+    const sh = div(cx - pw * .42, FOOTY - 22, pw * .84, 44, {borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(0,0,0,.45),rgba(0,0,0,0))', transition: 'transform 2s ease-in-out, opacity 2s'});
+    const wrap = div(cx - pw / 2, 0, pw, null, {pointerEvents: 'auto', cursor: 'pointer', transition: 'transform .35s ease'});
+    const body = sit ? img('pet_' + p.id + '_sit', 0, 0, pw, null) : rawImg(petSrc(p.id, 'walk'), 0, 0, pw, null);
+    Object.assign(body.style, {transformOrigin: '50% 100%', filter: `${tone} drop-shadow(0 6px 6px rgba(0,0,0,.35))`, animation: REDUCED ? '' : p.sky ? 'petfloat 4.5s ease-in-out infinite' : 'petidle 3.2s ease-in-out infinite'});
+    wrap.append(body); this.petLayer.append(sh, wrap);
+    let face = -1;   // 默认朝左，看着修士
+    const place = () => { wrap.style.top = (FOOTY - (body.offsetHeight || pw * .6) - lift) + 'px'; wrap.style.transform = `scaleX(${face})`; if (lift) { sh.style.opacity = '.45'; sh.style.transform = 'scale(.7)'; } };
     body.onload = place; place();
-    wrap.onclick = e => { e.stopPropagation(); toast(`${p.n}蹭了蹭你`); body.animate([{transform: 'translateY(0)'}, {transform: 'translateY(-40px)'}, {transform: 'translateY(0)'}], {duration: 500, easing: 'ease-out'}); };
-    const step = () => {
+    const hop = () => body.animate([{transform: 'translateY(0)'}, {transform: 'translateY(-34px) scaleY(1.03)'}, {transform: 'translateY(0) scaleY(.96)'}, {transform: 'translateY(0)'}], {duration: 620, easing: 'ease-out'});
+    wrap.onclick = e => { e.stopPropagation(); hop(); toast(`${p.n}蹭了蹭你`); };
+    const idle = () => {
       if (!wrap.isConnected) return;
-      // 避开中间打坐的修士：只在左右两边走
-      const left = Math.random() < .5, nx = left ? 10 + Math.random() * 120 : W - pw - 10 - Math.random() * 120;
-      const d = Math.abs(nx - x), dur = Math.max(1.5, d / 90);
-      if (d > 30) { face = nx > x ? 1 : -1; wrap.style.transform = `scaleX(${face})`;
-        body.style.animation = REDUCED ? '' : `petbob ${p.sky ? 1.6 : .5}s ease-in-out infinite`;
-        wrap.style.transition = `left ${dur}s linear`; x = nx; wrap.style.left = x + 'px'; }
-      this.petT = setTimeout(() => { body.style.animation = REDUCED ? '' : `petidle 3s ease-in-out infinite`; this.petT = setTimeout(step, 2500 + Math.random() * 4000); }, d > 30 ? dur * 1000 : 0);
+      const r = Math.random();
+      if (r < .35) { face = -face; wrap.style.transform = `scaleX(${face})`; this.petT = setTimeout(() => { face = -1; wrap.style.transform = `scaleX(${face})`; this.petT = setTimeout(idle, 6000 + Math.random() * 6000); }, 2500 + Math.random() * 2500); return; }
+      if (r < .6) hop();
+      else body.animate([{transform: 'rotate(0)'}, {transform: 'rotate(-2deg)'}, {transform: 'rotate(2deg)'}, {transform: 'rotate(0)'}], {duration: 700});
+      this.petT = setTimeout(idle, 6000 + Math.random() * 6000);
     };
-    this.petT = setTimeout(step, 1500);
+    this.petT = setTimeout(idle, 4000);
   },
   galleryInto(box, close) {
     const sh = {body: box, close}, max = bandOf(this.realmShown());
