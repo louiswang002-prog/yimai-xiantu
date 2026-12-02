@@ -1616,17 +1616,18 @@ async function lilianLoop(L, alive) {
   const waitUntil = async at => { while (alive()) { const d = at - now(); if (d <= 0) return true; await sleep(Math.min(d, 1000)); } return false; };
   while (alive()) {
     const adv = S?.adventure;
-    if (!adv) { if (run) { run = null; L.setStage('洞府外 · 待命'); } L.setScene(sceneDir(Math.floor((S?.realm ?? 0) / 3) + 1)); await sleep(1000); continue; }
+    if (!adv) { L.setCruise(false); if (run) { run = null; L.setStage('洞府外 · 待命'); } L.setScene(sceneDir(Math.floor((S?.realm ?? 0) / 3) + 1)); await sleep(1000); continue; }
     if (run !== adv.startedAt) { run = adv.startedAt; cache.clear(); done = -1; explored = -1;
       L.setStage(`${adv.tier}段 · ${adv.zoneName}`); L.setScene(sceneDir(adv.tier, adv.layer)); }
     const t = now(), k = Math.floor((t - adv.startedAt) / adv.killMs);
-    if (k >= adv.plannedKills || t >= adv.endsAt) { await sleep(1000); continue; }
+    if (k >= adv.plannedKills || t >= adv.endsAt) { L.setCruise(false); await sleep(1000); continue; }
     if (k <= done) { await sleep(500); continue; }
     const per = adv.stonesPerKill + (adv.junkPerKill ?? 0); L.setStats({kills: k, stones: Math.round(k * per), ring: ringCount()});
     const kStart = adv.startedAt + k * adv.killMs, fightStart = kStart + (adv.travelMs ?? 0);
     if (t < fightStart - 2500) {   // 赶路：演成探索
       if (explored !== k) { explored = k; SCREENS.adventure.pushLog([{t: EXPLORE[(k + (adv.startedAt % 7)) % EXPLORE.length], c: '#8fa7a0'}]); }
-      await waitUntil(fightStart - 2500); continue; }
+      L.setCruise(true); await waitUntil(fightStart - 2500); continue; }
+    L.setCruise(false);
     const sc = await fetchK(adv, k, false); if (!alive()) return; if (!sc) { await sleep(1500); continue; }
     await playKill(L, sc, alive, fightStart, adv, k);
     if (!alive()) return; done = k; cache.delete(k - 1);

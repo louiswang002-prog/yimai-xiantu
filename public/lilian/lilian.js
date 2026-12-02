@@ -78,7 +78,7 @@ function addFx(o){fxs.push(Object.assign({t:0,rot:0,a0:0},o))}
 
 // ---------- 加载 ----------
 const names=['far','mid','ground','near',...Object.keys(POSE),...ICONS.map(i=>'i_'+i),'v_cloud','v_sword','v_qilin',...Object.keys(FXI).map(k=>'fx_'+k)];
-let got=0,sceneDir='';const MISS=new Set();
+let got=0,sceneDir='',cruise=false;const MISS=new Set();
 const readyP=Promise.all(names.map(n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{IMG[n]=i;got++;opts.onProgress&&opts.onProgress(got,names.length);ok()};i.onerror=()=>no(new Error('素材加载失败：'+n));i.src=opts.base+n+'.webp'})))
  .then(()=>{IMG.nearF=fadeEdges(IMG.near);L={far:soft(IMG.far,2.5),mid:soft(IMG.mid,1.5),near:soft(IMG.nearF,4)};ready=true;if(opts.auto)autoNext()});
 
@@ -129,7 +129,7 @@ function killSeq(list,g){return new Promise(res=>{if(!M){res();return}M.dead=.00
   later(3.2,()=>{collectAll();later(.7,()=>{phase='takeoff';timer=0;M=null;later(.62,res)})})})}
 
 function update(dt){t+=dt;for(const j of jobs)j.s-=dt;const due=jobs.filter(j=>j.s<=0);jobs=jobs.filter(j=>j.s>0);due.forEach(j=>j.fn());
-  if(phase=='hover'){P.hy=vfly();P.cloud=1;P.ride=VEH[veh].ride?1:0}
+  if(phase=='hover'){P.hy=vfly();P.cloud=1;P.ride=VEH[veh].ride?1:0;if(cruise){vel=D/5;scroll+=vel*dt}else vel=0}   // cruise：赶路途中一直往前飞（一脉仙途：赶路演成探索）
   else if(phase=='travel'){timer+=dt;const k=Math.min(1,timer/trav.T),e=k<.5?4*k*k*k:1-(-2*k+2)**3/2,ns=trav.s0+(trav.s1-trav.s0)*e;vel=(ns-scroll)/Math.max(dt,1e-4);scroll=ns;M.x=MX+(trav.s1-scroll);P.hy=vfly();P.ride=VEH[veh].ride?1:0;P.cloud=1;
     if(k>=1){scroll=trav.s1;vel=0;M.x=MX;phase='land';timer=0}}
   else if(phase=='land'){timer+=dt;const k=Math.min(1,timer/.6);P.hy=vfly()*(1-ease(k));P.cloud=1-k;P.ride=VEH[veh].ride?1-k:0;if(k>=1){P.ride=0;P.hy=0;phase='fight';timer=.4;const r=landRes;landRes=null;r&&r()}}
@@ -145,7 +145,7 @@ function update(dt){t+=dt;for(const j of jobs)j.s-=dt;const due=jobs.filter(j=>j
     if(it.st=='fly'){it.x+=it.vx*dt;it.vy+=2400*dt;it.y+=it.vy*dt;it.rot+=dt*8;if(it.y>=it.gy&&it.vy>0){it.y=it.gy;if(it.b<1){it.vy*=-.35;it.vx*=.4;it.b++}else{it.st='ground';it.t=0;it.rot=0}}}
     else if(it.st=='collect'&&it.t>=.6){it.done=1;ringPulse=1;if(it.stone)stones+=it.stone;else ringN++;try{opts.onLoot&&opts.onLoot(it.stone?{stone:it.stone}:Object.assign({name:it.nm,quality:it.q,icon:it.ic},it.data||{}))}catch(e){console.error(e)}}}
   loot=loot.filter(i=>!i.done);shake*=Math.pow(.002,dt);ringPulse=Math.max(0,ringPulse-dt*2.5);
-  const wind=phase=='travel'?Math.min(vel,1600)*.35:0;
+  const wind=(phase=='travel'||(phase=='hover'&&cruise))?Math.min(vel,1600)*.35:0;
   for(const a of amb){if(a.petal){a.x-=(40+a.z*30+wind)*dt;a.y+=(30+a.z*12)*dt;a.r+=dt*2}else{a.y-=22*a.z*dt;a.x+=(Math.sin(t*1.2+a.p)*14-wind*a.z)*dt}
     if(a.x<-30){a.x=W+30;a.y=rnd(0,H)}if(a.y>H+30){a.y=-30;a.x=rnd(0,W*1.2)}if(a.y<-30){a.y=H+30;a.x=rnd(0,W)}}}
 
@@ -187,7 +187,7 @@ function light(c){ctx.save();ctx.globalCompositeOperation='lighter';
     ctx.beginPath();ctx.moveTo(x0,0);ctx.lineTo(x0+80,0);ctx.lineTo(x0-420,H*.9);ctx.lineTo(x0-640,H*.9);ctx.fill()}
   ctx.globalAlpha=1;for(let i=0;i<3;i++){const mx=((((t*26+scroll*.9+i*620)%(W+900))+W+900)%(W+900))-450;ctx.fillStyle=rg(ctx,W-mx,560+i*30,460,'#dfe8ff2a','#dfe8ff00');ctx.fillRect(W-mx-460,100,920,920)}
   for(const a of amb)if(!a.petal){const r=a.z*4,f=.6+.4*Math.sin(t*2+a.p),x=a.x+c*a.z*.4;ctx.fillStyle=rg(ctx,x,a.y,r*3,`rgba(190,225,255,${.8*f})`,'rgba(190,225,255,0)');ctx.fillRect(x-r*3,a.y-r*3,r*6,r*6)}
-  if(phase=='travel'&&vel>500){ctx.strokeStyle=`rgba(220,235,255,${Math.min(.22,vel/6000)})`;ctx.lineWidth=2;for(let i=0;i<10;i++){const y=120+i*67,x=W-((t*1400+i*397)%(W+600));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+220,y);ctx.stroke()}}
+  if((phase=='travel'||(phase=='hover'&&cruise))&&vel>300){ctx.strokeStyle=`rgba(220,235,255,${Math.min(.22,vel/6000)})`;ctx.lineWidth=2;for(let i=0;i<10;i++){const y=120+i*67,x=W-((t*1400+i*397)%(W+600));ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+220,y);ctx.stroke()}}
   ctx.restore();
   for(const a of amb)if(a.petal){ctx.save();ctx.translate(a.x+c*a.z*.6,a.y);ctx.rotate(a.r);ctx.scale(1,Math.abs(Math.sin(a.r*1.3))+.25);ctx.fillStyle=`rgba(255,${170+a.z*20|0},210,${.55+a.z*.2})`;
     ctx.beginPath();ctx.ellipse(0,0,7*a.z,4.5*a.z,0,0,7);ctx.fill();ctx.restore()}}
@@ -256,6 +256,8 @@ return {
   kill(drops,stonesN){return killSeq(drops||[],+stonesN||0)},
   setHero(h){Object.assign(HERO,h||{});if(h&&h.maxHp!=null)P.max=+h.maxHp;if(h&&h.hp!=null){P.hp=+h.hp;P.ghost=Math.max(P.ghost,P.hp)}},
   setStage(s){STAGE=String(s)},
+  /** 赶路巡航：hover 时场景持续往前卷动（修士处于前进状态），遇怪前关掉 */
+  setCruise(on){cruise=!!on},
   /** 载入一种怪物的三张图（dir+kind+'_idle/_atk/_hurt.webp'），立足点取图片底边中点；没载到的怪用狼顶上 */
   loadMonster(kind,dir){if(!kind||IMG[kind+'_idle'])return Promise.resolve(true);if(MISS.has(kind))return Promise.resolve(false);
     return Promise.all(['idle','atk','hurt'].map(p=>new Promise(ok=>{const i=new Image();i.onload=()=>ok([p,i]);i.onerror=()=>ok(null);i.src=dir+kind+'_'+p+'.webp'})))
