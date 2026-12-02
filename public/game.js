@@ -793,14 +793,14 @@ SCREENS.cultivate = {
     this.petLayer.replaceChildren(); clearTimeout(this.petT);
     const p = petOf(petActive()); if (!p) return;
     const sit = ART['pet_' + p.id + '_sit'];   // 有卧姿图就用卧姿（待 ChatGPT 出图），没有就用站姿
-    const pw = sit ? 300 : 250, cx = 900, FOOTY = PLAT_Y + 70, lift = p.sky ? 150 : 0;
+    const floaty = sit ? p.id === 'kun' : !!p.sky, pw = sit ? 290 : 250, cx = 900, FOOTY = PLAT_Y + 70, lift = floaty ? (sit ? 70 : 150) : 0;
     const tod = timeOfDay(), tone = {night: 'brightness(.7) saturate(.8) hue-rotate(-8deg)', dusk: 'brightness(.92) sepia(.18)', dawn: 'brightness(.96) sepia(.1)', day: ''}[tod];
     const sh = div(cx - pw * .42, FOOTY - 22, pw * .84, 44, {borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(0,0,0,.45),rgba(0,0,0,0))', transition: 'transform 2s ease-in-out, opacity 2s'});
     const wrap = div(cx - pw / 2, 0, pw, null, {pointerEvents: 'auto', cursor: 'pointer', transition: 'transform .35s ease'});
     const body = sit ? img('pet_' + p.id + '_sit', 0, 0, pw, null) : rawImg(petSrc(p.id, 'walk'), 0, 0, pw, null);
-    Object.assign(body.style, {transformOrigin: '50% 100%', filter: `${tone} drop-shadow(0 6px 6px rgba(0,0,0,.35))`, animation: REDUCED ? '' : p.sky ? 'petfloat 4.5s ease-in-out infinite' : 'petidle 3.2s ease-in-out infinite'});
+    Object.assign(body.style, {transformOrigin: '50% 100%', filter: `${tone} drop-shadow(0 6px 6px rgba(0,0,0,.35))`, animation: REDUCED ? '' : floaty ? 'petfloat 4.5s ease-in-out infinite' : 'petidle 3.2s ease-in-out infinite'});
     wrap.append(body); this.petLayer.append(sh, wrap);
-    let face = -1;   // 默认朝左，看着修士
+    const home = sit ? 1 : -1; let face = home;   // 默认朝左，看着修士（伴坐图本身朝左，走路图朝右要翻过来）
     const place = () => { wrap.style.top = (FOOTY - (body.offsetHeight || pw * .6) - lift) + 'px'; wrap.style.transform = `scaleX(${face})`; if (lift) { sh.style.opacity = '.45'; sh.style.transform = 'scale(.7)'; } };
     body.onload = place; place();
     const hop = () => body.animate([{transform: 'translateY(0)'}, {transform: 'translateY(-34px) scaleY(1.03)'}, {transform: 'translateY(0) scaleY(.96)'}, {transform: 'translateY(0)'}], {duration: 620, easing: 'ease-out'});
@@ -808,7 +808,7 @@ SCREENS.cultivate = {
     const idle = () => {
       if (!wrap.isConnected) return;
       const r = Math.random();
-      if (r < .35) { face = -face; wrap.style.transform = `scaleX(${face})`; this.petT = setTimeout(() => { face = -1; wrap.style.transform = `scaleX(${face})`; this.petT = setTimeout(idle, 6000 + Math.random() * 6000); }, 2500 + Math.random() * 2500); return; }
+      if (r < .35) { face = -face; wrap.style.transform = `scaleX(${face})`; this.petT = setTimeout(() => { face = home; wrap.style.transform = `scaleX(${face})`; this.petT = setTimeout(idle, 6000 + Math.random() * 6000); }, 2500 + Math.random() * 2500); return; }
       if (r < .6) hop();
       else body.animate([{transform: 'rotate(0)'}, {transform: 'rotate(-2deg)'}, {transform: 'rotate(2deg)'}, {transform: 'rotate(0)'}], {duration: 700});
       this.petT = setTimeout(idle, 6000 + Math.random() * 6000);
@@ -2044,7 +2044,7 @@ const CODEX = {tab: 0, sheet: null};
 const codexTabs = () => {
   const C = S?.codex ?? {}, has = (k, id) => (C[k] ?? []).includes(id);
   const own = new Set(petOwned());
-  const pets = PETS.map(p => ({id: p.id, name: p.n, raw: petSrc(p.id, 'walk'), got: own.has(p.id), pet: p}));
+  const pets = PETS.map(p => ({id: p.id, name: p.n, raw: ART['pet_' + p.id + '_sit']?.src ?? petSrc(p.id, 'walk'), got: own.has(p.id), pet: p}));
   const mons = MON_NAMES.flatMap((row, t) => row.map((n, s) => { const id = `m${t + 1}${s + 1}`;
     return {id, name: n, raw: MON_ART.has(id) ? `lilian/mon/${id}_idle.webp` : 'lilian/img/wolf_idle.webp', got: has('mon', id), boss: s === 4,
       lines: [`出没：历练 · ${SEG[t]}段各处${s === 4 ? '（首领）' : ''}`, s === 4 ? '每张图的第五只，体魄远胜同段妖兽' : `${SEG[t]}段常见妖兽`]}; }));
