@@ -1056,17 +1056,18 @@ const CHAT_BTN = {x: 1026, y: 322, s: 118};
 const MAIL_BTN = {x: 896, y: 322, s: 118};
 let mailBtnEl = null;
 function mailBtn() {
-  if (!S?.mail?.length) return (mailBtnEl = null);
+  if (!(S?.mail ?? []).some(m => !m.claimed)) return (mailBtnEl = null);   // 邮件都领完就不显示（Louis：新手领完礼包信按钮消失）
   const b = tap(MAIL_BTN.x, MAIL_BTN.y, MAIL_BTN.s, MAIL_BTN.s, () => openMail(), {zIndex: 16});
   b.className = 'tap chatbtn'; b.dataset.guide = '邮件'; mailBtnEl = b; mailPaint(b); return b;
 }
 function mailBtnUpdate() {
   if (!S) return;
-  if (!mailBtnEl?.isConnected && S.mail?.length && current && SH) { const nb = mailBtn(); if (nb) stage.append(nb); return; }   // 第一次收到邮件时补上按钮
+  if (!mailBtnEl?.isConnected && (S.mail ?? []).some(m => !m.claimed) && current && SH) { const nb = mailBtn(); if (nb) stage.append(nb); return; }   // 第一次收到邮件时补上按钮
   if (mailBtnEl?.isConnected) mailPaint(mailBtnEl);
 }
 function mailPaint(b) {
   const n = (S.mail ?? []).filter(m => !m.claimed).length;
+  if (!n) { b.remove(); mailBtnEl = null; return; }
   b.replaceChildren(el('div', 'chatbtn-in mailbtn-in t', null, '信'));
   if (n) b.append(el('div', 'chatbtn-n t', null, String(n)));
 }
