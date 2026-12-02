@@ -421,6 +421,13 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           if (!Array.isArray(words) || words.length > 500 || !words.every(w => typeof w === 'string' && w.trim() && w.length <= 20)) throw fail('屏蔽词每个最多 20 字，最多 500 个');
           await chat.setWords([...new Set(words.map(w => w.trim()))]); return response({ok:true});
         }
+        // 搬家用：导出全部存档（玩家、账号、邀请码、聊天、传闻、设置），在新服务器上用 `node server.mjs --import 文件` 导入
+        if (path === 'admin-export' && method === 'GET') {
+          const dump = {format: 'yimai-backup-1', at: now, tables: {}};
+          for (const t of ['core_lab_accounts', 'core_lab_logins', 'core_lab_invites', 'core_lab_admin', 'core_lab_news', 'core_lab_chat', 'core_lab_kv'])
+            dump.tables[t] = await sql().prepare(`SELECT * FROM ${t}`).bind().all();
+          return new Response(JSON.stringify(dump), {headers: {'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="yimai-backup-${now}.json"`, 'Cache-Control': 'no-store'}});
+        }
         if (path === 'admin-logout' && method === 'POST') {
           const m = /^Bearer adm\.([a-f0-9]{48})$/.exec(request.headers.get('Authorization'));
           await sql().prepare('DELETE FROM core_lab_admin_sessions WHERE hash = ?').bind(await digest(m[1])).run();

@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0d1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="仙途后台">
+<link rel="manifest" href="manifest-admin.webmanifest">
+<link rel="apple-touch-icon" href="assets/web/admin-icon-180.png">
+<link rel="icon" href="assets/web/admin-icon-192.png">
+<title>一脉仙途 · 后台</title>
+<style>
+@font-face{font-family:XianSerif;src:url(assets/web/font-b.woff) format("woff");font-weight:400 700}
+:root{--bg:#0d1116;--card:#161b22;--line:#2a313b;--gold:#e2c27a;--gold2:#b8955a;--text:#e9e2cf;--dim:#8f98a3;--ok:#5fd08a;--red:#e0675a;--blue:#7fb8ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+h1,.serif{font-family:XianSerif,"Songti SC",serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--gold2);background:#1d232b;border-radius:8px;padding:8px 14px}
+button.gold{background:linear-gradient(#f3dfa6,#c99d52);color:#2b1a06;border-color:#f2d27e;font-weight:700}
+button.ghost{border-color:var(--line);color:var(--dim)}
+button:disabled{opacity:.5}
+input,select{background:#0f1318;border:1px solid var(--line);border-radius:8px;padding:9px 12px;outline:0}
+input:focus,select:focus{border-color:var(--gold)}
+header{position:sticky;top:0;z-index:5;background:rgba(13,17,22,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+h1{margin:0;font-size:20px;color:var(--gold);letter-spacing:2px}
+.pillbar{display:flex;gap:6px;margin-top:10px}
+.pillbar button{flex:1;border-color:var(--line);color:var(--dim)}
+.pillbar button.on{border-color:var(--gold);color:var(--gold);background:#231f17}
+main{padding:12px 14px 40px;max-width:1200px;margin:0 auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:22px;color:var(--gold)}
+.stat span{color:var(--dim);font-size:12px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card.on{border-color:rgba(95,208,138,.5)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#555d66;margin-right:6px;vertical-align:1px}
+.on .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.name{font-family:XianSerif,"Songti SC",serif;font-size:19px;color:var(--gold)}
+.sub{color:var(--dim);font-size:12.5px}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;margin-top:10px}
+.kv div{background:#10151b;border-radius:8px;padding:6px 8px}
+.kv i{display:block;font-style:normal;color:var(--dim);font-size:11.5px}
+.kv b{font-weight:600;font-size:14px}
+.more{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;font-size:13px;color:#c8c2b2;display:none}
+.card.open .more{display:block}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:1px 7px;margin:2px 4px 2px 0;font-size:12px}
+.ok{color:var(--ok)}.red{color:var(--red)}.blue{color:var(--blue)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--dim);font-weight:400;font-size:12px}
+.irow{border-top:1px solid var(--line);padding:10px 2px;display:grid;gap:3px}
+.code{font-family:ui-monospace,Menlo,monospace;letter-spacing:1px;color:var(--gold)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.panel h3{margin:0 0 10px;font-size:15px;color:var(--gold)}
+.fresh{background:#10151b;border:1px solid var(--gold2);border-radius:10px;padding:10px;margin-top:10px}
+.fresh .line{display:flex;align-items:center;gap:8px;padding:4px 0}
+#login{max-width:360px;margin:16vh auto 0;padding:0 20px;text-align:center}
+#login h1{font-size:28px;margin-bottom:6px}
+#login input{width:100%;margin:18px 0 12px;font-size:17px;padding:12px}
+#login button{width:100%;padding:12px;font-size:17px}
+#toast{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d232b;border:1px solid var(--gold2);border-radius:10px;padding:10px 18px;display:none;z-index:20;max-width:90vw}
+#ios{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;z-index:30;align-items:flex-end;justify-content:center}
+#ios .box{background:var(--card);border:1px solid var(--gold2);border-radius:14px 14px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-width:480px;width:100%}
+.empty{color:var(--dim);text-align:center;padding:40px 0}
+@media (max-width:420px){.kv{grid-template-columns:repeat(3,1fr)}.list{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="login" style="display:none">
+  <h1>一脉仙途 · 后台</h1>
+  <div class="sub" id="pwtitle">管理员登录</div>
+  <input id="pw" type="password" placeholder="后台密码" autocomplete="current-password">
+  <input id="pw2" type="password" placeholder="再输一次" autocomplete="new-password" style="display:none;margin-top:0">
+  <button class="gold" id="pwgo">登 录</button>
+  <p class="sub" id="pwmsg"></p>
+</div>
+<div id="app" style="display:none">
+  <header>
+    <div class="row">
+      <h1 class="grow">一脉仙途 · 后台</h1>
+      <button id="install" class="ghost">＋ 添加桌面</button>
+      <button id="backup" class="ghost">下载全部存档</button>
+      <button id="out" class="ghost">退出</button>
+    </div>
+    <div class="pillbar"><button data-tab="players" class="on">玩家</button><button data-tab="invites">邀请码</button><button data-tab="chat">聊天</button></div>
+  </header>
+  <main>
+    <section id="players">
+      <div class="stats" id="stats"></div>
+      <div class="row" style="margin-bottom:10px">
+        <input id="q" class="grow" placeholder="搜名字 / 道号 / 账号 / 邀请码">
+        <select id="filter"><option value="all">全部</option><option value="online">只看在线</option></select>
+        <select id="sort"><option value="seen">最近在线</option><option value="realm">境界</option><option value="stones">灵石</option><option value="created">注册时间</option><option value="logins">登录次数</option></select>
+      </div>
+      <div class="sub" id="upd" style="margin-bottom:8px"></div>
+      <div class="list" id="list"></div>
+    </section>
+    <section id="invites" style="display:none">
+      <div class="panel">
+        <h3>生成测试账号邀请码（一人一码）</h3>
+        <div class="row">
+          <input id="note" class="grow" maxlength="20" placeholder="给谁？写上名字，例如：小王、表哥">
+          <button class="gold" id="gen">生 成</button>
+        </div>
+        <div class="sub" style="margin-top:6px">每个码只能注册一个账号。玩家页会显示"邀请给：谁"，方便对上人。</div>
+        <div id="fresh"></div>
+      </div>
+      <div class="panel">
+        <div class="row" style="margin-bottom:8px"><h3 class="grow" style="margin:0">全部邀请码</h3><select id="ifilter"><option value="all">全部</option><option value="free">未使用</option><option value="used">已注册</option><option value="revoked">已作废</option></select></div>
+        <div id="itable"></div>
+      </div>
+    </section>
+    <section id="chat" style="display:none">
+      <div class="panel">
+        <div class="row"><h3 class="grow" style="margin:0">世界频道</h3><span class="sub" id="chatstate"></span><button id="chaton">关闭频道</button></div>
+        <div class="sub" style="margin-top:6px">关掉后玩家看不到聊天、也发不了。消息保留 3 天。</div>
+      </div>
+      <div class="panel" id="mutepanel"><h3>禁言中</h3><div id="mutes"></div></div>
+      <div class="panel">
+        <h3>自定义屏蔽词</h3>
+        <div class="sub" style="margin-bottom:6px">一行一个，发出的消息里这些字会变成 *。常见脏话、广告、涉政词已经内置，这里只加额外的。</div>
+        <textarea id="words" rows="4" style="width:100%;box-sizing:border-box;background:#10151b;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:15px"></textarea>
+        <div class="row" style="margin-top:6px"><span class="grow"></span><button class="gold" id="savewords">保存屏蔽词</button></div>
+      </div>
+      <div class="panel"><h3>最近消息</h3><div id="cmsgs"></div></div>
+    </section>
+  </main>
+</div>
+<div id="ios"><div class="box">
+  <h3 class="serif" style="margin:0 0 10px;color:var(--gold)">添加到桌面</h3>
+  <p>iPhone / iPad：用 Safari 打开本页 → 点底部 <b>分享</b> 按钮 → 选 <b>添加到主屏幕</b>。</p>
+  <p>安卓：浏览器菜单 → <b>添加到主屏幕</b> / <b>安装应用</b>。</p>
+  <button class="gold" style="width:100%" onclick="document.getElementById('ios').style.display='none'">知道了</button>
+</div></div>
+<div id="toast"></div>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const toast = m => { $('toast').textContent = m; $('toast').style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').style.display = 'none', 2200); };
+let token = localStorage.getItem('yimai-admin') || '', P = [], I = [], serverNow = Date.now(), timer;
+async function api(path, body) {
+  const r = await fetch('/core-api/' + path, {method: body === undefined ? 'GET' : 'POST', headers: {'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})}, body: body === undefined ? undefined : JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && !['admin-login', 'admin-setup'].includes(path)) { token = ''; localStorage.removeItem('yimai-admin'); showLogin(d.error); throw new Error(d.error); }
+  if (!r.ok) throw new Error(d.error || '服务暂不可用');
+  return d;
+}
+const num = n => { n = Number(n) || 0; for (const [v, u] of [[1e16, '京'], [1e12, '兆'], [1e8, '亿'], [1e4, '万']]) if (Math.abs(n) >= v) return +(n / v).toPrecision(3) + u; return String(Math.floor(n)); };
+const pad = n => String(n).padStart(2, '0');
+const when = t => { if (!t) return '—'; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const ago = t => { if (!t) return '从未'; const s = Math.max(0, (serverNow - t) / 1000); return s < 60 ? '刚刚' : s < 3600 ? Math.floor(s / 60) + ' 分钟前' : s < 86400 ? Math.floor(s / 3600) + ' 小时前' : Math.floor(s / 86400) + ' 天前'; };
+const LAYER = '一二三四五六七八九十';
+
+let setup = false;
+async function showLogin(msg) {
+  clearInterval(timer); $('app').style.display = 'none'; $('login').style.display = 'block'; $('pwmsg').textContent = msg || '';
+  try { setup = !(await (await fetch('/core-api/admin-status')).json()).configured; } catch {}
+  $('pwtitle').textContent = setup ? '第一次使用：设置后台密码（至少 6 位）' : '管理员登录';
+  $('pw').placeholder = setup ? '设置后台密码' : '后台密码'; $('pw').autocomplete = setup ? 'new-password' : 'current-password';
+  $('pw2').style.display = setup ? 'block' : 'none'; $('pwgo').textContent = setup ? '设置并进入' : '登 录'; $('pw').focus();
+}
+async function login() {
+  if (setup && $('pw').value !== $('pw2').value) { $('pwmsg').textContent = '两次输入不一样'; return; }
+  $('pwgo').disabled = true;
+  try { token = (await api(setup ? 'admin-setup' : 'admin-login', {password: $('pw').value})).token; localStorage.setItem('yimai-admin', token); $('pw').value = $('pw2').value = ''; start(); }
+  catch (e) { $('pwmsg').textContent = e.message; if (/已设置过/.test(e.message)) showLogin(e.message); } finally { $('pwgo').disabled = false; }
+}
+$('pwgo').onclick = login; $('pw').onkeydown = $('pw2').onkeydown = e => { if (e.key === 'Enter') login(); };
+$('backup').onclick = async () => { try { const r = await fetch('/core-api/admin-export', {headers: {Authorization: 'Bearer ' + token}}); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '导出失败');
+  const b = await r.blob(), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'yimai-backup-' + Date.now() + '.json'; a.click(); toast('存档已下载，请妥善保管（含全部玩家数据）'); } catch (e) { toast(e.message); } };
+$('out').onclick = async () => { try { await api('admin-logout', {}); } catch {} token = ''; localStorage.removeItem('yimai-admin'); showLogin('已退出'); };
+
+document.querySelectorAll('.pillbar button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.pillbar button').forEach(x => x.classList.toggle('on', x === b));
+  for (const t of ['players', 'invites', 'chat']) $(t).style.display = b.dataset.tab === t ? '' : 'none';
+  if (b.dataset.tab === 'invites') loadInvites();
+  if (b.dataset.tab === 'chat') loadChat();
+});
+
+async function loadPlayers() {
+  try { const d = await api('admin-players'); P = d.players; serverNow = d.now; renderPlayers(); $('upd').textContent = '更新于 ' + when(d.now) + ' · 每 20 秒自动刷新 · 点卡片看详情'; } catch (e) { if (token) toast(e.message); }
+}
+function renderPlayers() {
+  const q = $('q').value.trim().toLowerCase(), f = $('filter').value, by = $('sort').value;
+  const on = P.filter(p => p.online).length, today = P.filter(p => serverNow - p.seenAt < 86400000).length;
+  const newToday = P.filter(p => p.createdAt && serverNow - p.createdAt < 86400000).length;
+  $('stats').innerHTML = [['在线', on, 'ok'], ['玩家总数', P.length], ['24 小时活跃', today], ['24 小时新注册', newToday], ['最高境界', P.reduce((m, p) => p.realmIndex > (m?.realmIndex ?? -1) ? p : m, null)?.realm ?? '—']]
+    .map(([k, v, c]) => `<div class="stat"><b class="${c || ''}">${esc(v)}</b><span>${k}</span></div>`).join('');
+  let list = P.filter(p => (f === 'all' || p.online) && (!q || [p.name, p.username, p.invite, p.inviteFor].some(x => String(x).toLowerCase().includes(q))));
+  const key = {seen: p => p.seenAt, realm: p => p.realmIndex * 100 + p.layer, stones: p => p.stones, created: p => p.createdAt ?? 0, logins: p => p.loginCount}[by];
+  list = list.sort((a, b) => Number(b.online) - Number(a.online) || key(b) - key(a));
+  $('list').innerHTML = list.length ? list.map(p => `<div class="card${p.online ? ' on' : ''}" data-id="${esc(p.id)}">
+    <div class="row"><span class="dot"></span><span class="name">${esc(p.name)}</span><span class="sub grow">${p.username ? '@' + esc(p.username) : '老测试号'}${p.inviteFor ? ` · 邀请给 <b style="color:var(--text)">${esc(p.inviteFor)}</b>` : ''}</span>
+      <span class="sub ${p.online ? 'ok' : ''}">${p.online ? '在线' : ago(p.seenAt)}</span></div>
+    <div class="sub" style="margin-top:2px">${esc(p.realm)}${LAYER[p.layer - 1] ?? p.layer}层 · 等级 ${p.level} · 历练 ${p.tier} 段${p.adventure ? ' · <span class="blue">历练中</span>' : ''}</div>
+    <div class="kv">
+      <div><i>灵石</i><b>${num(p.stones)}</b></div>
+      <div><i>修为</i><b>${num(p.xp)}</b></div>
+      <div><i>灵气</i><b>${num(p.qi)}/${num(p.qiMax)}</b></div>
+      <div><i>灵田</i><b>Lv${p.field.level} · ${p.field.planted}/${p.field.unlocked}</b></div>
+      <div><i>可收获</i><b class="${p.field.ready ? 'ok' : ''}">${p.field.ready} 块</b></div>
+      <div><i>丹药</i><b>${p.pills.total} 颗</b></div>
+      <div><i>洞府 / 灵脉</i><b>${p.estate} / ${p.vein}</b></div>
+      <div><i>功法</i><b>${p.manuals} 部</b></div>
+      <div><i>登录次数</i><b>${p.loginCount}</b></div>
+    </div>
+    <div class="more">
+      <div>最近登录：${when(p.lastLogin)}（${ago(p.lastLogin)}）　最后在线：${when(p.seenAt)}</div>
+      <div>注册：${when(p.createdAt)}　邀请码：<span class="code">${esc(p.invite || '—')}</span></div>
+      <div>种子 ${p.seeds} · 灵草 ${p.herbs} · 累计收获 ${p.field.harvested} 株 · 装备 ${p.gear} 件 · 历练 ${p.adventureRuns} 次 · 炼丹炉队列 ${p.furnace.queue}${p.failures ? ' · 连续突破失败 ' + p.failures + ' 次' : ''}</div>
+      ${p.adventure ? `<div class="blue">正在历练：${esc(p.adventure.map)}，${p.adventure.endsAt > serverNow ? '约 ' + Math.ceil((p.adventure.endsAt - serverNow) / 60000) + ' 分钟后结束' : '已结束待领取'}</div>` : ''}
+      <div style="margin-top:4px">${p.pills.kinds.length ? p.pills.kinds.map(([n, c]) => `<span class="tag">${esc(n)} ×${c}</span>`).join('') : '<span class="sub">没有丹药</span>'}</div>
+    </div></div>`).join('') : '<div class="empty">没有符合条件的玩家</div>';
+}
+$('list').onclick = e => { const c = e.target.closest('.card'); if (c) c.classList.toggle('open'); };
+['q', 'filter', 'sort'].forEach(id => $(id).addEventListener('input', renderPlayers));
+
+const link = code => location.origin + '/game?invite=' + encodeURIComponent(code);
+const copy = async (s, m = '已复制') => { try { await navigator.clipboard.writeText(s); toast(m); } catch { prompt('复制下面的内容', s); } };
+async function loadInvites() { try { I = (await api('admin-invites')).invites; renderInvites(); } catch (e) { if (token) toast(e.message); } }
+function renderInvites() {
+  const f = $('ifilter').value;
+  const st = i => i.revoked ? 'revoked' : i.used >= i.maxUses ? 'used' : 'free';
+  const rows = I.filter(i => f === 'all' || st(i) === f);
+  $('itable').innerHTML = rows.length ? rows.map(i => `<div class="irow">
+    <div class="row"><b class="grow" style="font-size:16px">${esc(i.note || '—')}</b>
+      ${i.revoked ? '<span class="red">已作废</span>' : i.used >= i.maxUses ? '<span class="sub">已注册</span>' : '<span class="ok">未使用</span>'}</div>
+    <div class="row"><span class="code grow">${esc(i.code)}</span><span class="sub">${when(i.createdAt)}</span></div>
+    ${i.usedBy ? `<div class="sub">注册账号：@${esc(i.usedBy)}</div>` : ''}
+    ${st(i) === 'free' ? `<div class="row" style="margin-top:6px"><button data-copy="${esc(i.code)}">复制链接</button><button class="ghost" data-revoke="${esc(i.code)}">作废</button></div>` : ''}
+  </div>`).join('') : '<div class="empty">还没有邀请码</div>';
+}
+$('ifilter').oninput = renderInvites;
+$('itable').onclick = async e => {
+  const c = e.target.dataset.copy, r = e.target.dataset.revoke;
+  if (c) copy(link(c), '邀请链接已复制');
+  if (r && confirm(`作废邀请码 ${r}？作废后不能再用来注册。`)) { try { await api('admin-revoke', {code: r}); toast('已作废'); loadInvites(); } catch (e) { toast(e.message); } }
+};
+$('gen').onclick = async () => {
+  const who = $('note').value.trim();
+  if (!who) { toast('先写上这个码给谁'); $('note').focus(); return; }
+  $('gen').disabled = true;
+  try {
+    const [c] = (await api('admin-invite', {count: 1, maxUses: 1, note: who})).codes;
+    const msg = `一脉仙途内测邀请（给 ${who}）：打开 ${link(c)} ，在注册页填道号、账号、密码即可，邀请码 ${c}`;
+    $('fresh').innerHTML = `<div class="fresh"><div class="line"><b class="grow">给 <span class="ok">${esc(who)}</span> 的邀请码</b></div>
+      <div class="line"><span class="code grow" style="font-size:20px">${esc(c)}</span></div>
+      <div class="row"><button id="cpc">复制码</button><button id="cpl">复制链接</button><button class="gold" id="cpm">复制整段邀请话术</button></div></div>`;
+    $('cpc').onclick = () => copy(c); $('cpl').onclick = () => copy(link(c), '邀请链接已复制'); $('cpm').onclick = () => copy(msg, '邀请话术已复制，直接发给他');
+    $('note').value = ''; loadInvites();
+  } catch (e) { toast(e.message); } finally { $('gen').disabled = false; }
+};
+$('note').onkeydown = e => { if (e.key === 'Enter') $('gen').click(); };
+
+// 聊天：开关、删消息、禁言、屏蔽词
+let C = null;
+const EMOJI = ['道友好', '闭关中', '渡劫了', '发财了', '炸炉了', '出丹啦', '出神器', '求带', '溜了', '厉害', '非酋', '真的假的', '挂机中', '道友留步', '送你的', '气死了'];
+async function loadChat() { try { C = await api('admin-chat'); renderChat(); } catch (e) { if (token) toast(e.message); } }
+function renderChat() {
+  $('chatstate').innerHTML = C.on ? '<span class="ok">开启中</span>' : '<span class="red">已关闭</span>';
+  $('chaton').textContent = C.on ? '关闭频道' : '打开频道'; $('chaton').className = C.on ? 'ghost' : 'gold';
+  if (document.activeElement !== $('words')) $('words').value = C.words.join('\n');
+  $('mutes').innerHTML = C.mutes.length ? C.mutes.map(m => `<div class="row" style="padding:4px 0"><b class="grow">${esc(m.name)}</b><span class="sub">${m.until > serverNow + 365 * 864e5 ? '永久' : '到 ' + when(m.until)}</span><button class="ghost" data-unmute="${esc(m.pid)}">解除</button></div>`).join('') : '<div class="sub">没有人被禁言</div>';
+  $('cmsgs').innerHTML = C.msgs.length ? C.msgs.slice().reverse().map(m => `<div class="irow"${m.deleted ? ' style="opacity:.45"' : ''}>
+    <div class="row"><b class="grow">【${esc(m.realmName)}】${esc(m.name)}</b><span class="sub">${when(m.at)}</span></div>
+    <div>${esc(m.text)}${m.share ? ` <span class="tag">炫耀：${esc(m.share.name)}</span>` : ''}${m.emoji ? ` <span class="tag">表情：${esc(EMOJI[m.emoji - 1] ?? m.emoji)}</span>` : ''}${m.deleted ? ' <span class="red">（已删除）</span>' : ''}</div>
+    <div class="row" style="margin-top:4px">${m.deleted ? '' : `<button class="ghost" data-del="${m.id}">删除</button>`}
+      <button class="ghost" data-mute="${esc(m.pid)}" data-name="${esc(m.name)}" data-min="60">禁言 1 小时</button>
+      <button class="ghost" data-mute="${esc(m.pid)}" data-name="${esc(m.name)}" data-min="1440">禁言 1 天</button>
+      <button class="ghost" data-mute="${esc(m.pid)}" data-name="${esc(m.name)}" data-min="-1">永久禁言</button></div></div>`).join('') : '<div class="empty">还没有人说话</div>';
+}
+$('chaton').onclick = async () => { if (C.on && !confirm('关闭世界频道？所有玩家都看不到也发不了。')) return; try { await api('admin-chat-on', {on: !C.on}); loadChat(); } catch (e) { toast(e.message); } };
+$('savewords').onclick = async () => { try { await api('admin-chat-words', {words: $('words').value.split(/\n/).map(w => w.trim()).filter(Boolean)}); toast('已保存'); $('words').blur(); loadChat(); } catch (e) { toast(e.message); } };
+$('chat').onclick = async e => {
+  const d = e.target.dataset;
+  try {
+    if (d.del && confirm('删除这条消息？')) { await api('admin-chat-del', {id: Number(d.del)}); toast('已删除'); loadChat(); }
+    if (d.mute && confirm(`禁言 ${d.name}？`)) { await api('admin-chat-mute', {pid: d.mute, minutes: Number(d.min), name: d.name}); toast('已禁言'); loadChat(); }
+    if (d.unmute) { await api('admin-chat-mute', {pid: d.unmute, minutes: 0}); toast('已解除'); loadChat(); }
+  } catch (err) { toast(err.message); }
+};
+
+// 添加桌面：安卓/电脑用系统安装弹窗；iPhone 给步骤说明；已从桌面打开时隐藏按钮
+let deferred = null;
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if (standalone) $('install').style.display = 'none';
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
+$('install').onclick = async () => { if (deferred) { deferred.prompt(); deferred = null; } else $('ios').style.display = 'flex'; };
+
+function start() {
+  $('login').style.display = 'none'; $('app').style.display = 'block';
+  loadPlayers(); if (location.hash === '#invites') document.querySelector('[data-tab=invites]').click(); clearInterval(timer); timer = setInterval(() => { if (document.hidden) return; loadPlayers(); if ($('chat').style.display !== 'none') loadChat(); }, 20000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token) loadPlayers(); });
+token ? start() : showLogin();
+})();
+</script>
+</body>
+</html>

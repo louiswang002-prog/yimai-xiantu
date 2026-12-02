@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# 一脉仙途 服务器管理命令（install.sh 会装到 /usr/local/bin/yimai）
+set -euo pipefail
+APP=/opt/yimai DATA=/var/lib/yimai NODE=/opt/node/bin/node
+need_root() { [ "$(id -u)" = 0 ] || { echo "请加 sudo"; exit 1; }; }
+case "${1:-help}" in
+  status)
+    systemctl --no-pager --lines=0 status yimai caddy | grep -E '●|Active' || true
+    echo "代码版本：$(git -C $APP log --oneline -1)"
+    echo "域名：$(cat /etc/yimai.domain 2>/dev/null || echo '（未设置，用 IP 访问）')"
+    echo "存档：$(du -h $DATA/yimai.sqlite 2>/dev/null | cut -f1)   备份：$(ls $DATA/backups 2>/dev/null | wc -l) 份" ;;
+  logs) journalctl -u yimai -n "${2:-100}" --no-pager ;;
+  restart) need_root; systemctl restart yimai; echo 已重启 ;;
+  update)
+    need_root
+    old=$(git -C $APP rev-parse HEAD)
+    git -C $APP fetch -q origin main || { [ "${2:-}" = --quiet ] || echo "拉取失败（网络？）"; exit 0; }
+    new=$(git -C $APP rev-parse origin/main)
+    if [ "$old" = "$new" ]; then [ "${2:-}" = --quiet ] || echo "已经是最新：$(git -C $APP log --oneline -1)"; exit 0; fi
+    git -C $APP reset -q --hard origin/main
+    install -m 755 $APP/deploy/yimai /usr/local/bin/yimai
+    systemctl restart yimai
+    echo "已更新到：$(git -C $APP log --oneline -1)" ;;
+  backup)
+    mkdir -p $DATA/backups
+    f=$DATA/backups/yimai-$(date +%Y%m%d-%H%M%S).sqlite
+    $NODE --no-warnings -e "const {DatabaseSync}=require('node:sqlite');const d=new DatabaseSync('$DATA/yimai.sqlite');d.exec(\"VACUUM INTO '$f'\")"
+    chown yimai:yimai "$f" 2>/dev/null || true
+    find $DATA/backups -name 'yimai-*.sqlite' -mtime +14 -delete
+    echo "已备份：$f" ;;
+  import)
+    need_root
+    [ -f "${2:-}" ] || { echo "用法：sudo yimai import 备份文件.json   （备份文件从旧后台「下载全部存档」得到）"; exit 1; }
+    cp "$2" /tmp/yimai-import.json && chmod 644 /tmp/yimai-import.json
+    systemctl stop yimai
+    "$0" backup >/dev/null 2>&1 || true
+    runuser -u yimai -- env YIMAI_DB=$DATA/yimai.sqlite $NODE --no-warnings $APP/server.mjs --import /tmp/yimai-import.json ${3:-} || { systemctl start yimai; exit 1; }
+    rm -f /tmp/yimai-import.json
+    systemctl start yimai; echo "已导入并重启" ;;
+  write-caddy)
+    d="${2:-}"
+    if [ -n "$d" ]; then site="$d, www.$d"; echo "$d" > /etc/yimai.domain; else site=":80"; rm -f /etc/yimai.domain; fi
+    cat > /etc/caddy/Caddyfile <<CADDY
+$site {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}
+CADDY
+    ;;
+  domain)
+    need_root
+    [ -n "${2:-}" ] || { echo "用法：sudo yimai domain 你的域名   （先把域名 A 记录解析到本服务器 IP）"; exit 1; }
+    "$0" write-caddy "$2"
+    systemctl reload caddy 2>/dev/null || systemctl restart caddy
+    echo "已切到 https://$2/ ，第一次访问时自动申请证书（要等域名解析生效，几分钟内）" ;;
+  *) cat <<HELP
+yimai status            看运行状态
+yimai logs [行数]       看游戏服务日志
+sudo yimai update       马上从 GitHub 拉最新代码（平时每 2 分钟自动拉）
+sudo yimai restart      重启游戏服务
+sudo yimai backup       马上备份存档（平时每天 4 点自动备份，留 14 天）
+sudo yimai import 文件  导入从旧后台下载的全部存档（新库非空时拒绝，强制覆盖加 --force）
+sudo yimai domain 域名  绑定域名并自动开启 HTTPS
+HELP
+  ;;
+esac

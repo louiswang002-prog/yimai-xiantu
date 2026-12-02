@@ -86,6 +86,7 @@ th{color:var(--dim);font-weight:400;font-size:12px}
     <div class="row">
       <h1 class="grow">一脉仙途 · 后台</h1>
       <button id="install" class="ghost">＋ 添加桌面</button>
+      <button id="backup" class="ghost">下载全部存档</button>
       <button id="out" class="ghost">退出</button>
     </div>
     <div class="pillbar"><button data-tab="players" class="on">玩家</button><button data-tab="invites">邀请码</button><button data-tab="chat">聊天</button></div>
@@ -173,6 +174,8 @@ async function login() {
   catch (e) { $('pwmsg').textContent = e.message; if (/已设置过/.test(e.message)) showLogin(e.message); } finally { $('pwgo').disabled = false; }
 }
 $('pwgo').onclick = login; $('pw').onkeydown = $('pw2').onkeydown = e => { if (e.key === 'Enter') login(); };
+$('backup').onclick = async () => { try { const r = await fetch('/core-api/admin-export', {headers: {Authorization: 'Bearer ' + token}}); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '导出失败');
+  const b = await r.blob(), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'yimai-backup-' + Date.now() + '.json'; a.click(); toast('存档已下载，请妥善保管（含全部玩家数据）'); } catch (e) { toast(e.message); } };
 $('out').onclick = async () => { try { await api('admin-logout', {}); } catch {} token = ''; localStorage.removeItem('yimai-admin'); showLogin('已退出'); };
 
 document.querySelectorAll('.pillbar button').forEach(b => b.onclick = () => {
