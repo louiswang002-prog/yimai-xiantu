@@ -377,8 +377,8 @@ SCREENS.field = {
     stage.append(this.lvT);
     const badge = (y, icon, label, fn) => { const g = tap(990, y, 150, 242, fn);
       g.append(img('side_badge', 0, 0, 150), img(icon, 17, 14, 116, 116, {objectFit: 'contain'}), text(label, 0, 136, 150, 36, {}, 't gold')); stage.append(g); };
-    badge(360, 'icon_book', '药典', () => this.openBook());
-    badge(620, 'icon_mortar_cut', '炼丹', () => show('alchemy'));
+    badge(470, 'icon_book', '药典', () => this.openBook());
+    badge(730, 'icon_mortar_cut', '炼丹', () => show('alchemy'));
     // 底部操作条：按钮放在操作条正中；主字 + 一行状态小字
     const BY = 2052, BH = 1130 * ASP.action_bar, MW = 560, MH = MW * ASP.btn_main;
     stage.append(img('action_bar', 20, BY, 1130));
@@ -1014,25 +1014,35 @@ async function chatPoll() {
     CHAT.on = r.on; CHAT.muteUntil = r.muteUntil;
     const gone = new Set(r.removed ?? []); const before = CHAT.msgs.length;
     CHAT.msgs = [...CHAT.msgs.filter(m => !gone.has(m.id)), ...r.msgs.filter(m => !gone.has(m.id))].slice(-100);
-    if (r.msgs.length) { if (CHAT.last && !CHAT.open) CHAT.unread += r.msgs.filter(m => !m.mine).length; CHAT.last = r.msgs.at(-1).id; }
+    if (r.msgs.length) { const others = r.msgs.filter(m => !m.mine);
+      if (CHAT.ready && !CHAT.open) { CHAT.unread += others.length; if (others.length) chatBubble(others.at(-1)); } CHAT.last = r.msgs.at(-1).id; }
     if (r.msgs.length || CHAT.msgs.length !== before + r.msgs.length) { chatBarUpdate(); CHAT.open?.render(); }
   } catch {}
 }
 function chatLoop() { clearTimeout(CHAT.timer); CHAT.timer = setTimeout(async () => { if (!document.hidden) await chatPoll(); chatLoop(); }, CHAT.open ? 3000 : 8000); }
+// 入口：右上角「天下仙榜」下面的圆形「聊」按钮（那一块没有功能按钮，哪页都不挡东西）；有未读显示红色数字。
+// 来新消息时左边弹出一个大字气泡，停 4 秒自动收起，点气泡直接打开聊天窗（Louis 2026-12-01：原来底部横条看不见还挡按钮）
+const CHAT_BTN = {x: 1026, y: 322, s: 118};
 function chatBar() {
   if (!CHAT.on) return null;
-  const b = tap(70, 2168, 1030, 62, () => openChat(), {background: 'linear-gradient(90deg, rgba(6,14,26,.25), rgba(6,14,26,.82) 8%, rgba(6,14,26,.82) 92%, rgba(6,14,26,.25))',
-    borderRadius: '31px', border: '1px solid rgba(255,220,140,.35)', zIndex: 15, overflow: 'hidden'});
+  const b = tap(CHAT_BTN.x, CHAT_BTN.y, CHAT_BTN.s, CHAT_BTN.s, () => openChat(), {zIndex: 16});
+  b.className = 'tap chatbtn';
   CHAT.bar = b; chatBarUpdate(true); return b;
 }
 function chatBarUpdate(force) {
   const b = CHAT.bar; if (!b || (!force && !b.isConnected)) return;
-  const m = CHAT.msgs.at(-1);
-  b.replaceChildren(el('div', 'abs t', {left: '26px', top: '8px', height: '46px', lineHeight: '46px', fontSize: '28px', color: '#f3d58a', fontWeight: 700}, '世界'),
-    el('div', 'abs', {left: '108px', top: '8px', width: '850px', height: '46px', lineHeight: '46px', fontSize: '30px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#e8e2d0'},
-      m ? `【${m.realmName}】${m.name}：${m.text || ''}${m.share ? ' [' + shareTitle(m.share) + ']' : ''}${m.emoji ? ' [' + (EMOJI_NAMES[m.emoji - 1] ?? '表情') + ']' : ''}` : '道友们都在这里，点开说两句'));
-  if (CHAT.unread) b.append(el('div', 'abs t', {right: '18px', top: '11px', minWidth: '40px', height: '40px', lineHeight: '40px', borderRadius: '20px', padding: '0 8px',
-    background: 'radial-gradient(circle at 35% 30%, #ff8a6a, #c81e1e)', color: '#fff', fontSize: '26px', textAlign: 'center'}, CHAT.unread > 99 ? '99+' : String(CHAT.unread)));
+  b.replaceChildren(el('div', 'chatbtn-in t', null, '聊'));
+  if (CHAT.unread) b.append(el('div', 'chatbtn-n t', null, CHAT.unread > 99 ? '99+' : String(CHAT.unread)));
+}
+function chatBubble(m) {
+  if (!CHAT.bar?.isConnected || CHAT.open) return;
+  stage.querySelectorAll('.chatbubble').forEach(e => e.remove());
+  const txt = `【${m.realmName}】${m.name}：${m.text || ''}${m.share ? ' [' + shareTitle(m.share) + ']' : ''}${m.emoji ? ' [' + (EMOJI_NAMES[m.emoji - 1] ?? '表情') + ']' : ''}`;
+  const w = 600, bub = tap(CHAT_BTN.x - w - 14, CHAT_BTN.y + 14, w, 90, () => { bub.remove(); openChat(); }, {zIndex: 17});
+  bub.className = 'tap chatbubble';
+  bub.append(el('div', 'chatbubble-in', null, txt));
+  stage.append(bub);
+  setTimeout(() => { bub.classList.add('out'); setTimeout(() => bub.remove(), 400); }, 4000);
 }
 function shareDetail(sh) {
   const c = shareColor(sh), d = sheet(700, 760, shareTitle(sh), '道友炫耀'), b = d.body;
@@ -1903,7 +1913,7 @@ function welcomeBack() {
     if (!S.active) await act('breathing');   // 吐纳常开：玩家一进游戏就在修炼，不提供停止开关
   } catch (e) { stage.replaceChildren(text('连接失败：' + e.message, 0, 1200, W, 40)); return; }
   show(SCREENS[location.hash.slice(1)] ? location.hash.slice(1) : 'home');
-  welcomeBack(); saveSnap(); feedNews(S.news); chatPoll().then(() => { CHAT.unread = 0; chatBarUpdate(); }); chatLoop();
+  welcomeBack(); saveSnap(); feedNews(S.news); chatPoll().then(() => { CHAT.unread = 0; CHAT.ready = true; chatBarUpdate(); }); chatLoop();
   setInterval(async () => { await refresh(); if (!document.hidden) saveSnap(); }, 15000);
   document.addEventListener('visibilitychange', async () => { if (document.hidden) return saveSnap(); await refresh(); welcomeBack(); saveSnap(); });
 })();
