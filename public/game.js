@@ -1610,6 +1610,7 @@ async function playKill(L, sc, alive, fightStart, adv, k) {
   const past = sc.steps.filter(x => x.at <= el0), lastAtk = past.filter(x => x.type === 'attack').at(-1);
   L.setHero({name: S.name ?? '修士', title: `${S.realmName ?? ''}${LAYER[(S.layer ?? 1) - 1] ?? ''}层`, hp: past.filter(x => x.type === 'hurt').at(-1)?.hp ?? sc.hero.hp, maxHp: sc.hero.maxHp});
   if (!past.length) A.pushLog([{t: `遭遇 ${m.name}`, c: '#e6d6a8'}, {t: ` · 血量 ${fmtNum(m.hp)}`, c: '#9fb3bd'}]);
+  await Promise.race([L.loadMonster(m.kind, 'lilian/mon/'), sleep(1500)]);   // 怪物图（ChatGPT 出图，陆续补齐）
   await L.encounter({...m, hp: lastAtk?.monHp ?? m.hp}); if (!alive()) return;
   for (const x of sc.steps) {
     if (x.at <= el0) continue;

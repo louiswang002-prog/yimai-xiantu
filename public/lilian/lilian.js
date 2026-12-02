@@ -78,7 +78,7 @@ function addFx(o){fxs.push(Object.assign({t:0,rot:0,a0:0},o))}
 
 // ---------- 加载 ----------
 const names=['far','mid','ground','near',...Object.keys(POSE),...ICONS.map(i=>'i_'+i),'v_cloud','v_sword','v_qilin',...Object.keys(FXI).map(k=>'fx_'+k)];
-let got=0,sceneDir='';
+let got=0,sceneDir='';const MISS=new Set();
 const readyP=Promise.all(names.map(n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{IMG[n]=i;got++;opts.onProgress&&opts.onProgress(got,names.length);ok()};i.onerror=()=>no(new Error('素材加载失败：'+n));i.src=opts.base+n+'.webp'})))
  .then(()=>{IMG.nearF=fadeEdges(IMG.near);L={far:soft(IMG.far,2.5),mid:soft(IMG.mid,1.5),near:soft(IMG.nearF,4)};ready=true;if(opts.auto)autoNext()});
 
@@ -154,7 +154,7 @@ function tile(img,f,ox){const off=((scroll*f)%(2*LW)+2*LW)%(2*LW),b=X0-off+ox;
   for(let k=0;k<4;k++){const x=b+k*LW;if(x>W||x+LW<0)continue;if(k%2==0)ctx.drawImage(img,x,Y0,LW,LH);else{ctx.save();ctx.translate(x+LW,Y0);ctx.scale(-1,1);ctx.drawImage(img,0,0,LW,LH);ctx.restore()}}}
 function tileGap(img,f,ox){const off=((scroll*f)%(2*LW)+2*LW)%(2*LW),b=X0-off+ox;for(const x of [b,b+2*LW])if(x<W&&x+LW>0)ctx.drawImage(img,x,Y0,LW,LH)}
 function shadow(x,w,a){if(!fx||a<=0)return;ctx.fillStyle=rg(ctx,x,FOOT,w,`rgba(5,10,30,${a})`,'rgba(5,10,30,0)');ctx.save();ctx.translate(x,FOOT);ctx.scale(1,.2);ctx.translate(-x,-FOOT);ctx.fillRect(x-w,FOOT-w,w*2,w*2);ctx.restore()}
-function actor(who,e,x,hy){const key=who+'_'+e.pose,im=IMG[key],p=POSE[key];
+function actor(who,e,x,hy){let key=who+'_'+e.pose;if(!IMG[key])key='wolf_'+e.pose;const im=IMG[key],p=POSE[key];
   const breathe=e.pose=='idle'?1+Math.sin(t*2.4+(who=='wolf'?1:0))*.012:1;
   ctx.save();ctx.globalAlpha=e.a??1;ctx.translate(x,FOOT-p.lift-(hy||0));ctx.scale(1,breathe);ctx.drawImage(im,p.dx,-im.height);
   if(e.flash>0){ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(e.a??1)*e.flash*.55;ctx.drawImage(im,p.dx,-im.height)}ctx.restore()}
@@ -256,6 +256,10 @@ return {
   kill(drops,stonesN){return killSeq(drops||[],+stonesN||0)},
   setHero(h){Object.assign(HERO,h||{});if(h&&h.maxHp!=null)P.max=+h.maxHp;if(h&&h.hp!=null){P.hp=+h.hp;P.ghost=Math.max(P.ghost,P.hp)}},
   setStage(s){STAGE=String(s)},
+  /** 载入一种怪物的三张图（dir+kind+'_idle/_atk/_hurt.webp'），立足点取图片底边中点；没载到的怪用狼顶上 */
+  loadMonster(kind,dir){if(!kind||IMG[kind+'_idle'])return Promise.resolve(true);if(MISS.has(kind))return Promise.resolve(false);
+    return Promise.all(['idle','atk','hurt'].map(p=>new Promise(ok=>{const i=new Image();i.onload=()=>ok([p,i]);i.onerror=()=>ok(null);i.src=dir+kind+'_'+p+'.webp'})))
+      .then(r=>{if(r.some(x=>!x)){MISS.add(kind);return false}for(const [p,i] of r){IMG[kind+'_'+p]=i;POSE[kind+'_'+p]={dx:-i.width/2,lift:p=='atk'?40:0}}return true})},
   /** 换场景（一脉仙途：每段一套远/中/地面/近景）。dir 末尾带 /，里面要有 far/mid/ground/near.webp；加载失败保持原场景 */
   setScene(dir){if(!dir||dir===sceneDir)return Promise.resolve();sceneDir=dir;
     return readyP.then(()=>Promise.all(['far','mid','ground','near'].map(n=>new Promise(ok=>{const i=new Image();i.onload=()=>ok([n,i]);i.onerror=()=>ok(null);i.src=dir+n+'.webp'})))

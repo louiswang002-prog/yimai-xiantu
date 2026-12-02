@@ -90,7 +90,8 @@ export function fightScript(state, catalog, run, view, k, finished = true) {
   const e = finished ? (run.events ?? []).find(x => x.k === k) : null;
   const per1 = run.stonesPerKill + (run.junkPerKill ?? 0);
   const stones = Math.round((k + 1) * per1) - Math.round(k * per1);
-  return {k, finished, monster:{name, lv:(tier - 1) * 9 + slot * 2 + 1, hp, maxHp:hp, kind:'wolf', tier}, hero:{hp:heroStart, maxHp:max},
+  // monster.kind：怪物图 lilian/mon/m<段><第几只>_*.webp，没图时画面用狼
+  return {k, finished, monster:{name, lv:(tier - 1) * 9 + slot * 2 + 1, hp, maxHp:hp, kind:`m${tier}${slot + 1}`, tier}, hero:{hp:heroStart, maxHp:max},
     travelMs:view.travelMs ?? 0, fightMs, steps, drops:dropsOf(e, catalog), stones, junk:Math.round((k + 1) * (run.junkPerKill ?? 0)) - Math.round(k * (run.junkPerKill ?? 0)), dropsRaw:e ?? null};
 }
 
