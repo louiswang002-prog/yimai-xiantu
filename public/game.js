@@ -600,6 +600,12 @@ SCREENS.cultivate = {
     this.ck = tap(44, 720, 150, 190, () => openCheckin()); this.ck.className = 'tap ckbadge';
     this.ck.append(el('div', 'ckseal', null, '签'), text('每日签到', -20, 150, 190, 30, {color: '#ffe7a8'}));
     stage.append(this.ck);
+    // 服丹：不用再回丹房 / 储物戒（Louis 2026-12-01）；红点 = 手里有能直接服的丹
+    this.pillBtn = tap(44, 960, 150, 190, () => SCREENS.alchemy.openBag.call(SCREENS.alchemy)); this.pillBtn.className = 'tap ckbadge';
+    this.pillBtn.append(el('div', 'ckseal pillseal', null, '丹'), text('服用丹药', -20, 150, 190, 30, {color: '#ffe7a8'}));
+    this.pillDot = img('notify_dot', 112, -6, 44, 44, {display: 'none'}); this.pillBtn.append(this.pillDot); stage.append(this.pillBtn);
+    // 丹药效果倒计时（悟道加速）和灵气回满倒计时
+    this.buffT = el('div', 'pill t', {right: '40px', top: '720px', ...chip, display: 'none', color: '#9ff3ff'}); stage.append(this.buffT);
     if (DEV) { const dv = tap(40, 712, 300, 56, () => this.devRealm()); dv.append(el('div', 'pill t', {left: 0, top: 0, width: '300px', ...chip, height: '56px', fontSize: '26px', borderColor: '#d06060', color: '#ffb0a0'}, '调试 · 设置境界')); stage.append(dv); }
     // 底部：鎏金玉框面板（参考寻道大千/一念逍遥：进度一直看得见、点修士有反馈），不再用整块黑底
     stage.append(div(0, 1580, W, H - 1580, {background: 'linear-gradient(rgba(6,11,20,0),rgba(6,11,20,.45) 40%,rgba(6,11,20,.75))', pointerEvents: 'none'}));
@@ -666,7 +672,11 @@ SCREENS.cultivate = {
     this.rateT.textContent = `吐纳 +${fmtNum(rate)}/秒`;
     this.qiL.textContent = '灵气';
     this.qiFill.style.width = Math.min(100, S.qi / S.qiMax * 100) + '%';
-    this.qiR.textContent = `${fmtNum(S.qi)}/${fmtNum(S.qiMax)} · +${fmtNum(C.qiPerHour)}/时`;
+    const qiLeft = S.qi < S.qiMax ? (S.qiMax - S.qi) / C.qiPerHour * HOUR : 0;
+    this.qiR.textContent = `${fmtNum(S.qi)}/${fmtNum(S.qiMax)}` + (qiLeft > 0 ? ` · ${fmtTime(qiLeft)}回满` : ' · 已满');
+    const ins = (S.insightUntil ?? 0) - now();
+    this.buffT.style.display = ins > 0 ? '' : 'none'; if (ins > 0) this.buffT.textContent = `悟道加速 · 剩余 ${fmtTime(ins)}`;
+    this.pillDot.style.display = Object.entries(S.pills ?? {}).some(([id, n]) => n > 0 && ['cultivation', 'recovery', 'insight'].includes(pillOf(id)?.kind)) ? '' : 'none';
     const nextName = nx.major ? REALMS[S.realm + 1] : `${LAYER[S.layer] ?? S.layer + 1}层`;
     const qiShort = S.qi < nx.qi;
     this.bt.style.display = full ? '' : 'none'; this.hint.style.display = full ? 'none' : '';
@@ -933,7 +943,8 @@ SCREENS.alchemy = {
   },
   openBag() {
     const items = Object.entries(S.pills ?? {}).filter(([, n]) => n > 0);
-    const sh = sheet(1020, 1200, '丹药', '修为丹药量按炼制时境界固定 · 突破丹在突破时使用');
+    const ins = (S.insightUntil ?? 0) - now();
+    const sh = sheet(1020, 1200, '丹药', ins > 0 ? `悟道加速中 · 剩余 ${fmtTime(ins)}（再服一颗顺延 1 小时）` : '修为丹药量按炼制时境界固定 · 突破丹在突破时使用');
     if (!items.length) sh.body.append(text('还没有丹药，开炉炼一炉吧', 0, 40, 960, 34, {color: '#a9c0d6'}));
     items.forEach(([id, n], i) => { const p = pillOf(id), y = i * 170, kind = p?.kind;
       sh.body.append(img(iconOfPill(id), 20, y, 130, 130, {objectFit: 'contain'}), text(`${p?.name ?? id} ×${n}`, 170, y + 18, 540, 38, {textAlign: 'left', color: QCOLOR[qOfPill(p?.grade)], fontWeight: 700}),
