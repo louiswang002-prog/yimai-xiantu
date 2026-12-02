@@ -598,11 +598,15 @@ SCREENS.cultivate = {
     const gal = tap(W - 300, 628, 260, 64, () => this.gallery()); gal.append(el('div', 'pill t', {left: 0, top: 0, width: '260px', ...chip, padding: 0, color: '#ffe7a8'}, '洞天图录')); stage.append(gal);
     // 每日签到：左侧小印，没领时发光带红点
     this.ck = tap(44, 720, 150, 190, () => openCheckin()); this.ck.className = 'tap ckbadge';
-    this.ck.append(el('div', 'ckseal', null, '签'), text('每日签到', -20, 150, 190, 30, {color: '#ffe7a8'}));
+    // 玉牌图标（ChatGPT 出图）：普通 / 亮起两张叠着，有可领时显示亮起那张
+    const badgeArt = (b, k, ch, cls) => { if (!ART['ui_' + k]) return b.append(el('div', 'ckseal ' + cls, null, ch));
+      const a = img('ui_' + k, 10, -18, 130, 130 * ASP['ui_' + k]), o = img('ui_' + k + '_on', 8, -19, 134, 134 * ASP['ui_' + k + '_on']); a.classList.add('bimg'); o.classList.add('bimg-on'); b.append(a, o); };
+    badgeArt(this.ck, 'btn_checkin', '签', '');
+    this.ck.append(text('每日签到', -20, 150, 190, 30, {color: '#ffe7a8'}));
     stage.append(this.ck);
     // 服丹：不用再回丹房 / 储物戒（Louis 2026-12-01）；红点 = 手里有能直接服的丹
     this.pillBtn = tap(44, 960, 150, 190, () => SCREENS.alchemy.openBag.call(SCREENS.alchemy)); this.pillBtn.className = 'tap ckbadge';
-    this.pillBtn.append(el('div', 'ckseal pillseal', null, '丹'), text('服用丹药', -20, 150, 190, 30, {color: '#ffe7a8'}));
+    badgeArt(this.pillBtn, 'btn_pill', '丹', 'pillseal'); this.pillBtn.append(text('服用丹药', -20, 150, 190, 30, {color: '#ffe7a8'}));
     this.pillDot = img('notify_dot', 112, -6, 44, 44, {display: 'none'}); this.pillBtn.append(this.pillDot); stage.append(this.pillBtn);
     // 丹药效果倒计时（悟道加速）和灵气回满倒计时
     this.buffT = el('div', 'pill t', {right: '40px', top: '720px', ...chip, display: 'none', color: '#9ff3ff'}); stage.append(this.buffT);
@@ -676,7 +680,8 @@ SCREENS.cultivate = {
     this.qiR.textContent = `${fmtNum(S.qi)}/${fmtNum(S.qiMax)}` + (qiLeft > 0 ? ` · ${fmtTime(qiLeft)}回满` : ' · 已满');
     const ins = (S.insightUntil ?? 0) - now();
     this.buffT.style.display = ins > 0 ? '' : 'none'; if (ins > 0) this.buffT.textContent = `悟道加速 · 剩余 ${fmtTime(ins)}`;
-    this.pillDot.style.display = Object.entries(S.pills ?? {}).some(([id, n]) => n > 0 && ['cultivation', 'recovery', 'insight'].includes(pillOf(id)?.kind)) ? '' : 'none';
+    const canPill = Object.entries(S.pills ?? {}).some(([id, n]) => n > 0 && ['cultivation', 'recovery', 'insight'].includes(pillOf(id)?.kind));
+    this.pillDot.style.display = canPill ? '' : 'none'; this.pillBtn.classList.toggle('lit', canPill);
     const nextName = nx.major ? REALMS[S.realm + 1] : `${LAYER[S.layer] ?? S.layer + 1}层`;
     const qiShort = S.qi < nx.qi;
     this.bt.style.display = full ? '' : 'none'; this.hint.style.display = full ? 'none' : '';
