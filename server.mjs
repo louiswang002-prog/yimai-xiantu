@@ -24,6 +24,24 @@ const database = new DatabaseSync(dbPath);
 database.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL');
 for (const statement of SCHEMA.split(';').map(x => x.trim()).filter(Boolean)) database.exec(statement);
 
+function importDump(dump) {
+  const counts = {};
+  database.exec('BEGIN');
+  try {
+    for (const [table, rows] of Object.entries(dump.tables)) {
+      if (!/^core_lab_[a-z_]+$/.test(table)) continue;
+      database.exec(`DELETE FROM ${table}`);
+      for (const row of rows) {
+        const cols = Object.keys(row);
+        if (!cols.every(c => /^[a-z_]+$/.test(c))) throw new Error('列名不对');
+        database.prepare(`INSERT INTO ${table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...cols.map(c => row[c]));
+      }
+      counts[table] = rows.length;
+    }
+    database.exec('COMMIT');
+  } catch (e) { database.exec('ROLLBACK'); throw e; }
+  return counts;
+}
 // 导入备份（搬家）
 const imp = process.argv.indexOf('--import');
 if (imp > 0) {
@@ -31,18 +49,8 @@ if (imp > 0) {
   if (dump.format !== 'yimai-backup-1') throw new Error('不是一脉仙途的备份文件');
   const have = database.prepare('SELECT COUNT(*) AS n FROM core_lab_accounts').get().n;
   if (have > 0 && !process.argv.includes('--force')) { console.error(`新库里已经有 ${have} 个玩家，为防覆盖已停止。确定要覆盖请加 --force`); process.exit(1); }
-  database.exec('BEGIN');
-  for (const [table, rows] of Object.entries(dump.tables)) {
-    if (!/^core_lab_[a-z_]+$/.test(table)) continue;
-    database.exec(`DELETE FROM ${table}`);
-    for (const row of rows) {
-      const cols = Object.keys(row);
-      database.prepare(`INSERT INTO ${table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...cols.map(c => row[c]));
-    }
-    console.log(`${table}: ${rows.length} 行`);
-  }
-  database.exec('COMMIT');
-  console.log('导入完成');
+  const counts = importDump(dump);
+  console.log(counts, '导入完成');
   process.exit(0);
 }
 
@@ -68,6 +76,22 @@ const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; char
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
+    // 搬家（只在全新空服务器上可用：还没有任何玩家、也没设后台密码），由老后台「迁移到新服务器」按钮一次性推过来
+    if (url.pathname === '/core-api/migrate-import') {
+      const cors = {'Access-Control-Allow-Origin': 'https://yimaixiantu.com', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type'};
+      if (req.method === 'OPTIONS') { res.writeHead(204, cors).end(); return; }
+      const fresh = database.prepare('SELECT COUNT(*) AS n FROM core_lab_accounts').get().n === 0 && database.prepare('SELECT COUNT(*) AS n FROM core_lab_admin').get().n === 0;
+      if (req.method !== 'POST' || !fresh) { res.writeHead(403, {...cors, 'Content-Type': 'application/json'}).end(JSON.stringify({error: '新服务器已有数据，不能再导入'})); return; }
+      const parts = []; let bytes = 0;
+      for await (const chunk of req) { bytes += chunk.length; if (bytes > 50e6) { res.writeHead(413, cors).end(); return; } parts.push(chunk); }
+      try {
+        const dump = JSON.parse(Buffer.concat(parts).toString('utf8'));
+        if (dump.format !== 'yimai-backup-1') throw new Error('格式不对');
+        const counts = await serial(() => importDump(dump));
+        res.writeHead(200, {...cors, 'Content-Type': 'application/json'}).end(JSON.stringify({ok: true, counts}));
+      } catch (e) { res.writeHead(400, {...cors, 'Content-Type': 'application/json'}).end(JSON.stringify({error: String(e.message)})); }
+      return;
+    }
     if (url.pathname.startsWith('/core-api/')) {
       const parts = []; let bytes = 0;
       for await (const chunk of req) { bytes += chunk.length; if (bytes > 4096) { res.writeHead(413).end(); return; } parts.push(chunk); }
