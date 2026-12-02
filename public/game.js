@@ -1574,6 +1574,10 @@ async function lilianStart(canvas) {
 }
 // 按真实时间播（02 规格：时间不压缩）：每只 = 赶路（演成探索）+ 逐击战斗（每秒一击、技能每 5 秒、妖兽每 2 秒回击）。
 // 中途进来就从当前这一击接着演；落后超过 1.5 秒的击直接跳过（血条按服务器剧本对齐）
+// 每段一套 2.5D 场景（ChatGPT 出图，lilian/scene/t1…t7）
+// 一段、二段多一套变体：第 4–6 张图用 b 套（t1b / t2b），其余段 6 张图共用一套
+const SCENE_B = new Set([1, 2]);
+const sceneDir = (tier, layer = 1) => { const t = Math.min(7, Math.max(1, tier || 1)); return `lilian/scene/t${t}${SCENE_B.has(t) && layer >= 4 ? 'b' : ''}/`; };
 async function lilianLoop(L, alive) {
   let run = null, done = -1, explored = -1; const cache = new Map();
   const fetchK = async (adv, k, needFinal) => {
@@ -1584,9 +1588,9 @@ async function lilianLoop(L, alive) {
   const waitUntil = async at => { while (alive()) { const d = at - now(); if (d <= 0) return true; await sleep(Math.min(d, 1000)); } return false; };
   while (alive()) {
     const adv = S?.adventure;
-    if (!adv) { if (run) { run = null; L.setStage('洞府外 · 待命'); } await sleep(1000); continue; }
+    if (!adv) { if (run) { run = null; L.setStage('洞府外 · 待命'); } L.setScene(sceneDir(Math.floor((S?.realm ?? 0) / 3) + 1)); await sleep(1000); continue; }
     if (run !== adv.startedAt) { run = adv.startedAt; cache.clear(); done = -1; explored = -1;
-      L.setStage(`${adv.tier}段 · ${adv.zoneName}`); }
+      L.setStage(`${adv.tier}段 · ${adv.zoneName}`); L.setScene(sceneDir(adv.tier, adv.layer)); }
     const t = now(), k = Math.floor((t - adv.startedAt) / adv.killMs);
     if (k >= adv.plannedKills || t >= adv.endsAt) { await sleep(1000); continue; }
     if (k <= done) { await sleep(500); continue; }
@@ -1686,9 +1690,9 @@ SCREENS.adventure = {
     if (!this.panel) return;
     const run = S.adventure, t = now();
     this.idle.textContent = run ? '' : '选一处历练之地，修士便会出发';
-    const pz = run ? '' : (this.zone ?? 'mountain');
+    const pz = run ? '' : sceneDir(this.tier ?? this.bestMap()?.tier ?? Math.floor(S.realm / 3) + 1);   // 没在打：画面停在所选段的场景
     if (pz !== this.previewZone) { this.previewZone = pz;
-      this.preview.replaceChildren(...(pz ? ['far', 'mid', 'ground'].map(n => { const i = new Image(); i.src = `assets/adventure/bg/${pz}/${n}.png`;
+      this.preview.replaceChildren(...(pz ? ['far', 'mid', 'ground'].map(n => { const i = new Image(); i.src = `${pz}${n}.webp`;
         Object.assign(i.style, {position: 'absolute', left: '0px', top: '0px', height: '660px', width: 'auto'}); return i; }) : [])); }
     this.idle.style.display = 'none';
     const kills = run ? (t >= run.endsAt ? run.plannedKills : Math.min(run.plannedKills, Math.floor(Math.max(0, t - run.startedAt) / run.killMs))) : 0;

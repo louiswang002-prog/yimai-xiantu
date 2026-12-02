@@ -78,7 +78,7 @@ function addFx(o){fxs.push(Object.assign({t:0,rot:0,a0:0},o))}
 
 // ---------- 加载 ----------
 const names=['far','mid','ground','near',...Object.keys(POSE),...ICONS.map(i=>'i_'+i),'v_cloud','v_sword','v_qilin',...Object.keys(FXI).map(k=>'fx_'+k)];
-let got=0;
+let got=0,sceneDir='';
 const readyP=Promise.all(names.map(n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{IMG[n]=i;got++;opts.onProgress&&opts.onProgress(got,names.length);ok()};i.onerror=()=>no(new Error('素材加载失败：'+n));i.src=opts.base+n+'.webp'})))
  .then(()=>{IMG.nearF=fadeEdges(IMG.near);L={far:soft(IMG.far,2.5),mid:soft(IMG.mid,1.5),near:soft(IMG.nearF,4)};ready=true;if(opts.auto)autoNext()});
 
@@ -256,6 +256,10 @@ return {
   kill(drops,stonesN){return killSeq(drops||[],+stonesN||0)},
   setHero(h){Object.assign(HERO,h||{});if(h&&h.maxHp!=null)P.max=+h.maxHp;if(h&&h.hp!=null){P.hp=+h.hp;P.ghost=Math.max(P.ghost,P.hp)}},
   setStage(s){STAGE=String(s)},
+  /** 换场景（一脉仙途：每段一套远/中/地面/近景）。dir 末尾带 /，里面要有 far/mid/ground/near.webp；加载失败保持原场景 */
+  setScene(dir){if(!dir||dir===sceneDir)return Promise.resolve();sceneDir=dir;
+    return readyP.then(()=>Promise.all(['far','mid','ground','near'].map(n=>new Promise(ok=>{const i=new Image();i.onload=()=>ok([n,i]);i.onerror=()=>ok(null);i.src=dir+n+'.webp'})))
+      .then(r=>{if(sceneDir!==dir||r.some(x=>!x))return;for(const [n,i] of r)IMG[n]=i;IMG.nearF=fadeEdges(IMG.near);L={far:soft(IMG.far,2.5),mid:soft(IMG.mid,1.5),near:soft(IMG.nearF,4)}}))},
   setVehicle(k){if(VEH[k])veh=k},
   setStats(s){if(s.kills!=null)kills=+s.kills;if(s.ring!=null)ringN=+s.ring;if(s.stones!=null)stones=+s.stones},
   setFx(on){fx=!!on},
