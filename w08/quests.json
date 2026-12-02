@@ -1,0 +1,28 @@
+{
+  "_meta": {
+    "name": "悬赏阁（任务系统）配置",
+    "status": "开发暂定（Claude 2026-12-01，按 Louis：先做上线，数值等 Muse 回报 `给Muse的任务-悬赏阁奖励.md` 后整段替换）。奖励按设计稿建议值 ×0.6 偏保守。",
+    "design": "任务系统设计-悬赏阁.md"
+  },
+  "dailyCount": 5,
+  "weeklyCount": 3,
+  "gradeWeights": [0.5, 0.3, 0.15, 0.05],
+  "gradeNames": ["凡", "灵", "玄", "天"],
+  "rewardStonesP": [12, 24, 48, 90],
+  "_rewardStonesP": "赏金 = 系数 × P，P = 本段每杀灵石（w04 killStones）",
+  "rewardTokens": [1, 2, 4, 8],
+  "runsByGrade": [1, 1.5, 2.5, 4],
+  "_runsByGrade": "目标量按'约几场历练'定：斩指定妖兽 = 本图预计每场击杀 ÷ 5 × 场数（每张图 5 种妖兽轮流出现）",
+  "chest": {"stonesP": 20, "tokens": 3},
+  "streakPctPerDay": 5,
+  "streakPctMax": 30,
+  "refreshCostP": [0, 2, 4, 8, 16],
+  "weekly": {"stonesP": 200, "tokens": 12, "pages": 5, "runs": 20},
+  "urgent": {"perDay": 2, "hours": 2, "windowStartHour": 9, "windowEndHour": 23, "mult": 2, "runs": 1.5},
+  "shop": [
+    {"id": "seeds", "name": "本段灵草种子 ×5", "tokens": 10, "weeklyLimit": 3},
+    {"id": "stones", "name": "强化石 ×5", "tokens": 15, "weeklyLimit": 2},
+    {"id": "pages", "name": "功法残页 ×10", "tokens": 25, "weeklyLimit": 1},
+    {"id": "realmPill", "name": "中品专属丹（下一关）", "tokens": 40, "weeklyLimit": 1}
+  ]
+}

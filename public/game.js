@@ -128,7 +128,7 @@ function loginScreen() {
   });
 }
 let seenInit = false;
-function receive(state) { S = state; mailBtnUpdate(); if (!seenInit) { seenInit = true; recipeSeen(); gfSeen(); } fetchedAt = performance.now(); current?.update?.(); shellUpdate(); guide(); feedNews(state.news); }
+function receive(state) { S = state; mailBtnUpdate(); questReceive(); if (!seenInit) { seenInit = true; recipeSeen(); gfSeen(); } fetchedAt = performance.now(); current?.update?.(); shellUpdate(); guide(); feedNews(state.news); }
 async function refresh() { try { receive(await req('state')); } catch (e) { if (e.status === 401) { session = ''; await ensureSession(); } } }
 // 发一次操作；返回 message。连续操作要逐个 await（服务端按 revision 校验）。
 async function act(action, fields = {}) {
@@ -609,6 +609,10 @@ SCREENS.cultivate = {
     badgeArt(this.pillBtn, 'btn_pill', '丹', 'pillseal'); this.pillBtn.append(text('服用丹药', -20, 150, 190, 30, {color: '#ffe7a8'}));
     this.pillDot = img('notify_dot', 112, -6, 44, 44, {display: 'none'}); this.pillBtn.append(this.pillDot); stage.append(this.pillBtn);
     // 丹药效果倒计时（悟道加速）和灵气回满倒计时
+    // 悬赏阁入口（左侧第三个玉牌）
+    this.questBtn = tap(44, 1200, 150, 190, () => openQuests()); this.questBtn.className = 'tap ckbadge'; this.questBtn.dataset.guide = '悬赏';
+    badgeArt(this.questBtn, 'btn_quest', '赏', ''); this.questBtn.append(text('悬赏阁', -20, 150, 190, 30, {color: '#ffe7a8'}));
+    this.questDot = img('notify_dot', 112, -6, 44, 44, {display: 'none'}); this.questBtn.append(this.questDot); stage.append(this.questBtn);
     this.buffT = el('div', 'pill t', {right: '40px', top: '720px', ...chip, display: 'none', color: '#9ff3ff'}); stage.append(this.buffT);
     if (DEV) { const dv = tap(40, 712, 300, 56, () => this.devRealm()); dv.append(el('div', 'pill t', {left: 0, top: 0, width: '300px', ...chip, height: '56px', fontSize: '26px', borderColor: '#d06060', color: '#ffb0a0'}, '调试 · 设置境界')); stage.append(dv); }
     // 底部：鎏金玉框面板（参考寻道大千/一念逍遥：进度一直看得见、点修士有反馈），不再用整块黑底
@@ -682,6 +686,7 @@ SCREENS.cultivate = {
     this.buffT.style.display = ins > 0 ? '' : 'none'; if (ins > 0) this.buffT.textContent = `悟道加速 · 剩余 ${fmtTime(ins)}`;
     const canPill = Object.entries(S.pills ?? {}).some(([id, n]) => n > 0 && ['cultivation', 'recovery', 'insight'].includes(pillOf(id)?.kind));
     this.pillDot.style.display = canPill ? '' : 'none'; this.pillBtn.classList.toggle('lit', canPill);
+    const qc = S.questView?.claimable ?? 0; this.questDot.style.display = qc ? '' : 'none'; this.questBtn.classList.toggle('lit', qc > 0);
     const nextName = nx.major ? REALMS[S.realm + 1] : `${LAYER[S.layer] ?? S.layer + 1}层`;
     const qiShort = S.qi < nx.qi;
     this.bt.style.display = full ? '' : 'none'; this.hint.style.display = full ? 'none' : '';
@@ -1654,6 +1659,12 @@ async function playKill(L, sc, alive, fightStart, adv, k) {
   A.pushLog([{t: `击败 ${m.name}`, c: '#e6d6a8'}, {t: ' 战利品 ', c: '#9fb3bd'}, {t: `灵石 +${fin.stones - (fin.junk ?? 0)}`, c: '#bfe8ff'}, ...(fin.junk ? [{t: ` · 杂物 ${fin.junk}`, c: '#9fb3bd'}] : []),
     ...fin.drops.map(d => ({t: ' · ' + d.name, c: LQ[d.quality] ?? '#fff', rare: d.quality >= 2}))]);
   if (fin.dropsRaw?.recipes?.length) recipeDrop(fin.dropsRaw.recipes);
+  // 悬赏进度：这只妖兽 / 这张图正好是悬赏目标时，战斗记录里报一声
+  if (!adv.low) for (const q of [...(S.questView?.daily ?? []), ...(S.questView?.weekly ?? []), ...(S.questView?.urgent ?? [])]) {
+    if (q.claimed || q.expired || q.map !== adv.mapId || !(q.kind === m.kind || q.type === 'killAny')) continue;
+    const have = Math.min(q.need, q.have + (QUEST.add[q.id] = (QUEST.add[q.id] ?? 0) + 1));
+    if (have <= q.need) A.pushLog([{t: '【悬赏】', c: '#ffd27a'}, {t: `${q.title} ${have}/${q.need}`, c: have >= q.need ? '#ffe066' : '#e6d6a8', rare: have >= q.need}, ...(have >= q.need ? [{t: ' 可交令！', c: '#ffe066', rare: true}] : [])]);
+  }
   await L.kill(fin.drops, fin.stones);
   const per = adv.stonesPerKill + (adv.junkPerKill ?? 0); L.setStats({kills: k + 1, stones: Math.round((k + 1) * per), ring: ringCount()});
 }
@@ -1945,6 +1956,81 @@ SCREENS.gate = {
   },
 };
 
+
+// ======================================================================
+// 悬赏阁（任务系统，Louis 2026-12-01）：每日 5 张 / 宗门委托每周 3 张 / 急报 / 令牌商店。数据全在服务器（questView）
+// ======================================================================
+const QCOL = ['#e6e6e6', '#7be07b', '#6fb8ff', '#d9a0ff'];
+const questIcon = (q, x, y, s) => { const [t, v] = String(q.icon ?? '').split(':');
+  if (t === 'mon') { const i = new Image(); i.src = `lilian/mon/${v}_idle.webp`; i.onerror = () => { i.src = 'lilian/img/wolf_idle.webp'; }; Object.assign(i.style, {position: 'absolute', left: x + 'px', top: y + 'px', width: s + 'px', height: s + 'px', objectFit: 'contain'}); return i; }
+  const k = t === 'zone' ? 'zone_' + v : t === 'herb' ? herbKeyOf(v) : t === 'pill' ? iconOfPill(v) : v;
+  return img(ART[k] ? k : 'icon_book', x, y, s, s, {objectFit: t === 'zone' ? 'cover' : 'contain', borderRadius: t === 'zone' ? '12px' : '0'}); };
+const QGO = {kill: 'adventure', boss: 'adventure', killAny: 'adventure', clear: 'adventure', herb: 'field', harvest: 'field', care: 'field', pill: 'alchemy', craft: 'alchemy', furnace: 'alchemy',
+  sell: 'market', dispatch: 'gate', enhance: 'profile', breakthrough: 'cultivate'};
+const rewardText = rw => [rw.stones && `灵石 ${fmtNum(rw.stones)}`, rw.tokens && `令牌 ${rw.tokens}`, rw.seeds && `种子 ×${rw.seeds}`, rw.enhance && `强化石 ×${rw.enhance}`, rw.pages && `残页 ×${rw.pages}`].filter(Boolean).join(' · ');
+const QUEST = {tab: 0, seenUrgent: new Set(JSON.parse(localStorage.getItem('yimai-urgent') ?? '[]')), add: {}};
+function questReceive() {
+  QUEST.add = {};
+  for (const u of S?.questView?.urgent ?? []) if (!u.claimed && !u.expired && !QUEST.seenUrgent.has(u.id)) {
+    QUEST.seenUrgent.add(u.id); try { localStorage.setItem('yimai-urgent', JSON.stringify([...QUEST.seenUrgent].slice(-20))); } catch {}
+    setTimeout(() => toast(`【急报】${u.desc}，两小时内完成赏金翻倍！`), 600); }
+  QUEST.sheet?.render?.();
+}
+async function openQuests() {
+  try { await act('tick'); } catch {}
+  const sh = sheet(300, 1840, '悬赏阁', ''); QUEST.sheet = sh;
+  const render = () => {
+    if (!sh.mask.isConnected) { QUEST.sheet = null; return; }
+    const V = S.questView; sh.body.replaceChildren(); if (!V) return sh.body.append(text('悬赏阁还没开张，稍后再来', 0, 200, 960, 36, {color: '#a9c0d6'}));
+    const B = sh.body, now0 = now();
+    B.append(text(`悬赏令牌 ${V.tokens}　·　连续全勤 ${V.streak} 天${V.streakPct ? `（每日赏金 +${V.streakPct}%）` : ''}`, 0, -40, 960, 30, {color: '#ffe7a8'}));
+    const tabs = ['每日悬赏', '宗门委托', '急报', '令牌商店'];
+    tabs.forEach((n, i) => { const on = i === QUEST.tab, c = tap(i * 242, 6, 230, 66, () => { QUEST.tab = i; render(); });
+      const dot = i === 0 ? V.daily.some(q => q.done && !q.claimed) : i === 1 ? V.weekly.some(q => q.done && !q.claimed) : i === 2 ? V.urgent.some(q => !q.claimed && !q.expired) : false;
+      c.append(div(0, 0, 230, 66, {borderRadius: '33px', background: on ? 'linear-gradient(#f3d58a,#b8873a)' : 'rgba(10,30,40,.6)', border: '2px solid #c9a55a'}), text(n, 0, 15, 230, 32, {color: on ? '#3a2208' : '#e6efe2'}));
+      if (dot) c.append(img('notify_dot', 196, -8, 40, 40)); B.append(c); });
+    const list = el('div', 'scroll', {left: '0px', top: '96px', width: '960px', height: '1330px'}); B.append(list);
+    const card = (q, y) => {
+      const H = 960 * (ART.ui_quest_card ? ASP.ui_quest_card : .18), box = div(0, y, 960, H + 70);
+      if (ART.ui_quest_card) box.append(img('ui_quest_card', 0, 0, 960, H));
+      // 品级边框：九宫格拉伸到整张告示卡（四角花饰不变形）
+      const fr = 'ui_quest_frame_' + (q.cat === 'w' ? 4 : q.cat === 'u' ? 3 : q.g + 1);
+      if (ART[fr]) box.append(div(-6, -6, 972, H + 12, {boxSizing: 'border-box', borderStyle: 'solid', borderWidth: '38px 80px', borderImage: `url(${ART[fr].src}) 38 80 / 38px 80px stretch`, pointerEvents: 'none'}));
+      box.append(questIcon(q, 64, 38, 100));
+      const gname = q.cat === 'w' ? '宗门' : q.cat === 'u' ? '急报' : (S.questView.gradeNames?.[q.g] ?? '') + '品';
+      box.append(text(`〔${gname}〕${q.title}`, 200, 22, 560, 38, {textAlign: 'left', color: q.cat === 'u' ? '#ff9a7a' : q.cat === 'w' ? QCOL[3] : QCOL[q.g], fontWeight: 700}),
+        text(q.desc, 200, 70, 560, 28, {textAlign: 'left', color: '#e6efe2', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}));
+      const have = Math.min(q.need, q.have + (QUEST.add[q.id] ?? 0));
+      box.append(div(200, 116, 420, 16, {borderRadius: '8px', background: 'rgba(0,0,0,.5)', border: '1px solid rgba(201,165,90,.5)'}),
+        div(200, 116, 420 * have / q.need, 16, {borderRadius: '8px', background: q.done ? 'linear-gradient(90deg,#f3d58a,#ffcf5a)' : 'linear-gradient(90deg,#5fd0a8,#2f9b7c)'}),
+        text(`${fmtNum(have)} / ${fmtNum(q.need)}`, 630, 106, 150, 30, {textAlign: 'left', color: '#c4d4dc'}));
+      if (q.cat === 'u' && ART.ui_quest_urgent) box.append(img('ui_quest_urgent', 820, -18, 110, 110 * ASP.ui_quest_urgent, {transform: 'rotate(-12deg)', opacity: q.expired ? .4 : 1}));
+      box.append(text('赏：' + rewardText(q.reward) + (q.expires && !q.claimed ? (q.expired ? ' · 已过时' : ` · 剩 ${fmtTime(q.expires - now0)}`) : ''), 20, H + 26, 560, 28, {textAlign: 'left', color: '#ffd27a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}));
+      const bx = 770, by = H + 22;
+      if (q.claimed) box.append(text('已交令', bx, by + 6, 180, 34, {color: '#8a98a0'}));
+      else if (q.expired) box.append(text('已过时', bx, by + 6, 180, 34, {color: '#8a98a0'}));
+      else if (q.done) box.append(smallBtn('交 令', bx, by - 8, 180, () => run(async () => { const m = await act('claimQuest', {questId: q.id}); toast(m); fxBurst('fx_upgrade'); })));
+      else { box.append(smallBtn('前 往', bx, by - 8, 180, () => { sh.close(); if (q.tier) SCREENS.adventure.tier = q.tier; show(QGO[q.type] ?? 'home'); }));
+        if (q.cat === 'd' && V.refreshCost != null) box.append(smallBtn(V.refreshCost ? `换 ${fmtNum(V.refreshCost)}` : '换 一张', 580, by - 8, 180, () => run(async () => toast(await act('refreshQuest', {questId: q.id}))))); }
+      list.append(box); return H + 110; };
+    let y = 0;
+    if (QUEST.tab === 0) {
+      for (const q of V.daily) y += card(q, y);
+      list.append(text(V.chest ? '今日全勤宝箱已领取 ✓' : `5 张全部交令可得全勤宝箱：${rewardText(V.chestReward)}，并累计连击（每天 +5%，最多 +30%）`, 20, y + 10, 920, 28, {textAlign: 'left', color: '#c4d4dc', whiteSpace: 'normal', lineHeight: '40px'})); y += 120;
+    } else if (QUEST.tab === 1) { for (const q of V.weekly) y += card(q, y); list.append(text('宗门委托每周一 0 点刷新，目标大、赏金丰厚', 0, y + 10, 960, 28, {color: '#c4d4dc'})); y += 80; }
+    else if (QUEST.tab === 2) {
+      for (const q of V.urgent) y += card(q, y);
+      list.append(text(V.urgentNext ? `下一道急报约在 ${new Date(V.urgentNext).toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'})} 发布（全服同时）` : '今天的急报都已发完，明天再来', 0, y + 20, 960, 30, {color: '#c4d4dc'})); y += 100;
+    } else {
+      V.shop.forEach((o, i) => { const yy = i * 150; list.append(div(0, yy, 960, 130, {borderRadius: '14px', background: 'rgba(20,60,70,.45)', border: '1px solid rgba(201,165,90,.5)'}));
+        list.append(text(o.name, 40, yy + 20, 560, 38, {textAlign: 'left'}, 't gold'), text(`${o.tokens} 令牌 · 本周 ${o.bought}/${o.weeklyLimit}`, 40, yy + 74, 560, 28, {textAlign: 'left', color: '#a9c0d6'}),
+          smallBtn('兑 换', 700, yy + 28, 220, () => run(async () => toast(await act('questShop', {offerId: o.id}))), o.bought >= o.weeklyLimit || V.tokens < o.tokens)); });
+      y = V.shop.length * 150 + 20; list.append(text('令牌商店每周一刷新限购', 0, y, 960, 28, {color: '#c4d4dc'})); y += 60;
+    }
+    list.append(div(0, 0, 10, y));
+  };
+  sh.render = render; render();
+}
 // ---------- 新手引导 ----------
 // Louis 2026-12-01 重做：领新手礼包 → 洞府每座岛（灵田、丹房、坊市/营造/灵脉/门庭）→ 人物与装备 → 储物戒 → 功法 → 修炼 → 历练。
 // 进度存本机（yimai-guide2），随时可跳过；老玩家不显示。target 是要圈的按钮文字（或 data-guide），nav 是底部第几格

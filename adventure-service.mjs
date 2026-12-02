@@ -5,6 +5,7 @@ import {creditIncome} from './income.mjs';
 import {adventureConfig as config, zones, tierCount, layerCount, bandOfRealm, runFee, adventureTerms, combatOutcome, serverDay} from './adventure-rules.mjs';
 import {equipmentBonuses} from './inventory.mjs';
 import {realmAttributes} from './w01-rules.mjs';
+import {qcountKills, qbump} from './quest-stat.mjs';
 
 const reject = message => { throw Object.assign(new Error(message), {status:400}); };
 const LOG_MAX = 20;
@@ -150,6 +151,7 @@ export function trickleAdventure(state, catalog, at, pageId) {
   const kills = killsAt(run, at), from = run.grantedK ?? 0;
   if (kills <= from) return;
   const drops = grantLoot(state, catalog, run, kills, pageId, {from, pity:false});
+  qcountKills(state, run, from, kills);   // 悬赏阁：斩妖计数
   const per = run.stonesPerKill + (run.junkPerKill ?? 0);   // 杂物直接卖给系统入灵石（FINAL5）
   const paid = Math.round(kills * per) - Math.round(from * per);
   if (paid > 0) creditIncome(state, paid, Math.min(at, run.endsAt));
@@ -165,10 +167,12 @@ function close(state, catalog, at, exit, pageId) {
   if (!Number.isSafeInteger(earned) || !Number.isSafeInteger(state.spiritStones + earned)) throw new Error('历练余额异常');
   const from = run.grantedK ?? 0;
   const drops = mergeDrops(run.dropsSoFar ?? {}, grantLoot(state, catalog, run, kills, pageId, {from}));
+  qcountKills(state, run, from, kills);
   const rest = earned - Math.round(from * per);
   if (rest > 0) creditIncome(state, rest, at);
   const result = {mapId:run.mapId ?? run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, tier:run.tier, layer:run.layer ?? 1, startedAt:run.startedAt,
     endedAt:Math.min(at, run.endsAt), kills, earned, junk:Math.round(kills * (run.junkPerKill ?? 0)), fee:run.fee, drops, outcome:exit && at < run.endsAt ? 'exit' : run.outcome};
+  if (result.outcome === 'limit' && kills >= run.kills && !run.low) qbump(state, `clear:${result.mapId}`);   // 打满本场上限＝清场
   state.lastAdventure = result;
   state.adventureLog = [...(state.adventureLog ?? []), result].slice(-LOG_MAX);
   state.adventure = null;
@@ -199,7 +203,7 @@ export function adventureView(state, now) {
   const elapsed = Math.max(0, Math.min(now, run.endsAt) - run.startedAt);
   const kills = now >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs));
   return {done:(run.events ?? []).filter(e => e.k < kills),   // 已打完的击杀里掉了什么（还没打到的不给，免得剧透）
-    mapId:run.mapId ?? run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, zoneKind:run.zoneKind ?? null, tier:run.tier, layer:run.layer ?? 1,
+    mapId:run.mapId ?? run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, zoneKind:run.zoneKind ?? null, tier:run.tier, layer:run.layer ?? 1, low:!!run.low,
     startedAt:run.startedAt, endsAt:run.endsAt, fee:run.fee,
     // 动画时间轴（adventure-scene.js）：每杀用时、其中赶路用时、本场计划击杀、每杀灵石
     monsterHp:run.monsterHp ?? adventureTerms(run.tier).health, hero:run.hero ?? null,

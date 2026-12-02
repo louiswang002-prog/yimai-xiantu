@@ -10,6 +10,8 @@ import { chatStore, cleanText, canSpeak } from './chat-service.mjs';
 import { leaderboards, trackRank } from './leaderboard.mjs';
 import { ensureNewbieMail, claimMail } from './mail-service.mjs';
 import { buyRealmPill, realmPillShop } from './realm-pill.mjs';
+import { ensureQuests, questView, claimQuest, refreshQuest, buyQuestShop } from './quest-service.mjs';
+import { qbump } from './quest-stat.mjs';
 import { adventureScript } from './lilian-script.mjs';
 import { learnRecipe, decomposeRecipe } from './recipe-scroll.mjs';
 import { alchemyConfig } from './alchemy-rules.mjs';
@@ -124,6 +126,7 @@ const present = ({furnace, furnaceQueue, adventure, adventureQueue, ...state}, r
         lossPercent:majorRules(state.realm + 1, state.failures, 0, 0).lossPercent} : null}},
   unlocked: unlockedPlots(state.realm), fieldProgress:fieldProgress(state), realmPillShop:realmPillShop(state),
 });
+// 悬赏阁视图要 catalog，在下发处补（present 拿不到 catalog）
 
 // ---- 全服传闻：谁得了高品级的东西，所有在线玩家屏幕上方滚动三次 ----
 // 品级色阶统一成 0 白 / 1 绿 / 2 蓝 / 3 紫 / 4 橙 / 5 赤 / 6 金（界面按这个上色）
@@ -508,7 +511,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         if (resumed && !await db.swap(id,row.revision,row.data)) throw fail('状态已更新，请重试',409);
         if (resumed) await announce(state, trophies(before, state, catalog), now);
         if (path==='offline') return response({summary:state.offlineSummary??null});
-        return response({...present(state, row.revision+Number(resumed), now),adventureMaps:mapForecast(state,catalog),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),news:await recentNews(now)});
+        return response({...present(state, row.revision+Number(resumed), now),adventureMaps:mapForecast(state,catalog),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),news:await recentNews(now)});
       }
       if (path === 'logout' && method === 'POST') {
         await readJson(request,[]);
@@ -519,12 +522,12 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         return response({ok:true});
       }
       if (path !== 'action' || method !== 'POST') throw fail('未知接口', 404);
-      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips, mailId, realmPillId} =
-        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips','mailId','realmPillId']);
+      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips, mailId, realmPillId, questId} =
+        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips','mailId','realmPillId','questId']);
       if (typeof requestId !== 'string' || !/^[\w-]{1,64}$/.test(requestId) || (!Number.isSafeInteger(revision) || revision < 0)) throw fail('无效请求');
       const signature = JSON.stringify([revision, action, index, kind, tier, equipmentId, slot, recipeId, year, pillId, pillCount, herb, quality, quantity, offerId, mapId, discipleId,
         ...(years === undefined ? [] : [years]), ...(zoneId === undefined ? [] : ['zone', zoneId]), ...(herbId === undefined ? [] : ['herb', herbId]),
-        ...(action==='setReminders' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : []), ...(trips === undefined ? [] : ['trips', trips]), ...(mailId === undefined ? [] : ['mail', mailId]), ...(realmPillId === undefined ? [] : ['rp', realmPillId])]);
+        ...(action==='setReminders' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : []), ...(trips === undefined ? [] : ['trips', trips]), ...(mailId === undefined ? [] : ['mail', mailId]), ...(realmPillId === undefined ? [] : ['rp', realmPillId]), ...(questId === undefined ? [] : ['q', questId])]);
       const previous = receipts.find(entry => entry.id === requestId);
       if (previous) {
         if (previous.signature !== signature) throw fail('请求编号冲突', 409);
@@ -540,7 +543,8 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       advance(row.data,now);
       giveStarterKit(state);
       ensureNewbieMail(state, catalog, now);
-      let message = '';
+      ensureQuests(state, catalog, now);
+      let message = '', questNews = null;
       switch (action) {
         case 'tick':
           break;
@@ -553,6 +557,12 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         case 'ackReminder':
           message=acknowledgeReminder(state,reminderId,now);
           break;
+        case 'claimQuest': { if (typeof questId !== 'string') throw fail('没有这张悬赏');
+          const out = shown(() => claimQuest(state, catalog, questId, now, manualRules?.pageId)); message = out.message;
+          if (out.urgent) questNews = {verb:'完成急报', what:out.urgent.title, kind:'悬赏', q:4};
+          break; }
+        case 'refreshQuest': if (typeof questId !== 'string') throw fail('没有这张悬赏'); message = shown(() => refreshQuest(state, catalog, questId, now)); break;
+        case 'questShop': if (typeof offerId !== 'string') throw fail('没有这件货'); message = shown(() => buyQuestShop(state, catalog, offerId, manualRules?.pageId)); break;
         case 'claimMail':
           if (typeof mailId !== 'string') throw fail('没有这封邮件');
           message = shown(() => claimMail(state, catalog, mailId));
@@ -704,14 +714,25 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         }
         default: throw fail('未知操作');
       }
+      // 悬赏阁计数（历练斩妖在 adventure-service 里计）
+      { const hb = Object.values(before.herbs).reduce((a, n) => a + n, 0), ha = Object.values(state.herbs ?? {}).reduce((a, n) => a + n, 0);
+        const pb = Object.values(before.pills).reduce((a, n) => a + n, 0), pa = Object.values(state.pills ?? {}).reduce((a, n) => a + n, 0);
+        if (action === 'tend') qbump(state, 'care');
+        if (action === 'collect' && ha > hb) qbump(state, 'harvest');
+        if (action === 'openFurnace') qbump(state, 'furnace');
+        if (action === 'claimFurnace' && pa > pb) qbump(state, 'craft', pa - pb);
+        if (action === 'breakthrough' && (state.realm !== before.realm || state.layer !== before.layer)) qbump(state, 'bt');
+        if (action === 'enhance') qbump(state, 'enhance');
+        if (action === 'dispatch') qbump(state, 'dispatch', trips ?? 1);
+        if (action === 'sellHerbs' && hb > ha) qbump(state, 'sell', hb - ha); }
       trackRank(before, state, now);
-      const result = {state:{...present(structuredClone(state), row.revision + 1, now),adventureMaps:mapForecast(state,catalog),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId)}, message};
+      const result = {state:{...present(structuredClone(state), row.revision + 1, now),adventureMaps:mapForecast(state,catalog),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId)}, message};
       if (action === 'breakthrough') breakthroughRequestIds.push(requestId);
       if (breakthroughRequestIds.length) row.data.breakthroughRequestIds = breakthroughRequestIds;
       row.data.receipts = [...receipts.slice(-15), {id:requestId, signature, result}];
       nameSeeds(state);
       if (!await db.swap(id, row.revision, row.data)) throw fail('状态已更新，请重试', 409);
-      await announce(state, trophies(before, state, catalog), now);
+      await announce(state, [...trophies(before, state, catalog), ...(questNews ? [questNews] : [])], now);
       // 传闻放在响应头里（不进入回执，断线重放时响应体保持一致）
       const out = response(result); out.headers.set('X-News', encodeURIComponent(JSON.stringify(await recentNews(now)))); return out;
     } catch (error) {
