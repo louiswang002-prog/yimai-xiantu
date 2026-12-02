@@ -60,7 +60,10 @@ export function loadMuseCatalog() {
     herbs:[...herbs].map(([id,r])=>({...r,id,tier:r.band+1,yield_per_seed:fieldYieldPerSeed})),
     recipes:[...recipes].map(([id,r])=>({...r,id,tier:r.band+1,pillId:r.pill_id,fireCost:r.fire_cost,
       ingredients:r.ingredients.map(line=>({...line,herbId:line.herb_id,quantity:line.qty}))})),
-    pills:[...pills].map(([id,r])=>({...r,id,kind:types.get(recipes.get(r.recipe_id)?.effect_category)??'pending'})),
+    pills:[...[...pills].map(([id,r])=>({...r,id,kind:types.get(recipes.get(r.recipe_id)?.effect_category)??'pending'})),
+      // 筑基丹（Louis 2026-12-01 新手礼包）：不能炼，只在礼包里送；炼气十层突破筑基时服用必定成功（api.mjs breakthrough）
+      {pill_id:'PILL-ZHUJI', id:'PILL-ZHUJI', name:'筑基丹', recipe_id:null, band:0, grade:'上品', kind:'zhuji', gift:true,
+        pill_effect:'炼气十层突破筑基时服用，必定成功（新手礼包赠送，不能炼制）'}],
     manuals:[...manuals].map(([id,r])=>({...r,id,grade:r.quality,minRealm:r.min_realm.id,maxXp:r.exp_table.total_exp_to_max})),
   };
 }

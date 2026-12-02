@@ -1,0 +1,70 @@
+// 邮件（Louis 2026-12-01）：先用来发新手礼包；以后系统补偿、活动奖励也走这里。
+// state.mail = [{id, title, body, from, at, items, claimed}]，点"领取"才入账。
+// 新手礼包：一阶良品装备四件套（领取时空位或更差的同阶装备自动换上）、两炉聚气散的灵草、一段种子 ×3、灵石 2,000、筑基丹 ×1。
+// 只发给还在炼气的号（已经筑基的老号不发），每个号只发一次（state.newbieMail）。
+import {ring} from './inventory.mjs';
+export const ZHUJI_PILL = 'PILL-ZHUJI';
+const SLOTS = ['weapon', 'robe', 'charm', 'shoes'];
+const fail = m => Object.assign(new Error(m), {status: 400});
+
+export function newbieGift(catalog) {
+  const recipe = catalog.recipes.get('RECIPE-001'), herbs = [];
+  for (const line of recipe?.ingredients ?? []) herbs.push({herbId: line.herbId, name: catalog.herbs.get(line.herbId)?.name, year: 100, quality: '凡', n: line.quantity * 2});
+  const gear = SLOTS.map(slot => [...catalog.equipment.values()].find(d => d.slot === slot && d.tier === 1)).filter(Boolean).map(d => ({definitionId: d.id, grade: 1}));
+  // 攻击功法：炼气可学的最低级攻击主修（太玄引气诀 GF-001，凡品，带技能「太玄一气」）—— Louis 2026-12-01 追加
+  return {stones: 2000, seeds: {1: 3}, herbs, gear, pills: {[ZHUJI_PILL]: 1}, manuals: ['GF-001']};
+}
+
+// 邮件里给玩家看的清单：[{icon, name, n, q}]（q 是品级色 0 白 1 绿 3 紫…）
+const SLOT_NAME = {weapon: '武器', robe: '法衣', charm: '护符', shoes: '鞋履'};
+export function mailLines(it, catalog) {
+  const out = [];
+  for (const g of it.gear ?? []) { const d = catalog.equipment.get(g.definitionId); if (d) out.push({icon: `${d.slot}_1`, name: `良品·${d.name ?? SLOT_NAME[d.slot]}`, n: 1, q: g.grade}); }
+  for (const id of it.manuals ?? []) { const m = catalog.manuals.get(id); if (m) out.push({icon: 'gf_' + id, fallback: 'entry_gongfa', name: `功法《${m.name}》`, n: 1, q: 0}); }
+  for (const [id, n] of Object.entries(it.pills ?? {})) out.push({icon: 'pill_bt_3', fallback: 'icon_pills', name: catalog.pills.get(id)?.name ?? id, n, q: 3});
+  for (const h of it.herbs ?? []) out.push({icon: 'herb_' + String(Number(h.herbId.slice(-3))).padStart(3, '0'), fallback: 'stage_seedling', name: `百年${h.name}`, n: h.n, q: 0});
+  for (const [, n] of Object.entries(it.seeds ?? {})) out.push({icon: 'icon_seed_bag', name: '一段灵草种子', n, q: 0});
+  if (it.stones) out.push({icon: 'icon_stone', name: '灵石', n: it.stones, q: 0});
+  return out;
+}
+
+export function ensureNewbieMail(state, catalog, now) {
+  if (state.newbieMail) return;
+  state.newbieMail = 1;
+  if ((state.realm ?? 0) > 0) return;
+  const items = newbieGift(catalog);
+  (state.mail ??= []).unshift({id: 'newbie', title: '新手礼包', from: '一脉仙途', at: now, claimed: false, items, lines: mailLines(items, catalog),
+    body: '道友初入仙途，特备薄礼：一套良品装备、两炉聚气散的灵草、三粒灵草种子、两千灵石、攻击功法《太玄引气诀》一部，另附筑基丹一枚——炼气十层冲击筑基时服下，必定成功。'});
+}
+
+export function claimMail(state, catalog, mailId) {
+  const mail = (state.mail ?? []).find(m => m.id === mailId);
+  if (!mail) throw fail('没有这封邮件');
+  if (mail.claimed) throw fail('这封邮件已经领过了');
+  const it = mail.items ?? {}, got = [];
+  if (it.stones) { state.spiritStones = (state.spiritStones ?? 0) + it.stones; got.push(`灵石 ${it.stones}`); }
+  for (const [tier, n] of Object.entries(it.seeds ?? {})) { state.seeds ??= {}; state.seeds[tier] = (state.seeds[tier] ?? 0) + n; got.push(`种子 ×${n}`); }
+  for (const h of it.herbs ?? []) {
+    const key = JSON.stringify([h.name, h.year, h.quality]); state.herbs ??= {};
+    state.herbs[key] = (state.herbs[key] ?? 0) + h.n; got.push(`${h.name} ×${h.n}`);
+  }
+  for (const [id, n] of Object.entries(it.pills ?? {})) { state.pills ??= {}; state.pills[id] = (state.pills[id] ?? 0) + n; got.push(`${catalog.pills.get(id)?.name ?? id} ×${n}`); }
+  for (const id of it.manuals ?? []) {
+    const m = catalog.manuals.get(id); if (!m) continue;
+    state.ownedManuals ??= {};
+    if (!Object.hasOwn(state.ownedManuals, id)) { state.ownedManuals[id] = 0; got.push(`功法《${m.name}》`); }
+    else { state.ownedManuals[id] = Math.min(m.maxXp, state.ownedManuals[id] + m.maxXp * .1); got.push(`功法《${m.name}》（已有，转为修炼进度）`); }
+  }
+  if (it.gear?.length) {
+    const r = ring(state);
+    it.gear.forEach((g, i) => {
+      const def = catalog.equipment.get(g.definitionId); if (!def) return;
+      const id = `mail-${mail.id}-${i}`; r.gear[id] = {definitionId: g.definitionId, grade: g.grade};
+      const worn = r.gear[r.worn[def.slot]], wornDef = worn && catalog.equipment.get(worn.definitionId);
+      if (!worn || (wornDef?.tier === def.tier && (worn.grade ?? 0) < g.grade)) r.worn[def.slot] = id;   // 空位或同阶更差 → 自动换上
+    });
+    got.push(`装备 ${it.gear.length} 件（已自动穿上）`);
+  }
+  mail.claimed = true;
+  return '领取成功：' + got.join('、');
+}

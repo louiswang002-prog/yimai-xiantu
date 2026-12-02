@@ -13,6 +13,7 @@ export function validateAlchemy(catalog) {
     if (!species[herb.tier - 1]?.includes(herb.name)) throw new Error('灵草名称或段位与 V3.6.2 不符：' + herb.id);
   }
   for (const pill of catalog.pills.values()) {
+    if (pill.gift) continue;   // 礼包专用丹（筑基丹）不走炼制配置校验
     if ((pill.kind !== 'pending' || pill.grade !== null) && !grades.includes(pill.grade) ||
         !['cultivation','breakthrough','support','pending','recovery','insight'].includes(pill.kind) ||
         (pill.kind === 'breakthrough' && !BREAKTHROUGH_PILLS.includes(pill.name))) {

@@ -128,7 +128,7 @@ function loginScreen() {
   });
 }
 let seenInit = false;
-function receive(state) { S = state; if (!seenInit) { seenInit = true; recipeSeen(); gfSeen(); } fetchedAt = performance.now(); current?.update?.(); shellUpdate(); guide(); feedNews(state.news); }
+function receive(state) { S = state; mailBtnUpdate(); if (!seenInit) { seenInit = true; recipeSeen(); gfSeen(); } fetchedAt = performance.now(); current?.update?.(); shellUpdate(); guide(); feedNews(state.news); }
 async function refresh() { try { receive(await req('state')); } catch (e) { if (e.status === 401) { session = ''; await ensureSession(); } } }
 // 发一次操作；返回 message。连续操作要逐个 await（服务端按 revision 校验）。
 async function act(action, fields = {}) {
@@ -235,6 +235,7 @@ function show(name) {
     onTab: i => show(['home', 'cultivate', 'adventure', 'gongfa', 'profile'][i])});
   const ib = infoBadge(name); if (ib) stage.append(ib);
   const cb = chatBar(); if (cb) stage.append(cb);
+  const mb = mailBtn(); if (mb) stage.append(mb);
   stage.append(tap(820, 212, 320, 96, () => openRank()));   // 右上角「天下仙榜」
   toastEl = el('div', 'toast t'); stage.append(toastEl);
   shellUpdate(); current.update?.();
@@ -340,7 +341,7 @@ SCREENS.home = {
       const cal = 'cal_' + name;
       if (ART[cal]) { const ch = 54, cw = Math.min(pw - 44, ch / ASP[cal]); plate.append(img(cal, (pw - cw) / 2 - 2, (plH - cw * ASP[cal]) / 2 - 2, cw, cw * ASP[cal])); }
       else plate.append(text(name, 0, 14, pw, 40, {height: '50px', lineHeight: '50px', letterSpacing: '8px', textIndent: '8px'}, 'cal'));
-      g.append(plate);
+      plate.dataset.guide = name; g.append(plate);
       const dot = img('notify_dot', cx + pw / 2 - 26, pyy - 26, 50, 50, {animation: 'bob 1.6s ease-in-out infinite', display: 'none'});
       g.append(dot); this.dots[name] = dot; stage.append(g);
     }
@@ -720,17 +721,19 @@ SCREENS.cultivate = {
     if (!nx.major) return this.attempt();
     // 大境界：三条路
     const toR = S.realm + 1, gate = bandOf(toR) !== bandOf(S.realm);
-    const sh = sheet(1240, 760, (gate ? '段门 · 突破至' : '突破至') + REALMS[toR], gate ? `踏入新洞天「${DOJO[bandOf(toR)].n}」` : '大境界突破');
+    const zj = S.realm === 0 && (S.pills?.['PILL-ZHUJI'] ?? 0) > 0, top = zj ? 170 : 0;   // 新手礼包的筑基丹：放在最上面
+    const sh = sheet(1240 - top, 760 + top, (gate ? '段门 · 突破至' : '突破至') + REALMS[toR], gate ? `踏入新洞天「${DOJO[bandOf(toR)].n}」` : '大境界突破');
     const held = Object.entries(S.pills ?? {}).filter(([id, n]) => n > 0 && pillOf(id)?.kind === 'breakthrough');
     const n = Math.min(nx.pillMax, held.reduce((t, [, c]) => t + c, 0)), best = held[0];
     const opt = (y, title, sub, fn) => { const b = tap(20, y, 920, 150, fn); if (!fn) b.classList.add('dim');
       b.append(div(0, 0, 920, 150, {borderRadius: '24px', border: '2px solid rgba(214,180,108,.55)', background: 'rgba(255,255,255,.05)'}),
         text(title, 40, 30, 600, 40, {textAlign: 'left', color: '#ffe7a8'}, 't'), text(sub, 40, 90, 860, 28, {textAlign: 'left', color: '#a9c0d6'})); sh.body.append(b); };
-    opt(10, '服丹突破', best ? `服 ${Math.min(n, best[1])} 枚${pillOf(best[0])?.name ?? '突破丹'} · 成功率 ${Math.round(nx.withPills[Math.min(n, best[1]) - 1])}%` : '未持有突破丹',
+    if (zj) opt(10, '服筑基丹', '新手礼包赠送 · 必定成功', () => { sh.close(); this.attempt({pillId: 'PILL-ZHUJI', pillCount: 1}); });
+    opt(10 + top, '服丹突破', best ? `服 ${Math.min(n, best[1])} 枚${pillOf(best[0])?.name ?? '突破丹'} · 成功率 ${Math.round(nx.withPills[Math.min(n, best[1]) - 1])}%` : '未持有突破丹',
       best ? () => { sh.close(); this.attempt({pillId: best[0], pillCount: Math.min(n, best[1])}); } : null);
-    opt(180, '强行冲关', `成功率 ${Math.round(nx.chance)}% · 已连败 ${nx.failures} 次，每败一次成功率提高 · 失败扣修为 ${Math.round(nx.lossPercent)}%`,
+    opt(180 + top, '强行冲关', `成功率 ${Math.round(nx.chance)}% · 已连败 ${nx.failures} 次，每败一次成功率提高 · 失败扣修为 ${Math.round(nx.lossPercent)}%`,
       () => { sh.close(); this.attempt(); });
-    opt(350, '去坊市求购', '到坊市看看有没有突破丹', () => { sh.close(); show('market'); });
+    opt(350 + top, '去坊市求购', '到坊市看看有没有突破丹', () => { sh.close(); show('market'); });
   },
   attempt(extra) {
     const before = {realm: S.realm, layer: S.layer};
@@ -766,7 +769,7 @@ SCREENS.cultivate = {
 
 const FURNACE_HOURS = [0, 20, 50, 100, 160, 250, 360, 500, 680, 900];
 // 丹药图标：按功效分色（修为绿 / 回气蓝 / 悟道紫 / 突破赤 / 突破辅白），按品阶分 1～3 级
-const EFFECT_KEY = {修为: 'xp', 回气: 'qi', 悟道: 'wu', 突破: 'bt', 突破辅: 'aux'}, KIND_KEY = {cultivation: 'xp', recovery: 'qi', insight: 'wu', breakthrough: 'bt'};
+const EFFECT_KEY = {修为: 'xp', 回气: 'qi', 悟道: 'wu', 突破: 'bt', 突破辅: 'aux'}, KIND_KEY = {cultivation: 'xp', recovery: 'qi', insight: 'wu', breakthrough: 'bt', zhuji: 'bt'};
 const GRADE_N = {下品: 1, 中品: 2, 上品: 2, 极品: 3};
 const pillIcon = (effect, grade) => `pill_${effect ?? 'xp'}_${GRADE_N[grade] ?? 1}`;
 const pillOf = id => CAT.pills.find(p => p.id === id);
@@ -920,7 +923,7 @@ SCREENS.alchemy = {
     if (!items.length) sh.body.append(text('还没有丹药，开炉炼一炉吧', 0, 40, 960, 34, {color: '#a9c0d6'}));
     items.forEach(([id, n], i) => { const p = pillOf(id), y = i * 170, kind = p?.kind;
       sh.body.append(img(iconOfPill(id), 20, y, 130, 130, {objectFit: 'contain'}), text(`${p?.name ?? id} ×${n}`, 170, y + 18, 540, 38, {textAlign: 'left', color: QCOLOR[qOfPill(p?.grade)], fontWeight: 700}),
-        text({cultivation: '增加修为', recovery: '恢复灵气', insight: '1 小时内修炼加速', breakthrough: '突破时使用'}[kind] ?? '仅供收藏', 170, y + 74, 540, 26, {textAlign: 'left', color: '#a9c0d6'}));
+        text(PILL_USE[kind] ?? '仅供收藏', 170, y + 74, 540, 26, {textAlign: 'left', color: '#a9c0d6'}));
       if (['cultivation', 'recovery', 'insight'].includes(kind)) sh.body.append(smallBtn('服 用', 700, y + 30, 240, () => run(async () => { const m = await act('usePill', {pillId: id}); toast(m); sh.close(); this.openBag(); })));
     });
   },
@@ -929,7 +932,7 @@ SCREENS.alchemy = {
 // ======================================================================
 // 储物戒：人物页的子页面。装备 / 材料 / 灵草 / 丹药 / 种子，四格一行；点格子看详情
 // ======================================================================
-const PILL_USE = {cultivation: '增加修为', recovery: '恢复灵气', insight: '1 小时内修炼加速', breakthrough: '突破时使用'};
+const PILL_USE = {cultivation: '增加修为', recovery: '恢复灵气', insight: '1 小时内修炼加速', breakthrough: '突破时使用', zhuji: '炼气十层突破筑基时服用，必定成功'};
 const shortEffect = s => String(s ?? '').split(/[（(]/)[0];
 const GRADE_NAME = ['凡品', '良品', '精品', '灵品', '仙品'], SLOT_NAME = {weapon: '武器', robe: '法衣', charm: '护符', shoes: '鞋履'};
 const MAIN_KEY = {weapon: 'attack', robe: 'defense', charm: 'health', shoes: 'evasion'}, STAT_NAME = {attack: '攻击', defense: '防御', health: '气血', evasion: '闪避'};
@@ -1023,6 +1026,50 @@ function chatLoop() { clearTimeout(CHAT.timer); CHAT.timer = setTimeout(async ()
 // 入口：右上角「天下仙榜」下面的圆形「聊」按钮（那一块没有功能按钮，哪页都不挡东西）；有未读显示红色数字。
 // 来新消息时左边弹出一个大字气泡，停 4 秒自动收起，点气泡直接打开聊天窗（Louis 2026-12-01：原来底部横条看不见还挡按钮）
 const CHAT_BTN = {x: 1026, y: 322, s: 118};
+// ---------- 邮件（Louis 2026-12-01：新手礼包走邮件） ----------
+// 「聊」按钮左边一个圆形「信」按钮（正下方会挡灵田的药典和人物页的退出登录）；有没领的邮件时右上角红点。没有任何邮件时不显示
+const MAIL_BTN = {x: 896, y: 322, s: 118};
+let mailBtnEl = null;
+function mailBtn() {
+  if (!S?.mail?.length) return (mailBtnEl = null);
+  const b = tap(MAIL_BTN.x, MAIL_BTN.y, MAIL_BTN.s, MAIL_BTN.s, () => openMail(), {zIndex: 16});
+  b.className = 'tap chatbtn'; b.dataset.guide = '邮件'; mailBtnEl = b; mailPaint(b); return b;
+}
+function mailBtnUpdate() {
+  if (!S) return;
+  if (!mailBtnEl?.isConnected && S.mail?.length && current && SH) { const nb = mailBtn(); if (nb) stage.append(nb); return; }   // 第一次收到邮件时补上按钮
+  if (mailBtnEl?.isConnected) mailPaint(mailBtnEl);
+}
+function mailPaint(b) {
+  const n = (S.mail ?? []).filter(m => !m.claimed).length;
+  b.replaceChildren(el('div', 'chatbtn-in mailbtn-in t', null, '信'));
+  if (n) b.append(el('div', 'chatbtn-n t', null, String(n)));
+}
+function openMail() {
+  const list = S.mail ?? [];
+  if (list.length === 1) return openMailOne(list[0]);
+  const sh = sheet(700, 1100, '邮件', '系统发来的礼包和补偿');
+  list.forEach((m, i) => { const y = i * 170, b = tap(0, y, 960, 150, () => { sh.close(); openMailOne(m); });
+    b.append(div(0, 0, 960, 150, {borderRadius: '20px', border: '2px solid rgba(214,180,108,.5)', background: m.claimed ? 'rgba(255,255,255,.03)' : 'rgba(255,214,140,.08)'}),
+      text(m.title, 40, 30, 600, 40, {textAlign: 'left', color: m.claimed ? '#9aa8b0' : '#ffe7a8'}, 't'),
+      text(m.claimed ? '已领取' : '未领取', 700, 52, 220, 34, {textAlign: 'right', color: m.claimed ? '#8a98a0' : '#ff9a7a'}));
+    sh.body.append(b); });
+}
+function openMailOne(m) {
+  const lines = m.lines ?? [], rows = Math.ceil(lines.length / 2);
+  const sh = sheet(Math.max(420, 1150 - rows * 75), 700 + rows * 150, m.title, '来自：' + (m.from ?? '系统'));
+  const B = sh.body;
+  B.append(text(m.body ?? '', 20, 0, 920, 30, {textAlign: 'left', whiteSpace: 'normal', lineHeight: '46px', color: '#f1ead6'}));
+  const y0 = 200;
+  lines.forEach((l, i) => { const x = (i % 2) * 480, y = y0 + Math.floor(i / 2) * 150, key = ART[l.icon] ? l.icon : (l.fallback ?? 'icon_ring');
+    B.append(div(x, y, 460, 130, {borderRadius: '18px', background: 'rgba(255,255,255,.05)', border: `2px solid ${QCOLOR[l.q ?? 0]}55`}),
+      img(key, x + 14, y + 10, 110, 110, {objectFit: 'contain'}),
+      text(l.name, x + 136, y + 22, 310, 34, {textAlign: 'left', color: QCOLOR[l.q ?? 0], fontWeight: 700}),
+      text('×' + fmtNum(l.n), x + 136, y + 74, 310, 30, {textAlign: 'left', color: '#c4d4dc'})); });
+  const by = y0 + rows * 150 + 30;
+  if (m.claimed) B.append(text('已领取', 0, by + 20, 960, 40, {color: '#8a98a0'}));
+  else B.append(smallBtn('领取', 330, by, 300, () => run(async () => { const msg = await act('claimMail', {mailId: m.id}); sh.close(); toast(msg); })));
+}
 function chatBar() {
   if (!CHAT.on) return null;
   const b = tap(CHAT_BTN.x, CHAT_BTN.y, CHAT_BTN.s, CHAT_BTN.s, () => openChat(), {zIndex: 16});
@@ -1038,7 +1085,7 @@ function chatBubble(m) {
   if (!CHAT.bar?.isConnected || CHAT.open) return;
   stage.querySelectorAll('.chatbubble').forEach(e => e.remove());
   const txt = `【${m.realmName}】${m.name}：${m.text || ''}${m.share ? ' [' + shareTitle(m.share) + ']' : ''}${m.emoji ? ' [' + (EMOJI_NAMES[m.emoji - 1] ?? '表情') + ']' : ''}`;
-  const w = 600, bub = tap(CHAT_BTN.x - w - 14, CHAT_BTN.y + 14, w, 90, () => { bub.remove(); openChat(); }, {zIndex: 17});
+  const w = 600, bub = tap((mailBtnEl?.isConnected ? MAIL_BTN.x : CHAT_BTN.x) - w - 14, CHAT_BTN.y + 14, w, 90, () => { bub.remove(); openChat(); }, {zIndex: 17});
   bub.className = 'tap chatbubble';
   bub.append(el('div', 'chatbubble-in', null, txt));
   stage.append(bub);
@@ -1203,7 +1250,7 @@ SCREENS.ring = {
       const p = pillOf(id), use = ['cultivation', 'recovery', 'insight'].includes(p?.kind);
       return {key: id, n, name: p?.name ?? id, icon: iconOfPill(id), q: qOfPill(p?.grade), title: p?.name ?? id, sub: `${p?.grade ?? ''} · ${PILL_USE[p?.kind] ?? '仅供收藏'}`,
         desc: shortEffect(p?.pill_effect),
-        go: use ? ['服 用', () => run(async () => { toast(await act('usePill', {pillId: id})); })] : p?.kind === 'breakthrough' ? ['去修炼', () => show('cultivate')] : null}; });
+        go: use ? ['服 用', () => run(async () => { toast(await act('usePill', {pillId: id})); })] : ['breakthrough', 'zhuji'].includes(p?.kind) ? ['去修炼', () => show('cultivate')] : null}; });
     if (this.cat === 5) { const own = new Set(S.unlockedRecipes ?? []);
       return Object.entries(S.recipeScrolls ?? {}).filter(([, n]) => n > 0).map(([id, n]) => ({id, n, r: recipeOf(id)})).filter(x => x.r)
         .sort((a, b) => own.has(a.id) - own.has(b.id) || b.r.band - a.r.band || qOfPill(b.r.grade) - qOfPill(a.r.grade))
@@ -1824,22 +1871,45 @@ SCREENS.gate = {
 };
 
 // ---------- 新手引导 ----------
-// 第一次进游戏：种第一块地 → 看修炼 → 第一次历练。进度存本机（yimai-guide），随时可跳过；老玩家不显示
+// Louis 2026-12-01 重做：领新手礼包 → 洞府每座岛（灵田、丹房、坊市/营造/灵脉/门庭）→ 人物与装备 → 储物戒 → 功法 → 修炼 → 历练。
+// 进度存本机（yimai-guide2），随时可跳过；老玩家不显示。target 是要圈的按钮文字（或 data-guide），nav 是底部第几格
+const HOME = () => current === SCREENS.home;
 const GUIDE = [
-  {screen: 'home', target: '灵田', say: '欢迎来到洞府！先去灵田，种下第一株灵草', done: () => current === SCREENS.field},
-  {screen: 'field', target: '种满空地', say: '点这里，把空着的灵田都种上。灵草成熟后能炼丹，也能卖钱', done: () => S.plots.some(Boolean)},
-  {target: '修炼', say: '灵草要长一阵子。先去看看修炼', done: () => current === SCREENS.cultivate},
-  {screen: 'cultivate', target: '突 破', say: '吐纳一直在自动进行，下线也不停。修为攒满后点「突破」提升境界', ok: true},
-  {target: '历练', say: '去历练斩妖：赚灵石，掉种子、丹方和装备', done: () => current === SCREENS.adventure},
-  {screen: 'adventure', target: '出 发', say: '选一处历练之地，出发吧', done: () => !!S.adventure},
-  {say: '修士出发了，下线也会接着打。灵草成熟、丹药炼成、弟子归来时，洞府会亮红点提醒你。祝道途顺遂！', ok: true},
+  {screen: 'home', target: '邮件', say: '欢迎来到洞府！你有一封「新手礼包」邮件，点右上角的「信」打开领取', done: () => (S.mail ?? []).some(m => m.id === 'newbie' && m.claimed) || !(S.mail ?? []).length},
+  {screen: 'home', say: '礼包到手：一套良品装备（已经穿上）、两炉灵草、三粒种子、两千灵石、一部攻击功法，还有一枚筑基丹。下面带你把洞府转一圈', ok: true},
+  {screen: 'home', target: '灵田', say: '先去灵田。灵草是炼丹的主料，也能卖灵石', done: () => current === SCREENS.field},
+  {screen: 'field', target: '种满空地', say: '点这里，把礼包里的种子种下去', done: () => S.plots.some(Boolean)},
+  {screen: 'field', say: '灵草要长一阵子，期间会缺水、起虫、缺肥——田上冒图标时点一下照料，品质就高。成熟后点地收获', ok: true},
+  {say: '点左上角的返回，回到洞府', done: HOME},
+  {screen: 'home', target: '丹房', say: '再去丹房。礼包里的灵草刚好够炼两炉「聚气散」', done: () => current === SCREENS.alchemy},
+  {screen: 'alchemy', target: '开 炉', say: '点「开炉」，选聚气散，开炉炼丹', done: () => (S.alchemy?.queue?.length ?? 0) > 0},
+  {screen: 'alchemy', say: '丹药炼好后回来点「收丹」。聚气散服下加修为；丹炉用得越久等级越高，成丹越好。历练掉的丹方能学会更多丹药', ok: true},
+  {say: '点左上角的返回，回到洞府', done: HOME},
+  {screen: 'home', say: '洞府其他几处：坊市买种子、卖灵草；营造扩建洞府；灵脉存灵气，突破要用；门庭收弟子，派他们外出带回灵石和种子', ok: true},
+  {nav: 4, say: '点下面的「人物」，看看你的修士', done: () => current === SCREENS.profile},
+  {screen: 'profile', say: '礼包的良品四件套已经穿上了：武器、法衣、护符、鞋履。点身上的装备可以强化、洗练；历练会掉更好的装备', ok: true},
+  {screen: 'profile', target: '储物戒', say: '点「储物戒」，你所有的东西都放在这里', done: () => current === SCREENS.ring},
+  {screen: 'ring', say: '储物戒按装备、材料、灵草、丹药、种子、丹方、功法分类。装备可对比换上或回收；历练掉的丹方点「使用」才学会，多余的可分解', ok: true},
+  {nav: 3, say: '点下面的「功法」', done: () => current === SCREENS.gongfa},
+  {screen: 'gongfa', at: 1400, say: '礼包送的攻击功法《太玄引气诀》已经在自己修炼了。攻击功法在历练中会施展技能、打出更高伤害。历练掉功法残页，攒够 10 张合成新功法', ok: true},
+  {nav: 1, say: '点下面的「修炼」', done: () => current === SCREENS.cultivate},
+  {screen: 'cultivate', target: '突 破', say: '吐纳一直自动进行，下线也不停。修为攒满点「突破」升层；到炼气十层冲击筑基时，服下礼包的筑基丹必定成功', ok: true},
+  {nav: 2, say: '最后，点下面的「历练」去斩妖', done: () => current === SCREENS.adventure},
+  {screen: 'adventure', target: '出 发', say: '选一处历练之地，出发吧。打妖兽赚灵石，还会掉种子、丹方、装备和功法残页', done: () => !!S.adventure},
+  {say: '修士出发了，下线也会接着打。灵草成熟、丹药炼成、弟子归来时，洞府会亮红点提醒你。每页右上角的「玄」字小牌能随时看说明。祝道途顺遂！', ok: true},
 ];
-const guideStep = () => { let v = null; try { v = localStorage.getItem('yimai-guide'); } catch {}
-  if (v === null) { v = S.realm === 0 && S.layer === 1 && !S.adventureStarts && !Object.keys(S.herbs ?? {}).length ? '0' : 'done';
-    try { localStorage.setItem('yimai-guide', v); } catch {} }
+const GKEY = 'yimai-guide2';
+const guideStep = () => { let v = null; try { v = localStorage.getItem(GKEY); } catch {}
+  if (v === null) { v = S.realm === 0 && S.layer === 1 && !S.adventureStarts && !Object.values(S.plots ?? {}).some(Boolean) ? '0' : 'done';
+    try { localStorage.setItem(GKEY, v); } catch {} }
   return v === 'done' ? null : Number(v); };
-const guideSet = v => { try { localStorage.setItem('yimai-guide', String(v)); } catch {} guide.key = ''; guide(); };
-function guideTarget(label) {
+const guideSet = v => { try { localStorage.setItem(GKEY, String(v)); } catch {} guide.key = ''; guide(); };
+function guideTarget(label, nav) {
+  if (nav != null || stage.querySelector(`[data-guide="${label}"]`)) {   // 底部导航格 / 带 data-guide 的元素（岛名牌、信按钮）直接圈
+    const e = nav != null ? stage.querySelectorAll('.nav .tab')[nav] : stage.querySelector(`[data-guide="${label}"]`); if (!e) return null;
+    const k = W / stage.getBoundingClientRect().width, o = stage.getBoundingClientRect(), r = e.getBoundingClientRect();
+    return {x: (r.left - o.left) * k, y: (r.top - o.top) * k, w: r.width * k, h: r.height * k};
+  }
   const want = label.replace(/\s+/g, ''), hit = [...stage.querySelectorAll('*')].find(e => e.childElementCount === 0 && e.textContent.replace(/\s+/g, '') === want && e.offsetParent !== null && !e.closest('.guide'));
   let c = hit; while (c && !c.onclick) c = c.parentElement; if (!hit) return null;
   const k = W / stage.getBoundingClientRect().width, o = stage.getBoundingClientRect();
@@ -1852,17 +1922,17 @@ function guide() {
   // 弹窗（聊天、表情、得宝卡……）开着时先收起引导，免得盖在弹窗上点不到；关掉弹窗后下一秒自动回来
   if (stage.querySelector('.sheetmask')) { stage.querySelectorAll('.guide').forEach(e => e.remove()); guide.key = ''; return; }
   let i = guideStep();
-  while (i != null && i < GUIDE.length && GUIDE[i].done?.()) { i++; try { localStorage.setItem('yimai-guide', i >= GUIDE.length ? 'done' : String(i)); } catch {} }
+  while (i != null && i < GUIDE.length && GUIDE[i].done?.()) { i++; try { localStorage.setItem(GKEY, i >= GUIDE.length ? 'done' : String(i)); } catch {} }
   if (i != null && i >= GUIDE.length) i = null;
   const step = i == null ? null : GUIDE[i], name = Object.keys(SCREENS).find(k => SCREENS[k] === current);
   const key = i + '|' + name + '|' + stage.childElementCount;
   if (key === guide.key && stage.querySelector('.guide')) return; guide.key = key;
   stage.querySelectorAll('.guide').forEach(e => e.remove());
   if (!step || (step.screen && step.screen !== name)) return;
-  const r = step.target ? guideTarget(step.target) : null;
+  const r = step.target || step.nav != null ? guideTarget(step.target, step.nav) : null;
   if (r) stage.append(el('div', 'abs guide', {left: r.x - 14 + 'px', top: r.y - 14 + 'px', width: r.w + 28 + 'px', height: r.h + 28 + 'px', borderRadius: '28px',
     border: '6px solid #ffe08a', boxShadow: '0 0 40px #ffd25a, inset 0 0 30px rgba(255,210,90,.5)', pointerEvents: 'none', zIndex: 40, animation: 'pulse 1.4s ease-in-out infinite'}));
-  const by = r ? (r.y > 1300 ? Math.max(560, r.y - 330) : Math.min(1900, r.y + r.h + 50)) : 1050;
+  const by = r ? (r.y > 1300 ? Math.max(560, r.y - 330) : Math.min(1900, r.y + r.h + 50)) : step.at ?? 1050;
   const box = el('div', 'abs guide', {left: '90px', top: by + 'px', width: '990px', minHeight: '220px', boxSizing: 'border-box', padding: '36px 48px 90px', zIndex: 41,
     background: 'linear-gradient(rgba(14,44,52,.96),rgba(8,26,34,.96))', border: '3px solid #c9a55a', borderRadius: '30px', boxShadow: '0 10px 40px rgba(0,0,0,.6)'});
   box.append(el('div', 't', {fontSize: '40px', lineHeight: '60px', color: '#f3ead2', whiteSpace: 'normal', position: 'static', textAlign: 'left'}, step.say));

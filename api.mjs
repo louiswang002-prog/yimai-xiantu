@@ -8,6 +8,7 @@ import { readJson } from './request.mjs';
 import { checkinView, claimCheckin } from './checkin.mjs';
 import { chatStore, cleanText, canSpeak } from './chat-service.mjs';
 import { leaderboards, trackRank } from './leaderboard.mjs';
+import { ensureNewbieMail, claimMail, ZHUJI_PILL } from './mail-service.mjs';
 import { adventureScript } from './lilian-script.mjs';
 import { learnRecipe, decomposeRecipe } from './recipe-scroll.mjs';
 import { alchemyConfig } from './alchemy-rules.mjs';
@@ -254,6 +255,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
     state.unlockedRecipes = starterRecipes(catalog);
     Object.assign(state, extra.state ?? {});
     giveStarterKit(state);
+    ensureNewbieMail(state, catalog, now);
     const id = await digest(token());
     await db.insert(id, {state, receipts:[], sessions:[], profile:extra.profile});
     return id;
@@ -508,12 +510,12 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         return response({ok:true});
       }
       if (path !== 'action' || method !== 'POST') throw fail('未知接口', 404);
-      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips} =
-        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips']);
+      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips, mailId} =
+        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips','mailId']);
       if (typeof requestId !== 'string' || !/^[\w-]{1,64}$/.test(requestId) || (!Number.isSafeInteger(revision) || revision < 0)) throw fail('无效请求');
       const signature = JSON.stringify([revision, action, index, kind, tier, equipmentId, slot, recipeId, year, pillId, pillCount, herb, quality, quantity, offerId, mapId, discipleId,
         ...(years === undefined ? [] : [years]), ...(zoneId === undefined ? [] : ['zone', zoneId]), ...(herbId === undefined ? [] : ['herb', herbId]),
-        ...(action==='setReminders' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : []), ...(trips === undefined ? [] : ['trips', trips])]);
+        ...(action==='setReminders' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : []), ...(trips === undefined ? [] : ['trips', trips]), ...(mailId === undefined ? [] : ['mail', mailId])]);
       const previous = receipts.find(entry => entry.id === requestId);
       if (previous) {
         if (previous.signature !== signature) throw fail('请求编号冲突', 409);
@@ -528,6 +530,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       const before = snapshot(state);
       advance(row.data,now);
       giveStarterKit(state);
+      ensureNewbieMail(state, catalog, now);
       let message = '';
       switch (action) {
         case 'tick':
@@ -541,7 +544,17 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         case 'ackReminder':
           message=acknowledgeReminder(state,reminderId,now);
           break;
+        case 'claimMail':
+          if (typeof mailId !== 'string') throw fail('没有这封邮件');
+          message = shown(() => claimMail(state, catalog, mailId));
+          break;
         case 'breakthrough':
+          if (pillId === ZHUJI_PILL) {   // 筑基丹：只用于炼气十层 → 筑基，一枚必定成功
+            if (state.realm !== 0 || state.layer !== layersPerRealm) throw fail('筑基丹只能在炼气十层突破筑基时服用');
+            if (!((state.pills ?? {})[ZHUJI_PILL] > 0)) throw fail('没有筑基丹');
+            message = attempt(state, () => 0, 0, () => { state.pills[ZHUJI_PILL] -= 1; if (!state.pills[ZHUJI_PILL]) delete state.pills[ZHUJI_PILL]; });
+            break;
+          }
           if (pillId !== undefined && (!Number.isInteger(pillCount) || pillCount < 1 || pillCount > breakthroughPillMax)) {
             throw fail('突破丹用量必须是 1 至 ' + breakthroughPillMax + ' 枚');
           }
