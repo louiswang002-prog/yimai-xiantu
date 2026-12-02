@@ -3,6 +3,7 @@ import recipesDoc from './muse-baseline/3-recipes.json' with {type:'json'};
 import manualsDoc from './muse-baseline/5-gongfa.json' with {type:'json'};
 import equipmentDoc from './w07/equipment.json' with {type:'json'};
 import {fieldYieldPerSeed} from './farm-rules.mjs';
+import {realmGates, realmPillId, isGate, realmNames} from './w01-rules.mjs';
 
 const types = new Map([['修为','cultivation'],['回气','recovery'],['悟道','insight'],['突破辅','breakthrough'],['突破','breakthrough']]);
 const fire = [50,300,1000,5000,20000,80000,300000];
@@ -61,9 +62,11 @@ export function loadMuseCatalog() {
     recipes:[...recipes].map(([id,r])=>({...r,id,tier:r.band+1,pillId:r.pill_id,fireCost:r.fire_cost,
       ingredients:r.ingredients.map(line=>({...line,herbId:line.herb_id,quantity:line.qty}))})),
     pills:[...[...pills].map(([id,r])=>({...r,id,kind:types.get(recipes.get(r.recipe_id)?.effect_category)??'pending'})),
-      // 筑基丹（Louis 2026-12-01 新手礼包）：不能炼，只在礼包里送；炼气十层突破筑基时服用必定成功（api.mjs breakthrough）
-      {pill_id:'PILL-ZHUJI', id:'PILL-ZHUJI', name:'筑基丹', recipe_id:null, band:0, grade:'上品', kind:'zhuji', gift:true,
-        pill_effect:'炼气十层突破筑基时服用，必定成功（新手礼包赠送，不能炼制）'}],
+      // 20 种大境专属丹 × 下/中/上/极（变更补丁 2026-12-01 第 5 条）：RP-<目标大境>-<品>；坊市卖下中上，极品只能自炼（自炼等 realm_pills 配置）
+      ...realmGates.pill_names.flatMap((name, i) => realmGates.grades.map((grade, g) => { const target = i + 1, id = realmPillId(target, g), gate = isGate(target);
+        return {pill_id:id, id, name, recipe_id:null, band:Math.floor(target / 3), grade, kind:'realm', gift:true, target, gradeIndex:g, gate,
+          pill_effect:gate ? `段门：突破进入${realmNames[target]}时服用，成功率 ${realmGates.gate_pill_chance[g] * 100}%（成败都消耗）`
+            : `突破进入${realmNames[target]}时服用，成功率 +${realmGates.non_gate_bonus[g] * 100}%`}; }))],
     manuals:[...manuals].map(([id,r])=>({...r,id,grade:r.quality,minRealm:r.min_realm.id,maxXp:r.exp_table.total_exp_to_max})),
   };
 }

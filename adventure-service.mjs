@@ -2,21 +2,29 @@
 import {manualBonus} from './manual-service.mjs';
 import {rollLoot,grantLoot} from './adventure-drops.mjs';
 import {creditIncome} from './income.mjs';
-import {adventureConfig as config, zones, tierCount, bandOfRealm, runFee, adventureTerms, combatOutcome, serverDay} from './adventure-rules.mjs';
+import {adventureConfig as config, zones, tierCount, layerCount, bandOfRealm, runFee, adventureTerms, combatOutcome, serverDay} from './adventure-rules.mjs';
 import {equipmentBonuses} from './inventory.mjs';
 import {realmAttributes} from './w01-rules.mjs';
 
 const reject = message => { throw Object.assign(new Error(message), {status:400}); };
 const LOG_MAX = 20;
 
-// 地图列表 = 分区 × 段位，供界面选择；id 形如 "ruins:2"。
+// 地图 = 7 段 × 6 张（FINAL5 第五节"42 张图 = 7 段 × 6 层"）；id 形如 "2:5"（段:第几张）。
+// 每个大境界 2 张图：第 1–2 张本段第 1 个大境界开放，3–4 张第 2 个，5–6 张第 3 个。主掉（分区）按 mapZones 轮换，
+// 分区还没开放的段（遗迹二段起、洞府三段起、秘境四段起）退回山脉 / 洞府表。
+export function mapZone(tier, layer) {
+  let id = config.mapZones[layer - 1];
+  if (zones.get(id)?.minBand > tier - 1) id = id === 'secret' ? 'cave' : 'mountain';
+  if (zones.get(id)?.minBand > tier - 1) id = 'mountain';
+  return zones.get(id);
+}
+export function mapOf(tier, layer) {
+  const zone = mapZone(tier, layer), name = config.mapNames?.[tier - 1]?.[layer - 1] ?? `${tier}段第${layer}图`;
+  return {id:tier + ':' + layer, tier, layer, zoneId:zone.id, zoneName:zone.name, name, minRealm:(tier - 1) * 3 + Math.floor((layer - 1) / 2)};
+}
 export function loadAdventure() {
   const maps = new Map();
-  for (const zone of zones.values()) {
-    for (let tier = zone.minBand + 1; tier <= tierCount; tier++) {
-      maps.set(zone.id + ':' + tier, {zoneId:zone.id, tier, minRealm:(tier - 1) * 3, name:zone.name + '·' + tier + '段'});
-    }
-  }
+  for (let tier = 1; tier <= tierCount; tier++) for (let layer = 1; layer <= layerCount; layer++) { const m = mapOf(tier, layer); maps.set(m.id, m); }
   // 掉落倍率也给界面，用来写"常出 / 也出"的模糊介绍（不显示具体概率）
   return {maps, zones:[...zones.values()].map(({id,name,minBand,feeMult,dailyLimit,seedMult,page,recipe,equipment,enhanceStone,material,fragmentMult}) =>
     ({id,name,minBand,feeMult,dailyLimit,drops:{seeds:seedMult,pages:page,recipes:recipe,equipment,enhanceStones:enhanceStone,materials:material,fragments:fragmentMult}}))};
@@ -24,10 +32,22 @@ export function loadAdventure() {
 
 function parseRequest(request) {
   if (typeof request?.mapId === 'string') {
-    const [zoneId,tier] = request.mapId.split(':');
-    return {zoneId, tier:Number(tier)};
+    const [a, b] = request.mapId.split(':');
+    if (/^\d+$/.test(a)) return {tier:Number(a), layer:Number(b)};
+    return {tier:Number(b), zoneId:a};   // 旧版 "ruins:2"
   }
-  return {zoneId:request?.zoneId, tier:request?.tier};
+  return {zoneId:request?.zoneId, tier:request?.tier, layer:request?.layer};
+}
+// 每张已开放地图的预计：每只几下、每场几只（选图界面用；"打得动" = 预计击杀 ≥ 上限一半）
+export function mapForecast(state, catalog) {
+  const stats = playerStats(state, catalog), band = bandOfRealm(state.realm), out = [];
+  for (let tier = 1; tier <= Math.min(tierCount, band + 1); tier++) for (let layer = 1; layer <= layerCount; layer++) {
+    const m = mapOf(tier, layer); if (state.realm < m.minRealm) continue;
+    const f = combatOutcome(tier, stats, layer), t = adventureTerms(tier, layer), low = tier < band + 1;
+    out.push({id:m.id, tier, layer, kills:f.kills, cap:f.cap, hits:Math.ceil(f.combatSeconds), killSeconds:Math.round(f.killSeconds), low,
+      stonesPerKill:t.stonesPerKill * (low ? config.lowBandMult : 1), junkPerKill:t.junkPerKill * (low ? config.lowBandMult : 1)});
+  }
+  return out;
 }
 
 function today(state, now) {
@@ -58,23 +78,29 @@ export function activeSkill(state, catalog) {
 
 // 开场或排队都在这一步定局：校验、预扣入场费、按当时属性算本场击杀与时长、预掷掉落。
 function planRun(state, catalog, request, now, random) {
-  const {zoneId, tier: requested} = parseRequest(request);
-  const zone = zones.get(zoneId);
-  if (!zone) reject('历练分区不存在');
+  const req = parseRequest(request);
   const band = bandOfRealm(state.realm);
-  const tier = requested ?? band + 1;
+  const tier = req.tier ?? band + 1;
   if (!Number.isInteger(tier) || tier < 1 || tier > tierCount) reject('历练段位无效');
-  if (zone.minBand > band) reject(zone.name + '尚未开放');
-  if (tier > band + 1 || tier - 1 < zone.minBand) reject('境界不足');
+  let layer = req.layer ?? 1;
+  if (req.layer == null && req.zoneId != null) {   // 旧接口（分区 + 段位）：取本段第一张主掉是这个分区的图
+    const z = zones.get(req.zoneId); if (!z) reject('历练分区不存在');
+    if (z.minBand > band || z.minBand > tier - 1) reject(z.name + '尚未开放');
+    layer = Array.from({length:layerCount}, (_, i) => i + 1).find(l => mapZone(tier, l).id === z.id);
+    if (!layer) reject(z.name + '尚未开放');
+  }
+  if (!Number.isInteger(layer) || layer < 1 || layer > layerCount) reject('历练地图无效');
+  const map = mapOf(tier, layer), zone = zones.get(map.zoneId), zoneId = zone.id;
+  if (tier > band + 1 || state.realm < map.minRealm) reject('境界不足，' + map.name + '尚未开放');
   const day = today(state, now);
   if (zone.dailyLimit !== null && day.secret >= zone.dailyLimit) reject(zone.name + '今日已进入 ' + zone.dailyLimit + ' 次');
   const serial = state.adventureStarts ?? 0;
   const fee = serial < config.freeRuns ? 0 : runFee(tier, zoneId);
   if (!Number.isSafeInteger(state.spiritStones) || state.spiritStones < fee) reject('灵石不足');
-  const stats = playerStats(state, catalog), fight = combatOutcome(tier, stats);
+  const stats = playerStats(state, catalog), fight = combatOutcome(tier, stats, layer), terms = adventureTerms(tier, layer);
   let {kills, durationMs, outcome} = fight;
   let killMs = fight.killSeconds * 1000, fightMs = Math.round(fight.combatSeconds * 1000);
-  let travelMs = config.travelSeconds * 1000;
+  let travelMs = fight.travelSeconds * 1000;
   if (serial === 0 && kills > 0) {
     // V3.8 A7 首场教学：3 分钟，掉落按 10 杀结算。
     kills = config.tutorial.kills;
@@ -85,10 +111,11 @@ function planRun(state, catalog, request, now, random) {
   }
   const low = tier < band + 1;
   // 画面用：修士气血与每杀承伤（同 combatOutcome 的承伤式），让妖兽也"打回来"
-  const mAtk = adventureTerms(tier).attack, dodge = Math.min(1, Math.max(0, stats.evasion ?? 0));
+  const mAtk = terms.attack, dodge = Math.min(1, Math.max(0, stats.evasion ?? 0));
   const hero = {hp:Math.round(stats.health), gross:config.damageShare * mAtk / (mAtk + stats.defense) * (1 - dodge), regen:config.regenPerKill, evasion:dodge};
-  const plan = {serial, zoneId, zoneName:zone.name, tier, low, fee, kills, durationMs, killMs, travelMs, fightMs, outcome, hero,
-    stonesPerKill:adventureTerms(tier).stonesPerKill * (low ? config.lowBandMult : 1)};
+  const plan = {serial, zoneId, zoneName:map.name, zoneKind:zone.name, mapId:map.id, tier, layer, d:terms.d, low, fee, kills, durationMs, killMs, travelMs, fightMs, outcome, hero,
+    monsterHp:terms.health, strike:fight.strike,
+    stonesPerKill:terms.stonesPerKill * (low ? config.lowBandMult : 1), junkPerKill:terms.junkPerKill * (low ? config.lowBandMult : 1)};
   plan.events = rollLoot(state, catalog, {...plan, zone}, random);
   state.spiritStones -= fee;
   state.adventureStarts = serial + 1;
@@ -102,7 +129,7 @@ const begin = (plan, at) => ({...plan, startedAt:at, endsAt:at + plan.durationMs
 export function startAdventure(state, catalog, request, now, random) {
   if (state.adventure) reject('请先结算正在进行的历练');
   state.adventure = begin(planRun(state, catalog, request, now, random), now);
-  return '已进入' + state.adventure.zoneName + '·' + state.adventure.tier + '段';
+  return '已进入' + state.adventure.tier + '段·' + state.adventure.zoneName;
 }
 
 // A8：最多排 2 场；只有当天已开场次（在线 + 排队）不足 4 场时才能排，排队只补足到 4 场；在线场次不设上限。
@@ -123,7 +150,8 @@ export function trickleAdventure(state, catalog, at, pageId) {
   const kills = killsAt(run, at), from = run.grantedK ?? 0;
   if (kills <= from) return;
   const drops = grantLoot(state, catalog, run, kills, pageId, {from, pity:false});
-  const paid = Math.round(kills * run.stonesPerKill) - Math.round(from * run.stonesPerKill);
+  const per = run.stonesPerKill + (run.junkPerKill ?? 0);   // 杂物直接卖给系统入灵石（FINAL5）
+  const paid = Math.round(kills * per) - Math.round(from * per);
   if (paid > 0) creditIncome(state, paid, Math.min(at, run.endsAt));
   run.grantedK = kills;
   run.dropsSoFar = mergeDrops(run.dropsSoFar ?? {}, drops);
@@ -132,14 +160,15 @@ export function trickleAdventure(state, catalog, at, pageId) {
 function close(state, catalog, at, exit, pageId) {
   const run = state.adventure;
   const kills = killsAt(run, at);
-  const earned = Math.round(kills * run.stonesPerKill);   // 每杀灵石可能是小数（节奏放大后），按整场取整
+  const per = run.stonesPerKill + (run.junkPerKill ?? 0);
+  const earned = Math.round(kills * per);   // 每杀灵石可能是小数（按层打折后），按整场取整；含杂物
   if (!Number.isSafeInteger(earned) || !Number.isSafeInteger(state.spiritStones + earned)) throw new Error('历练余额异常');
   const from = run.grantedK ?? 0;
   const drops = mergeDrops(run.dropsSoFar ?? {}, grantLoot(state, catalog, run, kills, pageId, {from}));
-  const rest = earned - Math.round(from * run.stonesPerKill);
+  const rest = earned - Math.round(from * per);
   if (rest > 0) creditIncome(state, rest, at);
-  const result = {mapId:run.zoneId + ':' + run.tier, zoneId:run.zoneId, tier:run.tier, startedAt:run.startedAt,
-    endedAt:Math.min(at, run.endsAt), kills, earned, fee:run.fee, drops, outcome:exit && at < run.endsAt ? 'exit' : run.outcome};
+  const result = {mapId:run.mapId ?? run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, tier:run.tier, layer:run.layer ?? 1, startedAt:run.startedAt,
+    endedAt:Math.min(at, run.endsAt), kills, earned, junk:Math.round(kills * (run.junkPerKill ?? 0)), fee:run.fee, drops, outcome:exit && at < run.endsAt ? 'exit' : run.outcome};
   state.lastAdventure = result;
   state.adventureLog = [...(state.adventureLog ?? []), result].slice(-LOG_MAX);
   state.adventure = null;
@@ -170,17 +199,17 @@ export function adventureView(state, now) {
   const elapsed = Math.max(0, Math.min(now, run.endsAt) - run.startedAt);
   const kills = now >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs));
   return {done:(run.events ?? []).filter(e => e.k < kills),   // 已打完的击杀里掉了什么（还没打到的不给，免得剧透）
-    mapId:run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, tier:run.tier,
+    mapId:run.mapId ?? run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, zoneKind:run.zoneKind ?? null, tier:run.tier, layer:run.layer ?? 1,
     startedAt:run.startedAt, endsAt:run.endsAt, fee:run.fee,
     // 动画时间轴（adventure-scene.js）：每杀用时、其中赶路用时、本场计划击杀、每杀灵石
-    monsterHp:adventureTerms(run.tier).health * (config._pace?.factor ?? 1), hero:run.hero ?? null,   // 显示用血量：按 Muse 基线血量显示（节奏 ×P 只缩短每只的战斗时长，不缩小伤害数字）
-    killMs:run.killMs, fightMs:run.fightMs ?? null, travelMs:run.travelMs ?? Math.min(config.travelSeconds * 1000, run.killMs * .3), plannedKills:run.kills, stonesPerKill:run.stonesPerKill,
+    monsterHp:run.monsterHp ?? adventureTerms(run.tier).health, hero:run.hero ?? null,
+    killMs:run.killMs, fightMs:run.fightMs ?? null, travelMs:run.travelMs ?? run.killMs * .3, plannedKills:run.kills, stonesPerKill:run.stonesPerKill, junkPerKill:run.junkPerKill ?? 0,
     kills:now >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs)),
     outcome:now >= run.endsAt ? run.outcome : null};
 }
 
 export function adventureQueueView(state, now) {
   const day = state.adventureDay?.day === serverDay(now) ? state.adventureDay : {runs:0, secret:0};
-  return {queue:(state.adventureQueue ?? []).map(({zoneId,zoneName,tier,fee}) => ({zoneId,zoneName,tier,fee})),
+  return {queue:(state.adventureQueue ?? []).map(({zoneId,zoneName,tier,layer,fee}) => ({zoneId,zoneName,tier,layer,fee})),
     queueMax:config.queue.max, todayRuns:day.runs, queueOpen:Math.max(0, (config.queue.dailyRunCap ?? config.queue.dailyTopUp) - day.runs)};
 }

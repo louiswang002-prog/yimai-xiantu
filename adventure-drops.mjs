@@ -25,7 +25,8 @@ function recipePools(state,catalog,tier) {
 }
 
 export function rollLoot(state,catalog,plan,random) {
-  const zone = plan.zone, band = plan.tier - 1, low = plan.low ? config.lowBandMult : 1;
+  // d：按层打折（FINAL5 规则 B）——种子、残页、丹方、碎片、收藏丹乘 d，装备乘 √d，强化石、妖材不乘
+  const zone = plan.zone, band = plan.tier - 1, low = plan.low ? config.lowBandMult : 1, d = plan.d ?? 1, sd = Math.sqrt(d);
   const events = [];
   const pools = recipePools(state,catalog,plan.tier);
   const fragmentTiers = config.fragments.tierStartBands.filter(start => start <= band).length;
@@ -38,27 +39,27 @@ export function rollLoot(state,catalog,plan,random) {
   };
   for (let k = 0; k < plan.kills; k++) {
     const event = {k};
-    if (hit(config.seedRate[band] * zone.seedMult,random)) {
+    if (hit(config.seedRate[band] * zone.seedMult * d,random)) {
       let seeds = 0;
       for (let i = 0; i < config.seedsPerDrop; i++) if (random() < low) seeds++;
       if (seeds) event.seeds = seeds;
     }
-    if (hit(zone.page * config.pageMult * low,random)) event.pages = 1;
+    if (hit(zone.page * config.pageMult * low * d,random)) event.pages = 1;
     // 强化石按段打折（FINAL5：1 / 1 / 1 / 0.6 / 0.3 / 0.15 / 0.1），每次掉的块数不变
     if (hit(zone.enhanceStone * low * (config.enhanceStoneBandMult?.[band] ?? 1),random)) event.enhanceStones = Math.floor(config.enhanceStonesPerDrop) + (random() < config.enhanceStonesPerDrop % 1 ? 1 : 0);
     if (hit(zone.material,random)) event.materials = 1;
-    if (fragmentTiers && hit(config.fragments.rate * zone.fragmentMult * low,random)) {
+    if (fragmentTiers && hit(config.fragments.rate * zone.fragmentMult * low * d,random)) {
       event.fragment = [Math.floor(random()*fragmentTiers),Math.floor(random()*config.fragments.manualsPerTier),
         Math.floor(random()*config.fragments.slots)].join('-');
     }
-    if (hit(zone.equipment * low,random)) {
+    if (hit(zone.equipment * low * sd,random)) {
       const roll = random();
       event.gear = {tier: random() < config.gear.sameTierChance ? band + 1 : Math.max(band,1),
         slot: pick(config.gear.slots,random), grade: gradeCdf.findIndex(limit => roll < limit)};
     }
-    const recipes = [take(pools.normal,zone.recipe * low,pools.allNormal),take(pools.epic,zone.epicRecipe * low,pools.allEpic)].filter(Boolean);
+    const recipes = [take(pools.normal,zone.recipe * low * d,pools.allNormal),take(pools.epic,zone.epicRecipe * low * d,pools.allEpic)].filter(Boolean);
     if (recipes.length) event.recipes = recipes;
-    const pill = take(missingPills,config.dropOnlyPills.rate);
+    const pill = take(missingPills,config.dropOnlyPills.rate * d);
     if (pill) event.pill = pill;
     if (Object.keys(event).length > 1) events.push(event);
   }
@@ -130,7 +131,7 @@ export function grantLoot(state,catalog,run,kills,pageId,{from = 0, pity: doPity
     const isEpic = id => catalog.pills.get(catalog.recipes.get(id)?.pillId)?.grade === '极品';
     if (result.recipes.some(isEpic)) state.epicPity = 0;
     else {
-      let count = (state.epicPity ?? 0) + Math.max(0,kills);
+      let count = (state.epicPity ?? 0) + Math.max(0,kills) * (run.d ?? 1);   // 有效击杀：每杀计 d
       if (count >= pity.kills) {
         const pool = recipePools(state,catalog,run.tier).epic;
         if (pool.length) {

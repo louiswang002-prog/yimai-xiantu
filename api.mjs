@@ -1,6 +1,6 @@
 import {loadManualRules,synthesizeManual,trainManuals,manualBonus} from './manual-service.mjs';
 import {estateView,upgradeEstate,dispatch,claimDispatch,recruit, estatePanel } from './estate.mjs';
-import { loadAdventure, startAdventure, queueAdventure, finishAdventure, settleAdventures, adventureView, adventureQueueView } from './adventure-service.mjs';
+import { loadAdventure, startAdventure, queueAdventure, finishAdventure, settleAdventures, adventureView, adventureQueueView, mapForecast } from './adventure-service.mjs';
 import { sellHerbs, loadSeedOffers, buySeeds, herbPrices } from './market.mjs';
 import { validateAlchemy, openFurnace, claimFurnace, usePill, debitPill, furnaceView, alchemyPreview, starterRecipes } from './alchemy-service.mjs';
 import { loadCatalog, ring, ringView, wear, remove, addStack, enhance, recycle, refine, migrateLoot, equipmentBonuses } from './inventory.mjs';
@@ -8,7 +8,8 @@ import { readJson } from './request.mjs';
 import { checkinView, claimCheckin } from './checkin.mjs';
 import { chatStore, cleanText, canSpeak } from './chat-service.mjs';
 import { leaderboards, trackRank } from './leaderboard.mjs';
-import { ensureNewbieMail, claimMail, ZHUJI_PILL } from './mail-service.mjs';
+import { ensureNewbieMail, claimMail } from './mail-service.mjs';
+import { buyRealmPill, realmPillShop } from './realm-pill.mjs';
 import { adventureScript } from './lilian-script.mjs';
 import { learnRecipe, decomposeRecipe } from './recipe-scroll.mjs';
 import { alchemyConfig } from './alchemy-rules.mjs';
@@ -18,7 +19,7 @@ import { serverDay, dayStartMs, adventureConfig, runFee, adventureTerms } from '
 import {advanceSession, disconnect, reminderView, setReminders, acknowledgeReminder,
   trackAdventureQueue, trackFurnaceQueue} from './offline-service.mjs';
 import {
-  cultivationRate, breakthroughRules, breakthroughPillMax, recoverQi, qiCapacity, HOUR, qiRegenPerHour, breakthroughPillBonus,
+  cultivationRate, breakthroughRules, majorRules, isGate, realmGates, parseRealmPill, realmPillName, breakthroughPillMax, recoverQi, qiCapacity, HOUR, qiRegenPerHour, breakthroughPillBonus,
   layerThreshold, layersPerRealm, realmRequirement, realmNames, realmAttributes, combatPower, veinCap, veinUpgradeCost,
   offlineRate, offlineCapMs, sessionGraceMs,
 } from './w01-rules.mjs';
@@ -66,10 +67,12 @@ export function settle(s, now, manualRules) {
   }
   s.since = now;
 }
-export function attempt(s, random = roll, pillCount = 0, consume = () => {}) {
+// realmGrade：服的大境专属丹品级（0 下 1 中 2 上 3 极，不服为 undefined）；大境突破按 majorRules（段门 / 非段门）
+export function attempt(s, random = roll, pillCount = 0, consume = () => {}, realmGrade) {
   const major = s.layer === layersPerRealm;
   if (major && s.realm === realmNames.length - 1) throw fail('已达最高境界');
-  const rules = breakthroughRules(major, s.failures, pillCount);
+  if (major && isGate(s.realm + 1) && pillCount && realmGrade === undefined) throw fail('段门硬冲不能加辅助丹，请先服专属丹');
+  const rules = major ? majorRules(s.realm + 1, s.failures, pillCount, realmGrade) : breakthroughRules(false, s.failures, pillCount);
   if (s.xp < goal(s)) throw fail('修为不足');
   if (s.qi < rules.qi) throw fail('灵气不足，等待恢复');
   consume();
@@ -111,10 +114,15 @@ const present = ({furnace, furnaceQueue, adventure, adventureQueue, ...state}, r
   realmName: realmNames[state.realm], realmAttributes:realmAttributes(state.realm,state.layer),
   // 修炼页要的实时数字：吐纳每秒修为、离线倍率、灵气每小时恢复、下一次突破的成功率与消耗（全部来自 W-01 配置）
   cultivation:{xpRate:cultivationRate(state.realm, state.vein), xpRateMax:cultivationRate(state.realm), offlineRate, qiPerHour:qiRegenPerHour(state.vein),
-    next:{major:state.layer===layersPerRealm, ...breakthroughRules(state.layer===layersPerRealm, state.failures, 0),
+    next:{major:state.layer===layersPerRealm, ...(state.layer===layersPerRealm && state.realm < realmNames.length - 1 ? majorRules(state.realm + 1, state.failures, 0) : breakthroughRules(state.layer===layersPerRealm, state.failures, 0)),
       pillBonus:breakthroughPillBonus, pillMax:breakthroughPillMax, failures:state.failures,
-      withPills:state.layer===layersPerRealm ? Array.from({length:breakthroughPillMax},(_,i)=>breakthroughRules(true,state.failures,i+1).chance) : []}},
-  unlocked: unlockedPlots(state.realm), fieldProgress:fieldProgress(state),
+      withPills:state.layer===layersPerRealm && !isGate(state.realm + 1) ? Array.from({length:breakthroughPillMax},(_,i)=>breakthroughRules(true,state.failures,i+1).chance) : [],
+      // 大境专属丹（变更补丁第 5 条）：这一关能用哪种丹、各品级 0~3 颗辅助丹时的成功率
+      realmPill:state.layer===layersPerRealm && state.realm < realmNames.length - 1 ? {target:state.realm + 1, name:realmPillName(state.realm + 1), gate:isGate(state.realm + 1),
+        pityLeft:isGate(state.realm + 1) ? Math.max(0, realmGates.gate_pity_fails - state.failures) : null,
+        chances:[0,1,2,3].map(g => Array.from({length:breakthroughPillMax + 1}, (_, a) => majorRules(state.realm + 1, state.failures, a, g).chance)),
+        lossPercent:majorRules(state.realm + 1, state.failures, 0, 0).lossPercent} : null}},
+  unlocked: unlockedPlots(state.realm), fieldProgress:fieldProgress(state), realmPillShop:realmPillShop(state),
 });
 
 // ---- 全服传闻：谁得了高品级的东西，所有在线玩家屏幕上方滚动三次 ----
@@ -466,8 +474,9 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         return response({version:'3.6.2',entries:[...catalog[path].values()]});
       }
       if (path === 'facilities' && method === 'GET') {
-        return response({seedOffers:[...seedOffers.values()],maps:[...adventure.maps].map(([id,map])=>({id,zoneId:map.zoneId,tier:map.tier,
-          minRealm:map.minRealm,name:map.name,fee:runFee(map.tier,map.zoneId),stonesPerKill:adventureTerms(map.tier).stonesPerKill})),freeRuns:adventureConfig.freeRuns,herbPrices,herbSellDaily:30,zones:adventure.zones,manualPageId:manualRules?.pageId??null,seedChoice,epicPityKills:adventureConfig.epicPity?.kills ?? null,furnaceBonusPerLevel:alchemyConfig.furnaceBonusPerLevelPercent,decomposeHours:DECOMPOSE_HOURS});
+        return response({seedOffers:[...seedOffers.values()],maps:[...adventure.maps].map(([id,map])=>({id,zoneId:map.zoneId,zoneName:map.zoneName,tier:map.tier,layer:map.layer,
+          minRealm:map.minRealm,name:map.name,fee:runFee(map.tier,map.zoneId),stonesPerKill:adventureTerms(map.tier,map.layer).stonesPerKill,
+          junkPerKill:adventureTerms(map.tier,map.layer).junkPerKill,cap:adventureTerms(map.tier,map.layer).cap})),freeRuns:adventureConfig.freeRuns,herbPrices,herbSellDaily:30,zones:adventure.zones,manualPageId:manualRules?.pageId??null,seedChoice,epicPityKills:adventureConfig.epicPity?.kills ?? null,furnaceBonusPerLevel:alchemyConfig.furnaceBonusPerLevelPercent,decomposeHours:DECOMPOSE_HOURS});
       }
       if (path==='reminders' && method==='GET') return response(reminderView(state,now));
       if (path === 'adventure-script' && method === 'GET') return response(adventureScript(state, catalog, now, Number(new URL(request.url).searchParams.get('from'))));
@@ -499,7 +508,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         if (resumed && !await db.swap(id,row.revision,row.data)) throw fail('状态已更新，请重试',409);
         if (resumed) await announce(state, trophies(before, state, catalog), now);
         if (path==='offline') return response({summary:state.offlineSummary??null});
-        return response({...present(state, row.revision+Number(resumed), now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),news:await recentNews(now)});
+        return response({...present(state, row.revision+Number(resumed), now),adventureMaps:mapForecast(state,catalog),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),news:await recentNews(now)});
       }
       if (path === 'logout' && method === 'POST') {
         await readJson(request,[]);
@@ -510,12 +519,12 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         return response({ok:true});
       }
       if (path !== 'action' || method !== 'POST') throw fail('未知接口', 404);
-      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips, mailId} =
-        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips','mailId']);
+      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips, mailId, realmPillId} =
+        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips','mailId','realmPillId']);
       if (typeof requestId !== 'string' || !/^[\w-]{1,64}$/.test(requestId) || (!Number.isSafeInteger(revision) || revision < 0)) throw fail('无效请求');
       const signature = JSON.stringify([revision, action, index, kind, tier, equipmentId, slot, recipeId, year, pillId, pillCount, herb, quality, quantity, offerId, mapId, discipleId,
         ...(years === undefined ? [] : [years]), ...(zoneId === undefined ? [] : ['zone', zoneId]), ...(herbId === undefined ? [] : ['herb', herbId]),
-        ...(action==='setReminders' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : []), ...(trips === undefined ? [] : ['trips', trips]), ...(mailId === undefined ? [] : ['mail', mailId])]);
+        ...(action==='setReminders' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : []), ...(trips === undefined ? [] : ['trips', trips]), ...(mailId === undefined ? [] : ['mail', mailId]), ...(realmPillId === undefined ? [] : ['rp', realmPillId])]);
       const previous = receipts.find(entry => entry.id === requestId);
       if (previous) {
         if (previous.signature !== signature) throw fail('请求编号冲突', 409);
@@ -549,19 +558,23 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           message = shown(() => claimMail(state, catalog, mailId));
           break;
         case 'breakthrough':
-          if (pillId === ZHUJI_PILL) {   // 筑基丹：只用于炼气十层 → 筑基，一枚必定成功
-            if (state.realm !== 0 || state.layer !== layersPerRealm) throw fail('筑基丹只能在炼气十层突破筑基时服用');
-            if (!((state.pills ?? {})[ZHUJI_PILL] > 0)) throw fail('没有筑基丹');
-            message = attempt(state, () => 0, 0, () => { state.pills[ZHUJI_PILL] -= 1; if (!state.pills[ZHUJI_PILL]) delete state.pills[ZHUJI_PILL]; });
-            break;
+          let rg;   // 大境专属丹：只能在对应大境的突破时用，每次 1 颗，成败都消耗
+          if (realmPillId !== undefined) {
+            const rp = parseRealmPill(realmPillId);
+            if (!rp) throw fail('专属丹无效');
+            if (state.layer !== layersPerRealm || rp.target !== state.realm + 1) throw fail(realmPillName(rp.target) + '只能在突破进入' + realmNames[rp.target] + '时服用');
+            if (!((state.pills ?? {})[realmPillId] > 0)) throw fail('没有这颗丹');
+            rg = rp.grade;
           }
+          if (pillId === realmPillId && pillId !== undefined) throw fail('辅助丹请另选');
           if (pillId !== undefined && (!Number.isInteger(pillCount) || pillCount < 1 || pillCount > breakthroughPillMax)) {
             throw fail('突破丹用量必须是 1 至 ' + breakthroughPillMax + ' 枚');
           }
           if (pillId === undefined && pillCount !== undefined) throw fail('请选择突破丹');
           message = attempt(state, random, pillCount ?? 0, () => {
             if (pillId !== undefined) debitPill(state,catalog,pillId,'breakthrough',pillCount);
-          });
+            if (realmPillId !== undefined) { state.pills[realmPillId] -= 1; if (!state.pills[realmPillId]) delete state.pills[realmPillId]; }
+          }, rg);
           break;
         case 'synthesizeManual':
           message = '合成功法：' + shown(() => synthesizeManual(state,manualRules,random));
@@ -618,6 +631,10 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         case 'exitAdventure':
           message = finishAdventure(state,now,action === 'exitAdventure',catalog,manualRules?.pageId);
           trackAdventureQueue(state);
+          break;
+        case 'buyRealmPill':
+          if (typeof pillId !== 'string') throw fail('没有这种丹');
+          message = shown(() => buyRealmPill(state, pillId));
           break;
         case 'buySeeds':
           message = buySeeds(state,seedOffers,offerId,quantity,now);
@@ -688,7 +705,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         default: throw fail('未知操作');
       }
       trackRank(before, state, now);
-      const result = {state:{...present(structuredClone(state), row.revision + 1, now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId)}, message};
+      const result = {state:{...present(structuredClone(state), row.revision + 1, now),adventureMaps:mapForecast(state,catalog),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId)}, message};
       if (action === 'breakthrough') breakthroughRequestIds.push(requestId);
       if (breakthroughRequestIds.length) row.data.breakthroughRequestIds = breakthroughRequestIds;
       row.data.receipts = [...receipts.slice(-15), {id:requestId, signature, result}];

@@ -72,6 +72,29 @@ export function breakthroughRules(major, failures, pillCount) {
   };
 }
 
+// ---- 大境专属丹与段门（变更补丁 2026-12-01 第 5 条；数值在 W-01.realm_gates，待 Muse 正式配置替换）----
+export const realmGates = config.realm_gates;
+export const isGate = targetRealm => realmGates.gates.includes(targetRealm);
+// 专属丹 id：RP-<目标大境两位>-<品 0 下 1 中 2 上 3 极>，比如 RP-01-1 = 中品筑基丹
+export const realmPillId = (target, grade) => `RP-${String(target).padStart(2, '0')}-${grade}`;
+export const parseRealmPill = id => { const m = /^RP-(\d\d)-([0-3])$/.exec(id ?? ''); return m ? {target:+m[1], grade:+m[2]} : null; };
+export const realmPillName = target => realmGates.pill_names[target - 1];
+// 大境突破的成功率（targetRealm = 突破后进入的大境）：
+// 段门：服专属丹 = 品级成功率 + 每颗辅助丹 10%（最多 3 颗，封顶 98%），失败扣 5%；硬冲 = 5%，失败扣 10%；连败第 10 次必成
+// 非段门：原规则（60% + 连败 + 辅助丹）再加专属丹品级加成（+10/20/30/45%），封顶 98%
+export function majorRules(targetRealm, failures, auxCount, pillGrade) {
+  const g = realmGates, gate = isGate(targetRealm), hasPill = Number.isInteger(pillGrade);
+  if (!Number.isInteger(auxCount) || auxCount < 0 || auxCount > g.aux_max) throw new RangeError('辅助丹数量无效');
+  const qiCost = breakthrough.qi_cost.major;
+  if (gate) {
+    if (failures >= g.gate_pity_fails - 1) return {qi:qiCost, chance:100, lossPercent:0, gate, pity:true};
+    if (!hasPill) return {qi:qiCost, chance:g.gate_hard_chance * 100, lossPercent:g.gate_hard_fail_deduct * 100, gate};
+    return {qi:qiCost, chance:Math.round(Math.min(g.cap, g.gate_pill_chance[pillGrade] + g.gate_aux_bonus * auxCount) * 1e6) / 1e4, lossPercent:g.gate_pill_fail_deduct * 100, gate};
+  }
+  const base = breakthroughRules(true, failures, auxCount);
+  return {...base, chance:Math.round(Math.min(g.cap * 100, base.chance + (hasPill ? g.non_gate_bonus[pillGrade] * 100 : 0)) * 1e4) / 1e4, gate};
+}
+
 export const qiCapacity = veinLevel => qi.capacity_per_level * veinLevel;
 export const qiRegenPerHour = veinLevel => qi.recovery_per_level_per_hour * veinLevel;
 export const breakthroughPillBonus = breakthrough.pill_bonus_per * 100;

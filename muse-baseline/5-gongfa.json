@@ -167,6 +167,15 @@
   "decisions_2026_11_26": {
    "item_1_gongfa_bonus": "标量模型为唯一口径（Keven 2026-11-26 拍板，按五项策划决策报告推荐）。exp_table 按分品级表填实；per_level_bonus 填 null 并注明标量模型不设逐部加成。",
    "still_open": "B2：分品级表求和 4,262,000 ≠ 公式分母 4,233,000（差 29,000），待核对统一；B1：集齐期望约 18,000 天（蒙特卡洛中位 7,279 次合成），575 天/150–200 天已勘误作废，集齐线方案另案定；quality_probability（合成九档概率，建议值未确认）、skill.element（6 部）、A2 技能归属、C1 轮换规则等其余 pending 不变。"
+  },
+  "realm_rename_2026_12_01": {
+   "太乙": "太乙金仙",
+   "大罗": "大罗金仙",
+   "神将": "天神",
+   "神帝": "神皇",
+   "混沌真灵": "神帝",
+   "混沌神魔": "真灵",
+   "混沌道祖": "道祖"
   }
  },
  "items": [
@@ -2562,7 +2571,7 @@
    "type_code": "main",
    "min_realm": {
     "id": 12,
-    "name": "太乙"
+    "name": "太乙金仙"
    },
    "band": 4,
    "main_stat": "气血",
@@ -2607,7 +2616,7 @@
    "type_code": "main",
    "min_realm": {
     "id": 13,
-    "name": "大罗"
+    "name": "大罗金仙"
    },
    "band": 4,
    "main_stat": "攻击",
@@ -2766,7 +2775,7 @@
    "type_code": "sub",
    "min_realm": {
     "id": 12,
-    "name": "太乙"
+    "name": "太乙金仙"
    },
    "band": 4,
    "main_stat": "气血",
@@ -2804,7 +2813,7 @@
    "type_code": "sub",
    "min_realm": {
     "id": 13,
-    "name": "大罗"
+    "name": "大罗金仙"
    },
    "band": 4,
    "main_stat": "命中",
@@ -2956,7 +2965,7 @@
    "type_code": "secret",
    "min_realm": {
     "id": 12,
-    "name": "太乙"
+    "name": "太乙金仙"
    },
    "band": 4,
    "main_stat": "攻击",
@@ -3032,7 +3041,7 @@
    "type_code": "secret",
    "min_realm": {
     "id": 13,
-    "name": "大罗"
+    "name": "大罗金仙"
    },
    "band": 4,
    "main_stat": "攻击",
@@ -3115,7 +3124,7 @@
    "type_code": "main",
    "min_realm": {
     "id": 15,
-    "name": "神将"
+    "name": "天神"
    },
    "band": 5,
    "main_stat": "攻击",
@@ -3206,7 +3215,7 @@
    "type_code": "main",
    "min_realm": {
     "id": 17,
-    "name": "神帝"
+    "name": "神皇"
    },
    "band": 5,
    "main_stat": "攻击",
@@ -3252,7 +3261,7 @@
    "type_code": "main",
    "min_realm": {
     "id": 18,
-    "name": "混沌真灵"
+    "name": "神帝"
    },
    "band": 6,
    "main_stat": "气血",
@@ -3297,7 +3306,7 @@
    "type_code": "main",
    "min_realm": {
     "id": 19,
-    "name": "混沌神魔"
+    "name": "真灵"
    },
    "band": 6,
    "main_stat": "攻击",
@@ -3342,7 +3351,7 @@
    "type_code": "main",
    "min_realm": {
     "id": 20,
-    "name": "混沌道祖"
+    "name": "道祖"
    },
    "band": 6,
    "main_stat": "攻击",
@@ -3425,7 +3434,7 @@
    "type_code": "sub",
    "min_realm": {
     "id": 15,
-    "name": "神将"
+    "name": "天神"
    },
    "band": 5,
    "main_stat": "攻击",
@@ -3501,7 +3510,7 @@
    "type_code": "sub",
    "min_realm": {
     "id": 17,
-    "name": "神帝"
+    "name": "神皇"
    },
    "band": 5,
    "main_stat": "闪避",
@@ -3539,7 +3548,7 @@
    "type_code": "sub",
    "min_realm": {
     "id": 18,
-    "name": "混沌真灵"
+    "name": "神帝"
    },
    "band": 6,
    "main_stat": "命中",
@@ -3577,7 +3586,7 @@
    "type_code": "sub",
    "min_realm": {
     "id": 19,
-    "name": "混沌神魔"
+    "name": "真灵"
    },
    "band": 6,
    "main_stat": "气血",
@@ -3615,7 +3624,7 @@
    "type_code": "sub",
    "min_realm": {
     "id": 20,
-    "name": "混沌道祖"
+    "name": "道祖"
    },
    "band": 6,
    "main_stat": "修速",
@@ -3691,7 +3700,7 @@
    "type_code": "secret",
    "min_realm": {
     "id": 15,
-    "name": "神将"
+    "name": "天神"
    },
    "band": 5,
    "main_stat": "攻击",
@@ -3767,7 +3776,7 @@
    "type_code": "secret",
    "min_realm": {
     "id": 17,
-    "name": "神帝"
+    "name": "神皇"
    },
    "band": 5,
    "main_stat": "暴击",
@@ -3805,7 +3814,7 @@
    "type_code": "secret",
    "min_realm": {
     "id": 18,
-    "name": "混沌真灵"
+    "name": "神帝"
    },
    "band": 6,
    "main_stat": "暴击",
@@ -3843,7 +3852,7 @@
    "type_code": "secret",
    "min_realm": {
     "id": 19,
-    "name": "混沌神魔"
+    "name": "真灵"
    },
    "band": 6,
    "main_stat": "气血",
@@ -3881,7 +3890,7 @@
    "type_code": "secret",
    "min_realm": {
     "id": 20,
-    "name": "混沌道祖"
+    "name": "道祖"
    },
    "band": 6,
    "main_stat": "攻击",

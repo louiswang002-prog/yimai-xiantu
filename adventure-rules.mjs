@@ -12,11 +12,21 @@ function checkTier(tier) {
   if (!Number.isInteger(tier) || tier < 1 || tier > tierCount) throw new RangeError('历练段位无效');
 }
 
-export function adventureTerms(tier) {
-  checkTier(tier);
-  const band = tier - 1;
-  return {attack:config.monsters.attack[band], defense:config.monsters.defense[band],
-    health:config.monsters.health[band], fee:config.fees[band], stonesPerKill:config.killStones[band]};
+export const layerCount = config.layers.caps.length;
+const checkLayer = layer => { if (!Number.isInteger(layer) || layer < 1 || layer > layerCount) throw new RangeError('历练地图无效'); };
+// 第 t 层怪物 = 基准[b] × (基准[b+1] ÷ 基准[b])^((t−1)/6)；七段没有下一段，按六→七段的比例外推
+const nextBase = (list, band) => list[band + 1] ?? list[band] * list[band] / list[band - 1];
+const interp = (list, band, layer) => list[band] * (nextBase(list, band) / list[band]) ** ((layer - 1) / layerCount);
+// 层折扣 d = 20 ÷ 本层击杀上限（FINAL5 规则 B）
+export const layerD = layer => config.layers.capBase / config.layers.caps[(layer ?? 1) - 1];
+
+export function adventureTerms(tier, layer = 1) {
+  checkTier(tier); checkLayer(layer);
+  const band = tier - 1, cap = config.layers.caps[layer - 1], d = layerD(layer);
+  return {attack:interp(config.monsters.attack, band, layer), defense:interp(config.monsters.defense, band, layer),
+    health:interp(config.monsters.health, band, layer), fee:config.fees[band], cap, d,
+    travelSeconds:config.layers.travelBaseSeconds * config.layers.capBase / cap,
+    stonesPerKill:config.killStones[band] * d, junkPerKill:(config.junkK?.[band] ?? 0) * config.killStones[band]};
 }
 
 export function runFee(tier, zoneId) {
@@ -25,28 +35,28 @@ export function runFee(tier, zoneId) {
   return Math.round(adventureTerms(tier).fee * zone.feeMult);
 }
 
-// 与模拟 _kills_for_band 同式：每击伤害 = 攻击 − 妖兽防御（下限 10%）；每杀 = 赶路 120 秒 + 战斗时间；
-// 单杀战斗 > 300 秒判负（整场 0 杀）；承伤 g = 0.5 × 妖攻/(妖攻+玩家防御) × (1 − 闪避)，每杀回血 15%。
-// dmgMult：主修功法技能的期望倍率 1 + rate × (mult − 1)（FINAL5 第九节，只取最高的一个），乘在攻击上
-export function combatOutcome(tier, {attack, defense, evasion = 0, dmgMult = 1}) {
-  const terms = adventureTerms(tier);
+// 《02 规格》逐击战斗：每秒一击，每击 = max(攻 × dmg_mult − 怪防, 0.1 × 攻 × dmg_mult)；每只 = 赶路 + 战斗；
+// 单只战斗 > 300 秒判"打不动"（整场 0 杀）；承伤 g = 0.5 × 怪攻/(怪攻+玩家防) × (1 − 闪避)，每杀回血 15%。
+// dmgMult：主修技能期望倍率 1 + rate × (mult − 1)（只取最高一门）
+export function combatOutcome(tier, {attack, defense, evasion = 0, dmgMult = 1}, layer = 1) {
+  const terms = adventureTerms(tier, layer);
   if (!Number.isFinite(attack) || attack <= 0 || !Number.isFinite(defense) || defense < 0) throw new RangeError('玩家属性无效');
   const dodge = Math.min(1, Math.max(0, evasion));
   const hit = attack * (Number.isFinite(dmgMult) && dmgMult > 0 ? dmgMult : 1);
   const strike = Math.max(hit - terms.defense, .1 * hit);
   const combatSeconds = terms.health / strike;
-  const killSeconds = config.travelSeconds + combatSeconds;
+  const killSeconds = terms.travelSeconds + combatSeconds;
+  const base = {combatSeconds, killSeconds, strike, travelSeconds:terms.travelSeconds, cap:terms.cap};
   if (combatSeconds > config.defeatCombatSeconds) {
-    return {combatSeconds, killSeconds, kills:0, outcome:'defeat',
-      durationMs:(config.travelSeconds + config.defeatCombatSeconds) * SECOND};
+    return {...base, kills:0, outcome:'defeat', durationMs:(terms.travelSeconds + config.defeatCombatSeconds) * SECOND};
   }
-  const timeKills = Math.min(config.killCap, Math.floor(runMs / SECOND / killSeconds));
+  const timeKills = Math.min(terms.cap, Math.floor(runMs / SECOND / killSeconds));
   const loss = Math.max(config.damageShare * terms.attack / (terms.attack + defense) * (1 - dodge) - config.regenPerKill, 0);
   const surviveKills = loss > 1e-9 ? Math.floor(1 / loss) + 1 : Infinity;
   if (surviveKills < timeKills) {
-    return {combatSeconds, killSeconds, kills:surviveKills, outcome:'defeat', durationMs:Math.round(surviveKills * killSeconds * SECOND)};
+    return {...base, kills:surviveKills, outcome:'defeat', durationMs:Math.round(surviveKills * killSeconds * SECOND)};
   }
-  return {combatSeconds, killSeconds, kills:timeKills, outcome:timeKills === config.killCap ? 'limit' : 'complete', durationMs:runMs};
+  return {...base, kills:timeKills, outcome:timeKills === terms.cap ? 'limit' : 'complete', durationMs:runMs};
 }
 
 // 服务器日（按 dayOffsetHours 换算，默认东八区 0 点）。

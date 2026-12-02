@@ -26,25 +26,24 @@
       "enhanceStones": "enhanceStonesPerDrop 1.5 为期望倍率：模拟中先按二项分布抽掉落次数再 ×1.5（浮点），游戏实现需自定取整规则",
       "dayOffsetHours": "游戏日日界 = UTC+8 00:00（即 UTC 16:00），与 v0.3 §4.3 订单「0 点（东八区）刷新」同一口径；所有「每日」计数（秘境每日 1 场、dailyRunCap、货架日限购、订单、离线补种日上限）均按此日界（2026-11-29 定稿）。模拟以整数 day 推进，无日界概念",
       "recipeDropRate": "丹方掉率只用 zones[].recipe / epicRecipe（分区表）。模拟脚本中的全局 RECIPE_DROP_RATE 0.015 / RECIPE_DROP_EPIC_RATE 0.0006 在新正式基线（v37_zones=True）下只出现在 np.where 的未选中分支，不参与任何掉落（含保底、A8 排队场、首场教学；离线无历练掉落），不进游戏配置（Muse 第 11 批只读核实，2165–2168 行）"
-    }
+    },
+    "pace_removed": "2026-12-01 Louis 转来的变更补丁第 6 条：历练按《02 规格》重做，撤掉 ×16 快节奏，时间不压缩。数值回到 d0c2391 的基线（Muse 第 10 批 P3）。"
   },
   "runMinutes": 60,
-  "killCap": 320,
-  "travelSeconds": 7.5,
-  "defeatCombatSeconds": 18.75,
-  "damageShare": 0.03125,
-  "regenPerKill": 0.009375,
+  "defeatCombatSeconds": 300,
+  "damageShare": 0.5,
+  "regenPerKill": 0.15,
   "freeRuns": 3,
   "lowBandMult": 0.5,
   "dayOffsetHours": 8,
   "killStones": [
-    1.25,
-    5.0,
-    18.75,
-    75.0,
-    312.5,
-    1250.0,
-    5000.0
+    20,
+    80,
+    300,
+    1200,
+    5000,
+    20000,
+    80000
   ],
   "fees": [
     40,
@@ -75,23 +74,23 @@
       136254300
     ],
     "health": [
-      125.0,
-      1520.9375,
-      18504.375,
-      225143.75,
-      2739325.0,
-      33329375.0,
-      405518750.0
+      2000,
+      24335,
+      296070,
+      3602300,
+      43829200,
+      533270000,
+      6488300000
     ]
   },
   "seedRate": [
-    0.003125,
-    0.003125,
-    0.0025,
-    0.0015625,
-    0.0009375,
-    0.000625,
-    0.000625
+    0.05,
+    0.05,
+    0.04,
+    0.025,
+    0.015,
+    0.01,
+    0.01
   ],
   "seedsPerDrop": 3,
   "pageMult": 1.4,
@@ -102,12 +101,12 @@
       "name": "妖兽山脉",
       "minBand": 0,
       "seedMult": 0.7,
-      "page": 0.0015625,
-      "recipe": 0.000625,
-      "epicRecipe": 2.5e-05,
-      "equipment": 0.00375,
-      "enhanceStone": 0.00625,
-      "material": 0.009375,
+      "page": 0.025,
+      "recipe": 0.01,
+      "epicRecipe": 0.0004,
+      "equipment": 0.06,
+      "enhanceStone": 0.1,
+      "material": 0.15,
       "fragmentMult": 1.0,
       "feeMult": 1,
       "dailyLimit": null
@@ -117,12 +116,12 @@
       "name": "灵药山谷",
       "minBand": 0,
       "seedMult": 1.1,
-      "page": 0.0009375,
-      "recipe": 0.000625,
-      "epicRecipe": 2.5e-05,
-      "equipment": 0.001875,
-      "enhanceStone": 0.00375,
-      "material": 0.005,
+      "page": 0.015,
+      "recipe": 0.01,
+      "epicRecipe": 0.0004,
+      "equipment": 0.03,
+      "enhanceStone": 0.06,
+      "material": 0.08,
       "fragmentMult": 0.0,
       "feeMult": 1,
       "dailyLimit": null
@@ -132,12 +131,12 @@
       "name": "上古遗迹",
       "minBand": 1,
       "seedMult": 0.8,
-      "page": 0.0025,
-      "recipe": 0.0015625,
-      "epicRecipe": 5.625e-05,
-      "equipment": 0.001875,
-      "enhanceStone": 0.00375,
-      "material": 0.00625,
+      "page": 0.04,
+      "recipe": 0.025,
+      "epicRecipe": 0.0009,
+      "equipment": 0.03,
+      "enhanceStone": 0.06,
+      "material": 0.1,
       "fragmentMult": 1.5,
       "feeMult": 1,
       "dailyLimit": null
@@ -147,12 +146,12 @@
       "name": "仙人洞府",
       "minBand": 2,
       "seedMult": 0.8,
-      "page": 0.00125,
-      "recipe": 0.0009375,
-      "epicRecipe": 3.75e-05,
-      "equipment": 0.00375,
-      "enhanceStone": 0.0075,
-      "material": 0.00625,
+      "page": 0.02,
+      "recipe": 0.015,
+      "epicRecipe": 0.0006,
+      "equipment": 0.06,
+      "enhanceStone": 0.12,
+      "material": 0.1,
       "fragmentMult": 1.0,
       "feeMult": 1,
       "dailyLimit": null
@@ -162,19 +161,19 @@
       "name": "天地秘境",
       "minBand": 3,
       "seedMult": 1.25,
-      "page": 0.001953125,
-      "recipe": 0.0011875,
-      "epicRecipe": 4.6875e-05,
-      "equipment": 0.003125,
-      "enhanceStone": 0.00625,
-      "material": 0.0078125,
+      "page": 0.03125,
+      "recipe": 0.019,
+      "epicRecipe": 0.00075,
+      "equipment": 0.05,
+      "enhanceStone": 0.1,
+      "material": 0.125,
       "fragmentMult": 2.0,
       "feeMult": 1.25,
       "dailyLimit": 1
     }
   ],
   "epicPity": {
-    "kills": 192000,
+    "kills": 12000,
     "counter": "每场历练结算后，若本场未获得极品丹方，则计数 += 本场实际击杀数；本场获得任意极品丹方（自然掉落或保底）即清零",
     "countsLowBand": true,
     "countsTutorial": true,
@@ -185,7 +184,7 @@
     "scope": "按玩家全程计，不随分区、段位、画像变化；低段历练击杀按实际击杀数计入（折半只作用于掉率与收入）；A7 首场教学的 10 杀计入"
   },
   "fragments": {
-    "rate": 0.000625,
+    "rate": 0.01,
     "tierStartBands": [
       1,
       2,
@@ -220,8 +219,8 @@
     ]
   },
   "tutorial": {
-    "minutes": 5,
-    "kills": 40
+    "minutes": 3,
+    "kills": 10
   },
   "queue": {
     "max": 2,
@@ -236,10 +235,6 @@
     ],
     "note": "历练进行中，攻击类功法（主属性攻击/暴击）分到的功法修炼经验权重；总经验不变，只是往攻击功法倾斜。数值待 Muse 定（Claude 2026-11-30 暂定 3）"
   },
-  "_pace": {
-    "factor": 16,
-    "note": "Louis 2026-12-01 定（玩家反馈遇敌太慢，要求 5–10 秒遇敌）：历练节奏 ×16——赶路 120→7.5 秒（画面上每只在 5–10 秒间浮动）、妖兽血量 ÷16、判负战斗时长 300→18.75 秒、每场击杀上限 20→320；每杀灵石、各类掉率、每杀掉血与回血 ÷16，极品保底击杀数 ×16。一小时总收益、战败线、保底时间与 Muse 基线等价。首场教学改为 5 分钟 40 杀（≈7.5 秒一只；奖励约为原教学的 1/4）。原值见 git a312cb5 之前。待 Muse 复核。"
-  },
   "enhanceStoneBandMult": [
     1,
     1,
@@ -249,5 +244,115 @@
     0.15,
     0.1
   ],
-  "_enhanceStoneBandMult": "FINAL5 第八节：强化石自然掉率按段乘（每次掉 ×1.5 块不变；宝箱、机缘不打折）。Louis 2026-12-01：强化不要轻易满级。"
+  "_enhanceStoneBandMult": "FINAL5 第八节：强化石自然掉率按段乘（每次掉 ×1.5 块不变；宝箱、机缘不打折）。Louis 2026-12-01：强化不要轻易满级。",
+  "layers": {
+    "caps": [
+      20,
+      26,
+      34,
+      44,
+      57,
+      74
+    ],
+    "travelBaseSeconds": 120,
+    "capBase": 20,
+    "note": "FINAL5 第五节：每段 6 张图（6 层）。击杀上限 20/26/34/44/57/74；赶路 = 120 × 20 ÷ 上限；怪物第 t 层 = 基准[b] × (基准[b+1] ÷ 基准[b])^((t−1)/6)；七段没有下一段基准，按六段→七段的比例外推（Claude 自定，待确认）。"
+  },
+  "layerDiscount": {
+    "note": "FINAL5 第五节规则 B（α=1）：d = 20 ÷ 本层击杀上限。灵石、种子、残页、普通/极品丹方、碎片、七段收藏丹药乘 d；装备乘 √d；强化石、妖兽材料不乘。极品保底按有效击杀（每杀计 d）累计。",
+    "d": [
+      "stones",
+      "seeds",
+      "pages",
+      "recipe",
+      "epicRecipe",
+      "fragments",
+      "dropOnlyPills",
+      "pity"
+    ],
+    "sqrt": [
+      "equipment"
+    ],
+    "none": [
+      "enhanceStone",
+      "material"
+    ]
+  },
+  "junkK": [
+    6,
+    3,
+    1,
+    0.3,
+    0,
+    0,
+    0
+  ],
+  "_junk": "FINAL5 第五节：杂物卖给系统直接入灵石，每杀 junk_k[段] × 每杀灵石（本段第 1 层的每杀灵石，不按层打折）。",
+  "mapNames": [
+    [
+      "青牛坡",
+      "落霞谷",
+      "苍狼岭",
+      "断崖古道",
+      "黑风林",
+      "熊王寨"
+    ],
+    [
+      "翠竹幽径",
+      "雾隐溪",
+      "千藤林",
+      "蛇骨涧",
+      "蝠鸣洞",
+      "碧眼潭"
+    ],
+    [
+      "残碑原",
+      "石傀长廊",
+      "幽魂殿",
+      "蚀金蚁巢",
+      "断戟坛",
+      "守护者神殿"
+    ],
+    [
+      "浮云渡",
+      "鹤鸣台",
+      "玄龟岛",
+      "幻蝶花海",
+      "雷云峰",
+      "大鹏金阙"
+    ],
+    [
+      "赤砂荒原",
+      "熔岩裂谷",
+      "冰火交界",
+      "火鸦巢",
+      "炎狮王庭",
+      "麒麟火山"
+    ],
+    [
+      "南天残门",
+      "天兵废营",
+      "星河断桥",
+      "魔虫荒原",
+      "诛魔台",
+      "堕天魔渊"
+    ],
+    [
+      "虚空裂隙",
+      "星蛟海",
+      "混沌泥沼",
+      "虚影回廊",
+      "太古虫巢",
+      "饕餮之口"
+    ]
+  ],
+  "mapZones": [
+    "mountain",
+    "valley",
+    "ruins",
+    "cave",
+    "mountain",
+    "secret"
+  ],
+  "_maps": "每段 6 张图（Claude 起名，可改）；每个大境界 2 张图：第 1–2 图本段第 1 个大境界开放，3–4 图第 2 个，5–6 图第 3 个。主掉按分区轮换：山脉→山谷→遗迹→洞府→山脉→秘境；秘境四段起（每日 1 场、入场费 ×1.25），一到三段第 6 图用洞府表；遗迹、洞府在开放段之前用山脉表。"
 }

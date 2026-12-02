@@ -3,7 +3,9 @@
 // 新手礼包：一阶良品装备四件套（领取时空位或更差的同阶装备自动换上）、两炉聚气散的灵草、一段种子 ×3、灵石 2,000、筑基丹 ×1。
 // 只发给还在炼气的号（已经筑基的老号不发），每个号只发一次（state.newbieMail）。
 import {ring} from './inventory.mjs';
-export const ZHUJI_PILL = 'PILL-ZHUJI';
+import {realmPillId} from './w01-rules.mjs';
+// 新手礼包的筑基丹 = 中品筑基丹（变更补丁第 5 条：送 1 颗中品，突破筑基 +20%，不是必成）
+export const ZHUJI_PILL = realmPillId(1, 1);
 const SLOTS = ['weapon', 'robe', 'charm', 'shoes'];
 const fail = m => Object.assign(new Error(m), {status: 400});
 
@@ -21,7 +23,7 @@ export function mailLines(it, catalog) {
   const out = [];
   for (const g of it.gear ?? []) { const d = catalog.equipment.get(g.definitionId); if (d) out.push({icon: `${d.slot}_1`, name: `良品·${d.name ?? SLOT_NAME[d.slot]}`, n: 1, q: g.grade}); }
   for (const id of it.manuals ?? []) { const m = catalog.manuals.get(id); if (m) out.push({icon: 'gf_' + id, fallback: 'entry_gongfa', name: `功法《${m.name}》`, n: 1, q: 0}); }
-  for (const [id, n] of Object.entries(it.pills ?? {})) out.push({icon: 'pill_bt_3', fallback: 'icon_pills', name: catalog.pills.get(id)?.name ?? id, n, q: 3});
+  for (const [id, n] of Object.entries(it.pills ?? {})) out.push({icon: 'pill_bt_2', fallback: 'icon_pills', name: (catalog.pills.get(id)?.grade ?? '') + (catalog.pills.get(id)?.name ?? id), n, q: 2});
   for (const h of it.herbs ?? []) out.push({icon: 'herb_' + String(Number(h.herbId.slice(-3))).padStart(3, '0'), fallback: 'stage_seedling', name: `百年${h.name}`, n: h.n, q: 0});
   for (const [, n] of Object.entries(it.seeds ?? {})) out.push({icon: 'icon_seed_bag', name: '一段灵草种子', n, q: 0});
   if (it.stones) out.push({icon: 'icon_stone', name: '灵石', n: it.stones, q: 0});
@@ -29,12 +31,15 @@ export function mailLines(it, catalog) {
 }
 
 export function ensureNewbieMail(state, catalog, now) {
+  // 旧版礼包的"必成筑基丹"（PILL-ZHUJI）一律换成中品筑基丹
+  if (state.pills?.['PILL-ZHUJI']) { state.pills[ZHUJI_PILL] = (state.pills[ZHUJI_PILL] ?? 0) + state.pills['PILL-ZHUJI']; delete state.pills['PILL-ZHUJI']; }
+  for (const m of state.mail ?? []) if (!m.claimed && m.items?.pills?.['PILL-ZHUJI']) { m.items.pills = {[ZHUJI_PILL]: m.items.pills['PILL-ZHUJI']}; m.lines = mailLines(m.items, catalog); m.body = m.body.replace('炼气十层冲击筑基时服下，必定成功', '炼气十层冲击筑基时服下，成功率 +20%'); }
   if (state.newbieMail) return;
   state.newbieMail = 1;
   if ((state.realm ?? 0) > 0) return;
   const items = newbieGift(catalog);
   (state.mail ??= []).unshift({id: 'newbie', title: '新手礼包', from: '一脉仙途', at: now, claimed: false, items, lines: mailLines(items, catalog),
-    body: '道友初入仙途，特备薄礼：一套良品装备、两炉聚气散的灵草、三粒灵草种子、两千灵石、攻击功法《太玄引气诀》一部，另附筑基丹一枚——炼气十层冲击筑基时服下，必定成功。'});
+    body: '道友初入仙途，特备薄礼：一套良品装备、两炉聚气散的灵草、三粒灵草种子、两千灵石、攻击功法《太玄引气诀》一部，另附中品筑基丹一枚——炼气十层冲击筑基时服下，成功率 +20%。'});
 }
 
 export function claimMail(state, catalog, mailId) {
@@ -48,7 +53,7 @@ export function claimMail(state, catalog, mailId) {
     const key = JSON.stringify([h.name, h.year, h.quality]); state.herbs ??= {};
     state.herbs[key] = (state.herbs[key] ?? 0) + h.n; got.push(`${h.name} ×${h.n}`);
   }
-  for (const [id, n] of Object.entries(it.pills ?? {})) { state.pills ??= {}; state.pills[id] = (state.pills[id] ?? 0) + n; got.push(`${catalog.pills.get(id)?.name ?? id} ×${n}`); }
+  for (let [id, n] of Object.entries(it.pills ?? {})) { if (id === 'PILL-ZHUJI') id = ZHUJI_PILL; state.pills ??= {}; state.pills[id] = (state.pills[id] ?? 0) + n; got.push(`${catalog.pills.get(id)?.name ?? id} ×${n}`); }
   for (const id of it.manuals ?? []) {
     const m = catalog.manuals.get(id); if (!m) continue;
     state.ownedManuals ??= {};

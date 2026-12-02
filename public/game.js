@@ -537,7 +537,7 @@ SCREENS.field = {
 // 修炼
 // ======================================================================
 // ---------- 修炼：七段道场 · 随时辰换天色 · 每半小时换天象 ----------
-// 段 = 每 3 个大境界一段；进新段（元婴、合体、真仙、太乙、神将、混沌真灵）时闪光换道场
+// 段 = 每 3 个大境界一段；进新段（元婴、合体、真仙、太乙金仙、天神、神帝）时闪光换道场
 const DOJO = [
   {n: '竹溪道场', d: 'dojo_b1_day', nt: 'dojo_b1_night', acc: '143,240,207'},
   {n: '朝霞峰', d: 'dojo_b2_day', nt: null, acc: '255,208,138'},
@@ -546,7 +546,7 @@ const DOJO = [
   {n: '鹤隐浮台', d: 'dojo_b5_day', nt: null, acc: '255,230,168'},
   {n: '紫府神宫', d: 'dojo_b6_day', nt: 'dojo_b6_night', acc: '214,184,255'},
   {n: '莲界混沌', d: 'dojo_b7_day', nt: null, acc: '255,210,240'}];
-const REALMS = ['炼气', '筑基', '金丹', '元婴', '化神', '炼虚', '合体', '大乘', '渡劫', '真仙', '玄仙', '金仙', '太乙', '大罗', '神人', '神将', '神王', '神帝', '混沌真灵', '混沌神魔', '混沌道祖'];
+const REALMS = ['炼气', '筑基', '金丹', '元婴', '化神', '炼虚', '合体', '大乘', '渡劫', '真仙', '玄仙', '金仙', '太乙金仙', '大罗金仙', '神人', '天神', '神王', '神皇', '神帝', '真灵', '道祖'];
 const bandOf = r => Math.min(DOJO.length - 1, Math.floor(r / 3));
 const TIMES = {dawn: '黎明', day: '白昼', dusk: '黄昏', night: '夜晚'}, WEATHERS = ['clear', 'petal', 'fly', 'mist', 'snow'],
   WX_NAME = {clear: '晴', petal: '飘花', fly: '萤火', mist: '云雾', snow: '细雪'};
@@ -719,21 +719,29 @@ SCREENS.cultivate = {
     const nx = S.cultivation.next;
     if (S.qi < nx.qi) return toast(`灵气不足，需要 ${fmtNum(nx.qi)}，等待恢复`);
     if (!nx.major) return this.attempt();
-    // 大境界：三条路
-    const toR = S.realm + 1, gate = bandOf(toR) !== bandOf(S.realm);
-    const zj = S.realm === 0 && (S.pills?.['PILL-ZHUJI'] ?? 0) > 0, top = zj ? 170 : 0;   // 新手礼包的筑基丹：放在最上面
-    const sh = sheet(1240 - top, 760 + top, (gate ? '段门 · 突破至' : '突破至') + REALMS[toR], gate ? `踏入新洞天「${DOJO[bandOf(toR)].n}」` : '大境界突破');
-    const held = Object.entries(S.pills ?? {}).filter(([id, n]) => n > 0 && pillOf(id)?.kind === 'breakthrough');
-    const n = Math.min(nx.pillMax, held.reduce((t, [, c]) => t + c, 0)), best = held[0];
+    // 大境界（变更补丁第 5 条）：专属丹（下/中/上/极）+ 辅助丹（每颗 +10%，最多 3 颗）；段门不服专属丹只能硬冲 5%，连败第 10 次必成
+    const toR = S.realm + 1, rp = nx.realmPill, gate = rp?.gate ?? bandOf(toR) !== bandOf(S.realm);
+    const myRp = [3, 2, 1, 0].map(g => [g, `RP-${String(toR).padStart(2, '0')}-${g}`]).filter(([, id]) => (S.pills?.[id] ?? 0) > 0), bestRp = myRp[0];
+    const aux = Object.entries(S.pills ?? {}).filter(([id, n]) => n > 0 && pillOf(id)?.kind === 'breakthrough'), auxBest = aux[0];
+    const na = auxBest ? Math.min(nx.pillMax, auxBest[1]) : 0, GR = ['下品', '中品', '上品', '极品'];
+    const rows = (bestRp ? 1 : 0) + 3, sh = sheet(2060 - (330 + rows * 170), 330 + rows * 170, (gate ? '段门 · 突破至' : '突破至') + REALMS[toR],
+      gate ? `踏入新洞天「${DOJO[bandOf(toR)].n}」· 还差 ${rp?.pityLeft ?? '?'} 次失败必成` : '大境界突破');
     const opt = (y, title, sub, fn) => { const b = tap(20, y, 920, 150, fn); if (!fn) b.classList.add('dim');
       b.append(div(0, 0, 920, 150, {borderRadius: '24px', border: '2px solid rgba(214,180,108,.55)', background: 'rgba(255,255,255,.05)'}),
-        text(title, 40, 30, 600, 40, {textAlign: 'left', color: '#ffe7a8'}, 't'), text(sub, 40, 90, 860, 28, {textAlign: 'left', color: '#a9c0d6'})); sh.body.append(b); };
-    if (zj) opt(10, '服筑基丹', '新手礼包赠送 · 必定成功', () => { sh.close(); this.attempt({pillId: 'PILL-ZHUJI', pillCount: 1}); });
-    opt(10 + top, '服丹突破', best ? `服 ${Math.min(n, best[1])} 枚${pillOf(best[0])?.name ?? '突破丹'} · 成功率 ${Math.round(nx.withPills[Math.min(n, best[1]) - 1])}%` : '未持有突破丹',
-      best ? () => { sh.close(); this.attempt({pillId: best[0], pillCount: Math.min(n, best[1])}); } : null);
-    opt(180 + top, '强行冲关', `成功率 ${Math.round(nx.chance)}% · 已连败 ${nx.failures} 次，每败一次成功率提高 · 失败扣修为 ${Math.round(nx.lossPercent)}%`,
-      () => { sh.close(); this.attempt(); });
-    opt(350 + top, '去坊市求购', '到坊市看看有没有突破丹', () => { sh.close(); show('market'); });
+        text(title, 40, 30, 860, 40, {textAlign: 'left', color: '#ffe7a8'}, 't'), text(sub, 40, 90, 860, 28, {textAlign: 'left', color: '#a9c0d6'})); sh.body.append(b); };
+    let y = 10;
+    if (bestRp) { const [g, id] = bestRp, c = rp?.chances?.[g]?.[na] ?? 0;
+      opt(y, `服${GR[g]}${rp?.name ?? '专属丹'}` + (na ? ` + ${na} 颗${pillOf(auxBest[0])?.name ?? '辅助丹'}` : ''),
+        `成功率 ${Math.round(c)}% · 成败都消耗 · 失败扣修为 ${Math.round(gate ? rp.lossPercent : nx.lossPercent)}%`,
+        () => { sh.close(); this.attempt({realmPillId: id, ...(na ? {pillId: auxBest[0], pillCount: na} : {})}); }); y += 170; }
+    if (gate) opt(y, '硬冲段门', `成功率 ${Math.round(nx.chance)}% · 失败扣修为 ${Math.round(nx.lossPercent)}% · 不能加辅助丹`, () => { sh.close(); this.attempt(); });
+    else opt(y, na ? `服 ${na} 颗${pillOf(auxBest[0])?.name ?? '辅助丹'}突破` : '直接突破',
+      `成功率 ${Math.round(na ? nx.withPills[na - 1] : nx.chance)}% · 已连败 ${nx.failures} 次，每败一次成功率提高 · 失败扣修为 ${Math.round(nx.lossPercent)}%`,
+      () => { sh.close(); this.attempt(na ? {pillId: auxBest[0], pillCount: na} : undefined); });
+    y += 170;
+    opt(y, `去坊市买${rp?.name ?? '专属丹'}`, gate ? `段门服丹成功率：下 50% · 中 65% · 上 80% · 极 95%（极品只能自炼）` : `专属丹加成：下 +10% · 中 +20% · 上 +30% · 极 +45%`, () => { sh.close(); SCREENS.market.tab = 0; show('market'); });
+    y += 170;
+    opt(y, '再攒一攒', '准备好了再来', () => sh.close());
   },
   attempt(extra) {
     const before = {realm: S.realm, layer: S.layer};
@@ -769,7 +777,7 @@ SCREENS.cultivate = {
 
 const FURNACE_HOURS = [0, 20, 50, 100, 160, 250, 360, 500, 680, 900];
 // 丹药图标：按功效分色（修为绿 / 回气蓝 / 悟道紫 / 突破赤 / 突破辅白），按品阶分 1～3 级
-const EFFECT_KEY = {修为: 'xp', 回气: 'qi', 悟道: 'wu', 突破: 'bt', 突破辅: 'aux'}, KIND_KEY = {cultivation: 'xp', recovery: 'qi', insight: 'wu', breakthrough: 'bt', zhuji: 'bt'};
+const EFFECT_KEY = {修为: 'xp', 回气: 'qi', 悟道: 'wu', 突破: 'bt', 突破辅: 'aux'}, KIND_KEY = {cultivation: 'xp', recovery: 'qi', insight: 'wu', breakthrough: 'bt', realm: 'bt'};
 const GRADE_N = {下品: 1, 中品: 2, 上品: 2, 极品: 3};
 const pillIcon = (effect, grade) => `pill_${effect ?? 'xp'}_${GRADE_N[grade] ?? 1}`;
 const pillOf = id => CAT.pills.find(p => p.id === id);
@@ -932,7 +940,7 @@ SCREENS.alchemy = {
 // ======================================================================
 // 储物戒：人物页的子页面。装备 / 材料 / 灵草 / 丹药 / 种子，四格一行；点格子看详情
 // ======================================================================
-const PILL_USE = {cultivation: '增加修为', recovery: '恢复灵气', insight: '1 小时内修炼加速', breakthrough: '突破时使用', zhuji: '炼气十层突破筑基时服用，必定成功'};
+const PILL_USE = {cultivation: '增加修为', recovery: '恢复灵气', insight: '1 小时内修炼加速', breakthrough: '突破时使用', realm: '大境突破时服用'};
 const shortEffect = s => String(s ?? '').split(/[（(]/)[0];
 const GRADE_NAME = ['凡品', '良品', '精品', '灵品', '仙品'], SLOT_NAME = {weapon: '武器', robe: '法衣', charm: '护符', shoes: '鞋履'};
 const MAIN_KEY = {weapon: 'attack', robe: 'defense', charm: 'health', shoes: 'evasion'}, STAT_NAME = {attack: '攻击', defense: '防御', health: '气血', evasion: '闪避'};
@@ -1250,7 +1258,7 @@ SCREENS.ring = {
       const p = pillOf(id), use = ['cultivation', 'recovery', 'insight'].includes(p?.kind);
       return {key: id, n, name: p?.name ?? id, icon: iconOfPill(id), q: qOfPill(p?.grade), title: p?.name ?? id, sub: `${p?.grade ?? ''} · ${PILL_USE[p?.kind] ?? '仅供收藏'}`,
         desc: shortEffect(p?.pill_effect),
-        go: use ? ['服 用', () => run(async () => { toast(await act('usePill', {pillId: id})); })] : ['breakthrough', 'zhuji'].includes(p?.kind) ? ['去修炼', () => show('cultivate')] : null}; });
+        go: use ? ['服 用', () => run(async () => { toast(await act('usePill', {pillId: id})); })] : ['breakthrough', 'realm'].includes(p?.kind) ? ['去修炼', () => show('cultivate')] : null}; });
     if (this.cat === 5) { const own = new Set(S.unlockedRecipes ?? []);
       return Object.entries(S.recipeScrolls ?? {}).filter(([, n]) => n > 0).map(([id, n]) => ({id, n, r: recipeOf(id)})).filter(x => x.r)
         .sort((a, b) => own.has(a.id) - own.has(b.id) || b.r.band - a.r.band || qOfPill(b.r.grade) - qOfPill(a.r.grade))
@@ -1553,7 +1561,7 @@ async function lilianStart(canvas) {
   try {
     await loadLilian(); if (!alive()) return;
     const L = Lilian.create(canvas, {base: 'lilian/img/', auto: false, vehicle: 'cloud', hero: {name: S?.name ?? '修士', title: `${S?.realmName ?? ''}${LAYER[(S?.layer ?? 1) - 1] ?? ''}层`, hp: 1000, maxHp: 1000},
-      stage: S?.adventure ? `${S.adventure.zoneName} · ${S.adventure.tier}段` : '洞府外 · 待命',
+      stage: S?.adventure ? `${S.adventure.tier}段 · ${S.adventure.zoneName}` : '洞府外 · 待命',
       onLoot: () => { try { LIL.L?.setStats({ring: ringCount()}); } catch {} } });   // 只更新画面里储物戒的数字；真正入库在服务器
     LIL.L = L; LIL.canvas = canvas; canvas.style.visibility = 'hidden';
     await L.ready; canvas.style.visibility = 'visible'; if (!alive()) return;   // 中途离开又回来：由回来那次的 resume 接管 L.setStats({ring: ringCount()});
@@ -1564,43 +1572,62 @@ async function lilianStart(canvas) {
       else if (n / 4 < 40) { L.setFx(false); LIL.lowFx = true; } }; requestAnimationFrame(c); }
   } catch (e) { if (alive()) { advScene.error = e.message; oldScene(canvas); } }
 }
+// 按真实时间播（02 规格：时间不压缩）：每只 = 赶路（演成探索）+ 逐击战斗（每秒一击、技能每 5 秒、妖兽每 2 秒回击）。
+// 中途进来就从当前这一击接着演；落后超过 1.5 秒的击直接跳过（血条按服务器剧本对齐）
 async function lilianLoop(L, alive) {
-  let run = null, next = 0; const cache = new Map();
+  let run = null, done = -1, explored = -1; const cache = new Map();
+  const fetchK = async (adv, k, needFinal) => {
+    const c = cache.get(k); if (c && (!needFinal || c.finished)) return c;
+    let r; try { r = await req('adventure-script?from=' + k); } catch { return null; }
+    if (!r.active || r.startedAt !== adv.startedAt) return null;
+    for (const x of r.scripts) cache.set(x.k, x); return cache.get(k) ?? null; };
+  const waitUntil = async at => { while (alive()) { const d = at - now(); if (d <= 0) return true; await sleep(Math.min(d, 1000)); } return false; };
   while (alive()) {
     const adv = S?.adventure;
-    if (!adv) { if (run) { run = null; L.setStage('洞府外 · 待命'); L.setSpeed(1); } await sleep(1000); continue; }
-    if (run !== adv.startedAt) { run = adv.startedAt; cache.clear(); next = Math.max(0, advKillsNow(adv) - 1);
-      L.setStage(`${adv.zoneName} · ${adv.tier}段`); L.setStats({kills: next, stones: Math.round(next * adv.stonesPerKill), ring: ringCount()}); }
-    const have = advKillsNow(adv);
-    if (next >= have) { await sleep(500); continue; }
-    if (have - next > 3) { next = have - 1; L.setStats({kills: next, stones: Math.round(next * adv.stonesPerKill)}); }   // 落后太多：前面的只记数，直接演最新一只
-    L.setSpeed(have - next > 1 ? 1.6 : 1);
-    let sc = cache.get(next);
-    if (!sc) { let r; try { r = await req('adventure-script?from=' + next); } catch { await sleep(2000); continue; }
-      if (!alive()) return; if (!r.active || r.startedAt !== run) { await sleep(1000); continue; }
-      for (const x of r.scripts) cache.set(x.k, x); sc = cache.get(next); if (!sc) { await sleep(800); continue; } }
-    await playKill(L, sc, alive, have - next <= 1); cache.delete(next); next++;
+    if (!adv) { if (run) { run = null; L.setStage('洞府外 · 待命'); } await sleep(1000); continue; }
+    if (run !== adv.startedAt) { run = adv.startedAt; cache.clear(); done = -1; explored = -1;
+      L.setStage(`${adv.tier}段 · ${adv.zoneName}`); }
+    const t = now(), k = Math.floor((t - adv.startedAt) / adv.killMs);
+    if (k >= adv.plannedKills || t >= adv.endsAt) { await sleep(1000); continue; }
+    if (k <= done) { await sleep(500); continue; }
+    const per = adv.stonesPerKill + (adv.junkPerKill ?? 0); L.setStats({kills: k, stones: Math.round(k * per), ring: ringCount()});
+    const kStart = adv.startedAt + k * adv.killMs, fightStart = kStart + (adv.travelMs ?? 0);
+    if (t < fightStart - 2500) {   // 赶路：演成探索
+      if (explored !== k) { explored = k; SCREENS.adventure.pushLog([{t: EXPLORE[(k + (adv.startedAt % 7)) % EXPLORE.length], c: '#8fa7a0'}]); }
+      await waitUntil(fightStart - 2500); continue; }
+    const sc = await fetchK(adv, k, false); if (!alive()) return; if (!sc) { await sleep(1500); continue; }
+    await playKill(L, sc, alive, fightStart, adv, k);
+    if (!alive()) return; done = k; cache.delete(k - 1);
   }
 }
-async function playKill(L, sc, alive, live) {
-  const A = SCREENS.adventure, m = sc.monster;
-  L.setHero({name: S.name ?? '修士', title: `${S.realmName ?? ''}${LAYER[(S.layer ?? 1) - 1] ?? ''}层`, hp: sc.hero.hp, maxHp: sc.hero.maxHp});
-  A.pushLog([{t: `遭遇 ${m.name}`, c: '#e6d6a8'}, {t: ` · ${m.tier}段妖兽 · 血量 ${fmtNum(m.hp)}`, c: '#9fb3bd'}]);
-  await L.encounter(m); if (!alive()) return;
-  for (const x of sc.steps ?? []) {
+const EXPLORE = ['继续前行，搜寻妖兽踪迹……', '林间有窸窣声，修士放慢脚步', '远处有别的修士御剑掠过', '拨开草丛，发现一行新鲜的兽爪印', '山风送来一股腥气，妖兽就在附近', '路过一株野生灵草，随手采下'];
+async function playKill(L, sc, alive, fightStart, adv, k) {
+  const A = SCREENS.adventure, m = sc.monster, el0 = now() - fightStart;
+  const past = sc.steps.filter(x => x.at <= el0), lastAtk = past.filter(x => x.type === 'attack').at(-1);
+  L.setHero({name: S.name ?? '修士', title: `${S.realmName ?? ''}${LAYER[(S.layer ?? 1) - 1] ?? ''}层`, hp: past.filter(x => x.type === 'hurt').at(-1)?.hp ?? sc.hero.hp, maxHp: sc.hero.maxHp});
+  if (!past.length) A.pushLog([{t: `遭遇 ${m.name}`, c: '#e6d6a8'}, {t: ` · 血量 ${fmtNum(m.hp)}`, c: '#9fb3bd'}]);
+  await L.encounter({...m, hp: lastAtk?.monHp ?? m.hp}); if (!alive()) return;
+  for (const x of sc.steps) {
+    if (x.at <= el0) continue;
+    if (!(await (async () => { const d = fightStart + x.at - now(); if (d > 0) await sleep(d); return alive(); })())) return;
+    const late = now() - (fightStart + x.at), last = x === sc.steps.at(-1);
     if (x.type === 'attack') {
+      if (late > 1500 && !last) continue;   // 落后太多：跳过这一击（下一击的血条会对齐）
       const dmg = x.hits.reduce((a, h) => a + h.dmg, 0), crit = x.hits.some(h => h.crit);
-      if (x.gongfa && Date.now() - LIL.logAt > 2500) { LIL.logAt = Date.now();
-        A.pushLog([{t: '施展', c: '#c9d6de'}, {t: `【${x.skillName ?? x.skill}】`, c: '#9ff3ff'}, {t: `→ ${m.name} `, c: '#c9d6de'}, {t: (crit ? '暴击 ' : '') + fmtNum(dmg), c: crit ? '#ffd24a' : '#fff'}]); }
-      await L.attack(x.skill, x.hits, x.monHp);
-    } else if (x.type === 'hurt') await L.hurt(x);
-    else if (x.type === 'dodge' && Date.now() - LIL.logAt > 2500) { LIL.logAt = Date.now(); A.pushLog([{t: `闪开了 ${m.name} 的扑击`, c: '#9ff3ff'}]); }
-    if (!alive()) return;
+      if (x.gongfa) A.pushLog([{t: '施展', c: '#c9d6de'}, {t: `【${x.skillName ?? x.skill}】`, c: '#9ff3ff'}, {t: `→ ${m.name} `, c: '#c9d6de'}, {t: (crit ? '暴击 ' : '') + fmtNum(dmg), c: crit ? '#ffd24a' : '#fff'}]);
+      L.attack(x.skill, x.hits, x.monHp);   // 不等动画播完，按时间表走
+    } else if (late > 1500) continue;
+    else if (x.type === 'hurt') L.hurt(x);
+    else if (x.type === 'dodge' && Date.now() - LIL.logAt > 4000) { LIL.logAt = Date.now(); A.pushLog([{t: `闪开了 ${m.name} 的扑击`, c: '#9ff3ff'}]); }
   }
-  A.pushLog([{t: `击败 ${m.name}`, c: '#e6d6a8'}, {t: ' 战利品 ', c: '#9fb3bd'}, {t: `灵石 +${sc.stones}`, c: '#bfe8ff'},
-    ...sc.drops.map(d => ({t: ' · ' + d.name, c: LQ[d.quality] ?? '#fff', rare: d.quality >= 2}))]);
-  if (live && sc.dropsRaw?.recipes?.length) recipeDrop(sc.dropsRaw.recipes);
-  await L.kill(sc.drops, sc.stones);
+  // 这只倒下：拿带掉落的完整剧本
+  await sleep(Math.max(0, fightStart + sc.fightMs - now()) + 300); if (!alive()) return;
+  let fin = sc; for (let i = 0; i < 3 && !fin.finished; i++) { try { const r = await req('adventure-script?from=' + k); fin = r.scripts?.find(x => x.k === k) ?? fin; } catch {} if (!fin.finished) await sleep(1000); }
+  A.pushLog([{t: `击败 ${m.name}`, c: '#e6d6a8'}, {t: ' 战利品 ', c: '#9fb3bd'}, {t: `灵石 +${fin.stones - (fin.junk ?? 0)}`, c: '#bfe8ff'}, ...(fin.junk ? [{t: ` · 杂物 ${fin.junk}`, c: '#9fb3bd'}] : []),
+    ...fin.drops.map(d => ({t: ' · ' + d.name, c: LQ[d.quality] ?? '#fff', rare: d.quality >= 2}))]);
+  if (fin.dropsRaw?.recipes?.length) recipeDrop(fin.dropsRaw.recipes);
+  await L.kill(fin.drops, fin.stones);
+  const per = adv.stonesPerKill + (adv.junkPerKill ?? 0); L.setStats({kills: k + 1, stones: Math.round((k + 1) * per), ring: ringCount()});
 }
 // 旧画面（加载 2.5D 失败时用）
 function oldScene(canvas) {
@@ -1666,7 +1693,7 @@ SCREENS.adventure = {
     this.idle.style.display = 'none';
     const kills = run ? (t >= run.endsAt ? run.plannedKills : Math.min(run.plannedKills, Math.floor(Math.max(0, t - run.startedAt) / run.killMs))) : 0;
     // 每秒只改数字，不重建面板（重建会让记录框和按钮一闪一闪）
-    if (this.dynT) this.dynT.textContent = run ? `击杀 ${kills} / ${run.plannedKills} · 灵石 +${fmtNum(kills * run.stonesPerKill)}` + (t >= run.endsAt ? '' : ` · 剩余 ${fmtTime(run.endsAt - t)}`) : '';
+    if (this.dynT) this.dynT.textContent = run ? `击杀 ${kills} / ${run.plannedKills} · 灵石 +${fmtNum(Math.round(kills * (run.stonesPerKill + (run.junkPerKill ?? 0))))}` + (t >= run.endsAt ? '' : ` · 剩余 ${fmtTime(run.endsAt - t)}`) : '';
     const key = [run?.startedAt, run && t >= run.endsAt, this.mode, this.tier, this.zone, this.exitArm, S.revision, JSON.stringify(S.adventureQueue?.queue ?? [])].join();
     if (key === this.key) return; this.key = key; this.dynT = null;
     if (run && t >= run.endsAt && !this.pulled) { this.pulled = true; refresh(); }
@@ -1685,15 +1712,15 @@ SCREENS.adventure = {
   },
   showRun(P, adv, kills, t) {
     const done = t >= adv.endsAt, q = S.adventureQueue ?? {queue: []};
-    P.append(text(`${adv.zoneName} · ${adv.tier}段`, 0, 96, 1080, 48, {}, 't gold'),
-      this.dynT = text(`击杀 ${kills} / ${adv.plannedKills} · 灵石 +${fmtNum(kills * adv.stonesPerKill)}` + (done ? '' : ` · 剩余 ${fmtTime(adv.endsAt - t)}`), 0, 156, 1080, 32, {color: '#e6efe2'}));
+    P.append(text(`${adv.tier}段 · ${adv.zoneName}`, 0, 96, 1080, 48, {}, 't gold'),
+      this.dynT = text(`击杀 ${kills} / ${adv.plannedKills} · 灵石 +${fmtNum(Math.round(kills * (adv.stonesPerKill + (adv.junkPerKill ?? 0))))}` + (done ? '' : ` · 剩余 ${fmtTime(adv.endsAt - t)}`), 0, 156, 1080, 32, {color: '#e6efe2'}));
     // 战斗记录：施展了什么功法、打出多少、掉了什么（按品质着色）
     if (!this.logFrame) {
       this.logFrame = div(110, 206, 860, 336, {borderRadius: '14px', background: 'rgba(2,10,14,.55)', boxShadow: 'inset 0 0 0 1px rgba(201,165,90,.45),inset 0 4px 14px rgba(0,0,0,.6)', overflow: 'hidden'});
       this.logBox = el('div', 'abs', {left: '22px', right: '22px', bottom: '10px', fontFamily: 'XianSerif,serif'});
       this.logFrame.append(this.logBox);
       for (const parts of (this.logLines ?? []).slice(-7)) { this.pushLog.call({logLines: [], logBox: this.logBox}, parts); }
-      if (!this.logBox.childElementCount) this.pushLog([{t: combatStats().skills.length ? '修士出发，所学攻击功法会随机施展' : '还没学会攻击类功法，先用基础剑诀；合成功法后可在战斗中施展', c: '#8fa7a0'}]);
+      if (!this.logBox.childElementCount) this.pushLog([{t: combatStats().skills.length ? '修士出发：每秒出手一次，主修功法每 5 秒施展一次' : '还没学会攻击类功法，先用基础剑诀；合成功法后可在战斗中施展', c: '#8fa7a0'}]);
     }
     P.append(this.logFrame);
     P.append(smallBtn(done ? '领取结算' : this.exitArm ? '确认退出' : '提前退出', 170, 560, 340, () => run(async () => {
@@ -1701,38 +1728,50 @@ SCREENS.adventure = {
       this.exitArm = false; toast(await act(done ? 'claimAdventure' : 'exitAdventure')); this.key = ''; })),
       smallBtn('排 队', 570, 560, 340, () => (q.queue.length >= (q.queueMax ?? 2) || !q.queueOpen) ? toast(q.queueOpen ? '排队已满' : '今日排队场次已用完') : (this.mode = 'queue', this.key = '', this.update()),
         q.queue.length >= (q.queueMax ?? 2) || !q.queueOpen));
-    P.append(text(`排队 ${q.queue.length} / ${q.queueMax ?? 2}` + (q.queue.length ? '：' + q.queue.map(x => `${x.zoneName}${x.tier}段`).join('、') : '') + ` · 今日还可排 ${q.queueOpen ?? 0} 场`, 80, 660, 920, 28, {color: '#c4d4dc', whiteSpace: 'normal'}),
-      text('攻击越高打得越快 · 离开或下线也会继续打 · 掉落即时放入储物戒', 80, 708, 920, 26, {color: '#9fb3bd', whiteSpace: 'normal', lineHeight: '34px'}));
+    P.append(text(`排队 ${q.queue.length} / ${q.queueMax ?? 2}` + (q.queue.length ? '：' + q.queue.map(x => x.zoneName).join('、') : '') + ` · 今日还可排 ${q.queueOpen ?? 0} 场`, 80, 660, 920, 28, {color: '#c4d4dc', whiteSpace: 'normal'}),
+      text('每秒出手一次，攻击越高打得越快 · 离开或下线也会继续打 · 掉落即时放入储物戒', 80, 708, 920, 26, {color: '#9fb3bd', whiteSpace: 'normal', lineHeight: '34px'}));
   },
+  // 选图（FINAL5 / 02 规格）：每段 6 张图；卡片写预计每只几下、每场几只；低于当前段的标"碾压"，打不动的标"太危险"；
+  // 默认选"打得动的最高图"（预计每场击杀 ≥ 本图上限一半）
+  bestMap() { const ok = (S.adventureMaps ?? []).filter(f => f.kills > 0 && f.kills >= f.cap / 2);
+    return ok.length ? ok.reduce((a, b) => (b.tier * 10 + b.layer > a.tier * 10 + a.layer ? b : a)) : (S.adventureMaps ?? [])[0] ?? null; },
   showPicker(P) {
-    const queue = this.mode === 'queue', maps = FAC?.maps ?? [], zones = FAC?.zones ?? [];
-    const open = maps.filter(m => S.realm >= m.minRealm), top = Math.max(1, ...open.map(m => m.tier));
-    const tier = Math.min(this.tier ?? top, top);
+    const queue = this.mode === 'queue', maps = FAC?.maps ?? [], zones = FAC?.zones ?? [], fc = S.adventureMaps ?? [];
+    const myTier = Math.floor(S.realm / 3) + 1, best = this.bestMap();
+    const top = Math.max(1, ...maps.filter(m => S.realm >= m.minRealm).map(m => m.tier));
+    const tier = Math.min(this.tier ?? best?.tier ?? top, top);
+    if (!this.zone && best) this.zone = maps.find(m => m.id === best.id)?.zoneId;
     const free = Math.max(0, (FAC?.freeRuns ?? 0) - (S.adventureStarts ?? 0));
     P.append(text(queue ? '排队下一场' : '选择历练之地', 0, 96, 1080, 48, {}, 't gold'),
-      text((free ? `新手前 ${free} 场免入场费 · ` : '') + '段位越高，妖兽越强、掉落越好', 0, 156, 1080, 28, {color: '#c4d4dc'}));
+      text((free ? `新手前 ${free} 场免入场费 · ` : '') + '图越往后妖兽越强，每场能打的只数也越多', 0, 156, 1080, 28, {color: '#c4d4dc'}));
     for (let i = 1; i <= top; i++) { const on = i === tier, c = tap(540 - top * 59 + (i - 1) * 118, 204, 104, 58, () => { this.tier = i; this.key = ''; this.update(); });
       c.append(div(0, 0, 104, 58, {borderRadius: '29px', background: on ? 'linear-gradient(#f3d58a,#b8873a)' : 'rgba(10,30,40,.6)', border: '2px solid #c9a55a'}),
         text(i + '段', 0, 11, 104, 32, {color: on ? '#3a2208' : '#e6efe2'})); P.append(c); }
-    // 副本卡片：缩略图 + 名字 + 一句介绍 + 大概掉什么（只说"多出 / 也出"，不写概率）
     const list = el('div', 'scroll', {left: '95px', top: '282px', width: '890px', height: queue ? '480px' : '520px'}); P.append(list);
-    const CH = 196; list.append(div(0, 0, 10, zones.length * CH));
-    zones.forEach((z, i) => {
-      const m = maps.find(x => x.zoneId === z.id && x.tier === tier), y = i * CH, locked = !m || S.realm < m.minRealm || z.minBand > tier - 1;
-      const fee = m ? (S.adventureStarts ?? 0) < (FAC?.freeRuns ?? 0) ? 0 : m.fee : 0, on = (this.zone ?? 'mountain') === z.id;
-      const card = tap(0, y, 890, CH - 16, () => { this.zone = z.id; this.key = ''; this.update(); }, {borderRadius: '16px', overflow: 'hidden',
+    const CH = 206, rows = maps.filter(m => m.tier === tier).sort((a, b) => a.layer - b.layer);
+    list.append(div(0, 0, 10, rows.length * CH));
+    rows.forEach((m, i) => {
+      const z = zones.find(x => x.id === m.zoneId) ?? {}, f = fc.find(x => x.id === m.id), y = i * CH, locked = S.realm < m.minRealm || !f;
+      const fee = (S.adventureStarts ?? 0) < (FAC?.freeRuns ?? 0) ? 0 : m.fee, on = best?.id === m.id;
+      const tag = locked ? null : m.tier < myTier ? ['碾压', '#8fe0a0'] : f.kills === 0 ? ['太危险', '#ff7a6a'] : f.kills < f.cap / 2 ? ['吃力', '#ffb46a'] : on ? ['推荐', '#ffe08a'] : null;
+      const card = tap(0, y, 890, CH - 16, () => { this.zone = m.zoneId; this.key = ''; this.update(); }, {borderRadius: '16px', overflow: 'hidden',
         background: on ? 'linear-gradient(90deg, rgba(60,110,100,.75), rgba(20,50,60,.6))' : 'rgba(12,36,46,.62)', border: on ? '2px solid #f3d58a' : '1px solid rgba(201,165,90,.55)',
-        boxShadow: on ? '0 0 18px rgba(243,213,138,.35)' : 'none', filter: locked ? 'grayscale(.75) brightness(.7)' : 'none'});
-      card.append(img('zone_' + z.id, 10, 10, 270, 160, {borderRadius: '10px', objectFit: 'cover', boxShadow: '0 2px 8px rgba(0,0,0,.6)'}),
-        text(z.name, 300, 14, 360, 42, {textAlign: 'left'}, 't gold'),
-        text(ZONE_FLAVOR[z.id] ?? '', 300, 66, 420, 26, {textAlign: 'left', color: '#dfe8e2'}),
-        text(zoneDrops(z, zones), 300, 104, 570, 26, {textAlign: 'left', color: '#ffe08a', overflow: 'hidden', textOverflow: 'ellipsis'}),
-        text(locked ? `${z.minBand + 1}段起开放` : `入场 ${fee ? fmtNum(fee) + ' 灵石' : '免费'} · 每杀 ${fmtNum(m.stonesPerKill)} 灵石${z.dailyLimit ? ` · 每日 ${z.dailyLimit} 次` : ''}`,
-          300, 142, 400, 24, {textAlign: 'left', color: '#a9c0d6'}));
-      if (!locked) card.append(smallBtn(queue ? '排 队' : '出 发', 700, 22, 170, () => run(async () => {
-        toast(await act(queue ? 'queueAdventure' : 'startAdventure', {zoneId: z.id, tier})); this.mode = 'start'; this.key = ''; })));
+        filter: locked ? 'grayscale(.75) brightness(.7)' : 'none'});
+      card.append(img('zone_' + m.zoneId, 10, 10, 250, 170, {borderRadius: '10px', objectFit: 'cover', boxShadow: '0 2px 8px rgba(0,0,0,.6)'}),
+        text(`${m.layer}. ${m.name}`, 280, 12, 400, 42, {textAlign: 'left'}, 't gold'),
+        text(`主掉：${z.name ?? ''} · ${zoneDrops(z, zones)}`, 280, 62, 590, 26, {textAlign: 'left', color: '#ffe08a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}),
+        text(locked ? `${REALMS[m.minRealm]}开放` : f.kills === 0 ? `每只要打 ${fmtNum(f.hits)} 下以上，打不动` : `每只约 ${fmtNum(f.hits)} 下 · 每场约 ${f.kills} / ${f.cap} 只`,
+          280, 100, 590, 26, {textAlign: 'left', color: locked ? '#a9c0d6' : f.kills === 0 ? '#ff9a8a' : '#e6efe2'}),
+        text(locked ? '' : `每杀 ${fmtNum(f.stonesPerKill)} 灵石${f.junkPerKill ? ` + 杂物 ${fmtNum(f.junkPerKill)}` : ''} · 入场 ${fee ? fmtNum(fee) : '免费'}${z.dailyLimit ? ` · 每日 ${z.dailyLimit} 次` : ''}`,
+          280, 136, 590, 24, {textAlign: 'left', color: '#a9c0d6'}));
+      if (tag) card.append(div(800 - (tag[0].length - 2) * 30, 14, 76 + (tag[0].length - 2) * 30, 40, {borderRadius: '20px', border: `2px solid ${tag[1]}`, background: 'rgba(0,0,0,.35)'}),
+        text(tag[0], 800 - (tag[0].length - 2) * 30, 18, 76 + (tag[0].length - 2) * 30, 30, {color: tag[1], fontWeight: 700}));
+      if (!locked && f.kills > 0) card.append(smallBtn(queue ? '排 队' : '出 发', 690, 118, 180, () => run(async () => {
+        toast(await act(queue ? 'queueAdventure' : 'startAdventure', {mapId: m.id})); this.mode = 'start'; this.tier = null; this.key = ''; })));
       list.append(card);
     });
+    // 打开时滚到推荐图
+    const bi = rows.findIndex(m => m.id === best?.id); if (bi > 1 && !this.scrolled) { this.scrolled = true; requestAnimationFrame(() => { list.scrollTop = (bi - 1) * CH; }); }
     if (queue) P.append(smallBtn('返 回', 400, 780, 280, () => { this.mode = 'start'; this.key = ''; this.update(); }));
     else if (S.lastAdventure) P.append(text('上一场：击杀 ' + S.lastAdventure.kills + ` · 灵石 +${fmtNum(S.lastAdventure.earned)}` + (DROP_TEXT(S.lastAdventure.drops ?? {}) ? ' · ' + DROP_TEXT(S.lastAdventure.drops ?? {}) : ''),
       110, 812, 860, 24, {color: '#a9c0d6', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}));
@@ -1764,7 +1803,7 @@ SCREENS.market = {
   build() { facilityFrame(this, 'bg_market'); },
   update() {
     if (!this.panel) return;
-    const key = JSON.stringify([this.tab, S.herbs, S.seeds, S.seedPurchases, S.herbSales, S.spiritStones]); if (key === this.key) return; this.key = key;
+    const key = JSON.stringify([this.tab, S.herbs, S.seeds, S.seedPurchases, S.herbSales, S.spiritStones, S.pills, S.realm]); if (key === this.key) return; this.key = key;
     const P = this.panel; P.replaceChildren();
     P.append(text('坊市', 0, 74, 1080, 46, {}, 't gold'));
     ['货 架', '出售灵草'].forEach((n, i) => { const on = i === this.tab, c = tap(250 + i * 300, 150, 280, 70, () => { this.tab = i; this.key = ''; this.update(); });
@@ -1772,7 +1811,15 @@ SCREENS.market = {
     let y = 260;
     if (this.tab === 0) {
       const offers = FAC?.seedOffers ?? [], day = Math.floor(now() / 86400000), bought = S.seedPurchases?.day === day ? S.seedPurchases.counts : {};
-      if (!offers.length) return P.append(img('icon_seed_bag', 440, 280, 200), text('货架商品待配置', 0, 540, 1080, 38, {}, 't gold'), text('种子目前从历练掉落和门庭派遣获得', 0, 600, 1080, 28, {color: '#a9c0d6'}));
+      // 大境专属丹（变更补丁第 5 条）：系统只卖下一关要用的那种，下 / 中 / 上三品；极品只能自炼
+      const rs = S.realmPillShop;
+      if (rs) { const GC = ['#7be07b', '#6fb8ff', '#c78cff'];
+        row(P, y, 226); P.append(img('pill_bt_2', 130, y + 14, 90, 90, {objectFit: 'contain'}), text(`${rs.name}（突破进入${rs.realmName}${rs.gate ? ' · 段门' : ''}）`, 240, y + 14, 700, 38, {textAlign: 'left'}, 't gold'),
+          text(rs.gate ? '段门服丹成功率 下 50% / 中 65% / 上 80%；成败都消耗' : '突破成功率 下 +10% / 中 +20% / 上 +30%；成败都消耗', 240, y + 62, 700, 26, {textAlign: 'left', color: '#a9c0d6'}));
+        rs.offers.forEach((o, i) => { const held = S.pills?.[o.id] ?? 0; P.append(smallBtn(`${o.grade} ${fmtNum(o.price)}`, 130 + i * 280, y + 136, 260, () => run(async () => toast(await act('buyRealmPill', {pillId: o.id}))), S.spiritStones < o.price),
+          ...(held ? [text(`已有 ${held}`, 130 + i * 280, y + 200, 260, 22, {color: GC[i]})] : [])); });
+        y += 242; }
+      if (!offers.length) return P.append(img('icon_seed_bag', 440, y + 20, 200), text('种子货架待配置', 0, y + 280, 1080, 38, {}, 't gold'));
       for (const o of offers) { const left = o.dailyLimit - (bought[o.id] ?? 0);
         row(P, y, 110); P.append(img('icon_seed_bag', 130, y + 10, 90, 90, {objectFit: 'contain'}), text(`${o.tier}段灵草种子`, 240, y + 14, 400, 38, {textAlign: 'left'}, 't gold'),
           text(`单价 ${fmtNum(o.price)} 灵石 · 今日还可买 ${left}`, 240, y + 64, 460, 26, {textAlign: 'left', color: '#a9c0d6'}),
@@ -1876,7 +1923,7 @@ SCREENS.gate = {
 const HOME = () => current === SCREENS.home;
 const GUIDE = [
   {screen: 'home', target: '邮件', say: '欢迎来到洞府！你有一封「新手礼包」邮件，点右上角的「信」打开领取', done: () => (S.mail ?? []).some(m => m.id === 'newbie' && m.claimed) || !(S.mail ?? []).length},
-  {screen: 'home', say: '礼包到手：一套良品装备（已经穿上）、两炉灵草、三粒种子、两千灵石、一部攻击功法，还有一枚筑基丹。下面带你把洞府转一圈', ok: true},
+  {screen: 'home', say: '礼包到手：一套良品装备（已经穿上）、两炉灵草、三粒种子、两千灵石、一部攻击功法，还有一颗中品筑基丹。下面带你把洞府转一圈', ok: true},
   {screen: 'home', target: '灵田', say: '先去灵田。灵草是炼丹的主料，也能卖灵石', done: () => current === SCREENS.field},
   {screen: 'field', target: '种满空地', say: '点这里，把礼包里的种子种下去', done: () => S.plots.some(Boolean)},
   {screen: 'field', say: '灵草要长一阵子，期间会缺水、起虫、缺肥——田上冒图标时点一下照料，品质就高。成熟后点地收获', ok: true},
@@ -1893,7 +1940,7 @@ const GUIDE = [
   {nav: 3, say: '点下面的「功法」', done: () => current === SCREENS.gongfa},
   {screen: 'gongfa', at: 1400, say: '礼包送的攻击功法《太玄引气诀》已经在自己修炼了。攻击功法在历练中会施展技能、打出更高伤害。历练掉功法残页，攒够 10 张合成新功法', ok: true},
   {nav: 1, say: '点下面的「修炼」', done: () => current === SCREENS.cultivate},
-  {screen: 'cultivate', target: '突 破', say: '吐纳一直自动进行，下线也不停。修为攒满点「突破」升层；到炼气十层冲击筑基时，服下礼包的筑基丹必定成功', ok: true},
+  {screen: 'cultivate', target: '突 破', say: '吐纳一直自动进行，下线也不停。修为攒满点「突破」升层；到炼气十层冲击筑基时，服下礼包的中品筑基丹，成功率 +20%', ok: true},
   {nav: 2, say: '最后，点下面的「历练」去斩妖', done: () => current === SCREENS.adventure},
   {screen: 'adventure', target: '出 发', say: '选一处历练之地，出发吧。打妖兽赚灵石，还会掉种子、丹方、装备和功法残页', done: () => !!S.adventure},
   {say: '修士出发了，下线也会接着打。灵草成熟、丹药炼成、弟子归来时，洞府会亮红点提醒你。每页右上角的「玄」字小牌能随时看说明。祝道途顺遂！', ok: true},
