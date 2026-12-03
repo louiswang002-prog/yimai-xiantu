@@ -9,8 +9,17 @@ import { sellHerbs, loadSeedOffers, buySeeds, herbPrices } from './market.mjs';
 import { validateAlchemy, openFurnace, claimFurnace, usePill, debitPill, furnaceView, alchemyPreview, starterRecipes } from './alchemy-service.mjs';
 import { loadCatalog, ring, ringView, wear, remove, addStack, enhance, recycle, refine, migrateLoot, equipmentBonuses } from './inventory.mjs';
 import { readJson } from './request.mjs';
+
+// 公告列表 = 后台发布的 + 内置的（按 id 去重，后台删掉的内置公告记在 notices-del），新的在前
+async function noticeList(chat) {
+  let list = [], del = [];
+  try { list = JSON.parse(await chat.kv.get('notices')) ?? []; } catch {}
+  try { del = JSON.parse(await chat.kv.get('notices-del')) ?? []; } catch {}
+  const ids = new Set(list.map(n => n.id));
+  return [...list, ...DEFAULT_NOTICES.filter(n => !ids.has(n.id) && !del.includes(n.id))].sort((a, b) => b.at - a.at);
+}
 // 游戏公告：后台发布，存在 kv 'notices'；还没发过时显示这条默认的更新说明
-const DEFAULT_NOTICES = [{id: 'n-v38', at: Date.UTC(2026, 11, 3, 12), title: '《一脉仙途》V3.8 更新公告', body: "各位道友：\nV3.8 版本已经上线，修炼、突破、图鉴、神宠都有新内容。主要更新如下。\n\n【一、境界与突破】\n· 境界名重新整理，共 21 个大境界：炼气、筑基、金丹、元婴、化神、炼虚、合体、大乘、渡劫、真仙、玄仙、金仙、太乙金仙、大罗金仙、神人、天神、神王、神皇、神帝、真灵、道祖。\n· 每个大境界都有专属突破丹，分下、中、上、极四品，品质越高，成功率越高。\n· 进入元婴、合体、真仙、太乙金仙、天神、神帝这六个境界时，需要服用突破丹或者硬闯关卡。连续失败到第 10 次必定成功，不会一直卡住。\n· 原有的破境丹、澄心丹、定心丹分别更名为破障丹、清心丹、护脉丹，作为辅助丹继续使用。\n· 新手礼包新增：中品筑基丹 1 颗、下品回灵丹 5 颗。\n\n【二、灵气与技能】\n· 历练中释放功法技能会消耗灵气，灵气不足时只能普通攻击。\n· 回气丹的回复量随灵脉等级提高。\n· 新增\"保留突破灵气\"开关（默认开启），技能不会把突破需要的灵气用掉。\n\n【三、灵石加速】\n· 筑基之后，可以花灵石加速丹炉和灵田。每天有额度上限，每一炉、每一块地最多缩短一半的时间。\n\n【四、图鉴】\n· 修炼页新增\"万象图鉴\"入口，灵草、丹药、装备、功法、妖兽、天机、地图、神宠、洞天全部收在这里。\n· 登记图鉴可以获得永久加成，包括修炼速度、攻防、炼丹成功率、灵草产量等。每一页都写明当前的加成和下一档奖励。\n\n【五、神宠】\n· 新增 10 只神宠：冰魄雪鹿、赤焰狻猊、啸天雷虎、青鸾、九尾天狐、白泽、镇海玄武、北冥鲲、金翅大鹏、应龙。\n· 开局赠送冰魄雪鹿，其余神宠的获取方式即将开放。\n· 选定的神宠会在道场里陪你打坐、夜里睡觉，点它会做专属动作；历练赶路时，它会作为坐骑载你前行。\n· 神宠为纯外观，不影响任何数值。\n\n【六、其他】\n· 储物戒改版：点任何物品都会弹出介绍、用途和需求。\n· 修复苹果手机打开图鉴、反复切换页面时闪退；修复储物戒、功法页第二次打开空白。\n\n【敬请期待】\n· 历练改版：每张地图分普通、困难、地狱三种难度，妖兽越打越强，战斗逐招实打，途中可能遇到其他道友。\n· 坊市玩家摊位：道友之间互相买卖灵草、丹药、强化石等。\n· 道场装饰、神宠饰品、世界传音。\n· 好友互动：浇灌灵田、论道、交换物品。\n· 悬赏阁、符箓、历练卡。\n\n祝各位道友仙途顺遂，早证大道！"}];
+const DEFAULT_NOTICES = [{id: 'n-f9', at: Date.UTC(2026, 11, 3, 17, 30), title: '历练改版上线（12 月 3 日）', body: "历练全面改版，今天上线，各位道友上线可以先去历练页看看。\n\n【历练：普通 · 困难 · 地狱】\n· 每个大境界一张历练图，每张分普通、困难、地狱三档。\n  - 普通：稳妥，适合本境修士，也适合回头补材料。\n  - 困难：装备要比一般好一些才打得穿。\n  - 地狱：好装备、好材料主要在这里，也最容易倒下。\n· 选图时每档都写着预计灵石，以及能不能打完、约打到几成会倒下。\n· 一场 1 小时，画面上一场会遇到 120 只以上的妖兽（境界越高越多），越往后越强。\n· 每打完一小队妖兽弹一次战利品（灵石、杂物和掉落），不再一只一只零碎地加。\n· 力竭倒下本场就结束，已经得到的奖励全部保留。\n· 装备品质按难度来：普通多出凡品、良品；困难多出精品；地狱多出灵品、仙品。\n· 新增清场宝箱：一场打满且没有倒下，每天每张图每个难度可开一次。\n· 新增首通奖励：每张图第一次完整打完，奖励灵石和种子。\n\n【敬请期待】\n· 历练卡：历练中有几率获得，使用后立即拿到 1–2 小时的历练收益。\n· 悬赏阁新版、坊市玩家摊位、道场装饰与神宠饰品、世界传音。\n\n数值还在内测调整中，觉得太难或太简单，欢迎在世界频道告诉我们！"}, {id: 'n-v38', at: Date.UTC(2026, 11, 3, 12), title: '《一脉仙途》V3.8 更新公告', body: "各位道友：\nV3.8 版本已经上线，修炼、突破、图鉴、神宠都有新内容。主要更新如下。\n\n【一、境界与突破】\n· 境界名重新整理，共 21 个大境界：炼气、筑基、金丹、元婴、化神、炼虚、合体、大乘、渡劫、真仙、玄仙、金仙、太乙金仙、大罗金仙、神人、天神、神王、神皇、神帝、真灵、道祖。\n· 每个大境界都有专属突破丹，分下、中、上、极四品，品质越高，成功率越高。\n· 进入元婴、合体、真仙、太乙金仙、天神、神帝这六个境界时，需要服用突破丹或者硬闯关卡。连续失败到第 10 次必定成功，不会一直卡住。\n· 原有的破境丹、澄心丹、定心丹分别更名为破障丹、清心丹、护脉丹，作为辅助丹继续使用。\n· 新手礼包新增：中品筑基丹 1 颗、下品回灵丹 5 颗。\n\n【二、灵气与技能】\n· 历练中释放功法技能会消耗灵气，灵气不足时只能普通攻击。\n· 回气丹的回复量随灵脉等级提高。\n· 新增\"保留突破灵气\"开关（默认开启），技能不会把突破需要的灵气用掉。\n\n【三、灵石加速】\n· 筑基之后，可以花灵石加速丹炉和灵田。每天有额度上限，每一炉、每一块地最多缩短一半的时间。\n\n【四、图鉴】\n· 修炼页新增\"万象图鉴\"入口，灵草、丹药、装备、功法、妖兽、天机、地图、神宠、洞天全部收在这里。\n· 登记图鉴可以获得永久加成，包括修炼速度、攻防、炼丹成功率、灵草产量等。每一页都写明当前的加成和下一档奖励。\n\n【五、神宠】\n· 新增 10 只神宠：冰魄雪鹿、赤焰狻猊、啸天雷虎、青鸾、九尾天狐、白泽、镇海玄武、北冥鲲、金翅大鹏、应龙。\n· 开局赠送冰魄雪鹿，其余神宠的获取方式即将开放。\n· 选定的神宠会在道场里陪你打坐、夜里睡觉，点它会做专属动作；历练赶路时，它会作为坐骑载你前行。\n· 神宠为纯外观，不影响任何数值。\n\n【六、其他】\n· 储物戒改版：点任何物品都会弹出介绍、用途和需求。\n· 修复苹果手机打开图鉴、反复切换页面时闪退；修复储物戒、功法页第二次打开空白。\n\n【敬请期待】\n· 历练改版：每张地图分普通、困难、地狱三种难度，妖兽越打越强，战斗逐招实打，途中可能遇到其他道友。\n· 坊市玩家摊位：道友之间互相买卖灵草、丹药、强化石等。\n· 道场装饰、神宠饰品、世界传音。\n· 好友互动：浇灌灵田、论道、交换物品。\n· 悬赏阁、符箓、历练卡。\n\n祝各位道友仙途顺遂，早证大道！"}];
 import { checkinView, claimCheckin } from './checkin.mjs';
 import { chatStore, cleanText, canSpeak } from './chat-service.mjs';
 import { leaderboards, trackRank } from './leaderboard.mjs';
@@ -430,18 +439,21 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           }
           throw fail('玩家正在操作，稍后再试', 409);
         }
-        if (path === 'admin-notices' && method === 'GET') { let list = null; try { list = JSON.parse(await chat.kv.get('notices')); } catch {} return response({list: list ?? DEFAULT_NOTICES}); }
+        if (path === 'admin-notices' && method === 'GET') return response({list: await noticeList(chat)});
         if (path === 'admin-notice' && method === 'POST') {
           const {title, body, del} = await readJson(request, ['title', 'body', 'del']);
-          let list = null; try { list = JSON.parse(await chat.kv.get('notices')); } catch {} list ??= DEFAULT_NOTICES.slice();
-          if (typeof del === 'string') list = list.filter(n => n.id !== del);
+          let list = []; try { list = JSON.parse(await chat.kv.get('notices')) ?? []; } catch {}
+          if (typeof del === 'string') {
+            list = list.filter(n => n.id !== del);
+            if (DEFAULT_NOTICES.some(n => n.id === del)) { let d = []; try { d = JSON.parse(await chat.kv.get('notices-del')) ?? []; } catch {} if (!d.includes(del)) d.push(del); await chat.kv.set('notices-del', JSON.stringify(d)); }
+          }
           else {
             const t = String(title ?? '').trim().slice(0, 40), b = String(body ?? '').trim().slice(0, 3000);
             if (!t || !b) throw fail('标题和内容都要填');
             list.unshift({id: 'n-' + now.toString(36), at: now, title: t, body: b});
           }
           await chat.kv.set('notices', JSON.stringify(list.slice(0, 30)));
-          return response({list});
+          return response({list: await noticeList(chat)});
         }
         if (path === 'admin-crash' && method === 'GET') {
           let list = []; try { list = JSON.parse(await chat.kv.get('crash-log')) ?? []; } catch {}
@@ -549,7 +561,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       if (path==='reminders' && method==='GET') return response(reminderView(state,now));
       if (path === 'adventure-script' && method === 'GET') return response(adventureScript(state, catalog, now, Number(new URL(request.url).searchParams.get('from'))));
       if (path === 'leaderboard' && method === 'GET') return response(await boards(new URL(request.url).searchParams.get('board') ?? 'realm', id, now));
-      if (path === 'notices' && method === 'GET') { let list = null; try { list = JSON.parse(await chat.kv.get('notices')); } catch {} return response({list: list ?? DEFAULT_NOTICES}); }
+      if (path === 'notices' && method === 'GET') return response({list: await noticeList(chat)});
       if (path === 'chat' && method === 'GET') {
         const set = await chat.settings(), mute = set.mutes[id]?.until > now ? set.mutes[id].until : 0;
         if (!set.on) return response({on:false, msgs:[], removed:[], muteUntil:mute});

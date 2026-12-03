@@ -1243,19 +1243,24 @@ function openNotices() {
   const list = NOTICE.list ?? [];
   try { if (list[0]) localStorage.setItem('yimai-notice-seen', list[0].id); } catch {}
   noticePaint();
-  // 窗口高度按内容估算（每行约 26 个字），不留一大片空白
-  const est = list.reduce((h, n) => h + 150 + String(n.body).split('\n').reduce((k, l) => k + Math.max(1, Math.ceil(l.length / 26)), 0) * 50, 0);
-  const hh = Math.min(1800, Math.max(700, est + 380)), sh = sheet(Math.max(300, (H - hh) / 2 - 60), hh, '公 告', '更新内容与通知'), B = sh.body;
+  // 最新一条展开，往期折起来（点标题展开 / 收起）；窗口固定高度，内容多了上下滑
+  const sh = sheet(300, 1760, '公 告', '更新内容与通知'), B = sh.body;
   if (!list.length) { B.append(text('暂无公告', 0, 60, 960, 34, {color: '#9aa4ac'})); return; }
-  const box = el('div', 'abs', {left: 0, top: 0, width: '960px', position: 'relative'});
-  for (const n of list) {
+  const box = el('div', null, {position: 'relative', width: '960px', paddingBottom: '40px'});
+  list.forEach((n, i) => {
     const d = new Date(n.at), date = `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
     // 浅底深字：不用 .t（它带深色描边阴影，浅底上会糊成一团）
-    const card = el('div', null, {position: 'relative', margin: '0 0 28px', padding: '28px 36px', borderRadius: '22px', background: '#f7f0dc', border: '3px solid #c9a55a', color: '#2a2216', textAlign: 'left', textShadow: 'none', fontFamily: 'XianSerif,serif', whiteSpace: 'normal'});
-    card.append(el('div', null, {fontSize: '38px', fontWeight: 700, color: '#6a3e0a'}, n.title), el('div', null, {fontSize: '24px', color: '#8a7a5a', margin: '4px 0 14px'}, date),
-      el('div', null, {fontSize: '31px', lineHeight: '52px', whiteSpace: 'pre-wrap', color: '#2a2216'}, n.body));
-    box.append(card);
-  }
+    const card = el('div', null, {position: 'relative', margin: '0 0 24px', padding: '24px 36px', borderRadius: '22px', background: i ? '#ece3cb' : '#f7f0dc', border: '3px solid #c9a55a', color: '#2a2216', textAlign: 'left', textShadow: 'none', fontFamily: 'XianSerif,serif', whiteSpace: 'normal', cursor: 'pointer'});
+    const head = el('div', null, {display: 'flex', alignItems: 'baseline', gap: '18px'});
+    const arrow = el('span', null, {fontSize: '28px', color: '#8a6a30', marginLeft: 'auto'});
+    head.append(el('span', null, {fontSize: i ? '34px' : '38px', fontWeight: 700, color: '#6a3e0a'}, n.title), el('span', null, {fontSize: '24px', color: '#8a7a5a'}, date), arrow);
+    const bodyEl = el('div', null, {fontSize: '31px', lineHeight: '52px', whiteSpace: 'pre-wrap', color: '#2a2216', marginTop: '14px'}, n.body);
+    const set = open => { bodyEl.style.display = open ? '' : 'none'; arrow.textContent = open ? '收起 ▲' : '展开 ▼'; };
+    let open = i === 0; set(open);
+    card.onclick = e => { e.stopPropagation(); open = !open; set(open); };
+    card.append(head, bodyEl); box.append(card);
+  });
+  if (list.length > 1) box.append(el('div', null, {textAlign: 'center', color: '#9fb3bd', fontSize: '26px', textShadow: 'none'}, '往期公告点标题展开'));
   B.append(box);
 }
 let mailBtnEl = null;
