@@ -496,11 +496,11 @@ SCREENS.field = {
         animation: `pulse ${ripe ? 2.2 : 3.4}s ease-in-out infinite`}));
       if (T.beam) { const bw = s.w * .34, bh = s.w * (ripe ? 1.7 : 1.15);
         g.append(div(s.w / 2 - bw / 2, base - bh, bw, bh, {pointerEvents: 'none', transformOrigin: '50% 100%',
-          background: `linear-gradient(to top,rgba(${T.glow},.75),rgba(${T.glow},.25) 45%,rgba(${T.glow},0))`, filter: 'blur(6px)',
+          background: `linear-gradient(to top,rgba(${T.glow},.75),rgba(${T.glow},.25) 45%,rgba(${T.glow},0))`, borderRadius: '40%',
           animation: 'beam 3s ease-in-out infinite'})); }
       const n = Math.round(T.motes * (ripe ? 1.5 : .8));
       for (let m = 0; m < n; m++) { const sz = 10 + (m * 7) % 12, x0 = s.w * (.22 + ((m * 37) % 56) / 100), dur = 2.6 + (m * 0.53) % 2.2;
-        g.append(div(x0 - sz / 2, base - ph * .3, sz, sz, {pointerEvents: 'none', borderRadius: '50%', mixBlendMode: 'screen',
+        g.append(div(x0 - sz / 2, base - ph * .3, sz, sz, {pointerEvents: 'none', borderRadius: '50%',
           background: `radial-gradient(circle,rgba(255,255,255,.95),rgba(${T.glow},.9) 40%,rgba(${T.glow},0) 72%)`,
           '--mx': ((m % 2 ? 1 : -1) * (12 + (m * 11) % 30)) + 'px', '--my': -(ph * .9 + 120) + 'px',
           animation: `mote ${dur}s ease-out infinite`, animationDelay: -((m * 0.71) % dur) + 's', opacity: 0})); }
@@ -972,8 +972,9 @@ SCREENS.alchemy = {
     const floorLit = div(FX - 420, PY - 120, 840, 300, {borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(255,170,70,.75),rgba(255,110,30,.35) 45%,transparent)', mixBlendMode: 'screen', pointerEvents: 'none'});
     this.fIdle = img('furnace_idle', FX - FW / 2, FY, FW, FH); this.fFire = img('furnace_fire', FX - FW / 2, FY, FW, FH);
     this.embers = div(0, 0, 0, 0);
-    for (let i = 0; i < 34; i++) this.embers.append(img('sparkle', FX - 200 + Math.random() * 400, FY + FH * .72, 8 + Math.random() * 18, null, {filter: 'sepia(1) saturate(6) hue-rotate(-15deg)', mixBlendMode: 'screen',
-      animation: `ember ${1.6 + Math.random() * 1.6}s ease-out infinite`, animationDelay: -Math.random() * 3 + 's', '--ex': (Math.random() * 260 - 130) + 'px'}));
+    // 火星：小圆点，不用滤镜和混合模式（34 个带滤镜的动画图在苹果手机上很吃内存）
+    for (let i = 0; i < 20; i++) { const z = 8 + Math.random() * 14; this.embers.append(div(FX - 200 + Math.random() * 400, FY + FH * .72, z, z, {borderRadius: '50%', pointerEvents: 'none', background: 'radial-gradient(circle,#fff3c0,rgba(255,150,40,.9) 45%,rgba(255,90,20,0) 72%)',
+      animation: `ember ${1.6 + Math.random() * 1.6}s ease-out infinite`, animationDelay: -Math.random() * 3 + 's', '--ex': (Math.random() * 260 - 130) + 'px'})); }
     this.smoke = div(0, 0, 0, 0);
     for (let i = 0; i < 3; i++) this.smoke.append(img('smoke', FX - 70 + i * 20, FY - 260, 140, null, {opacity: 0, animation: 'rise 4.5s ease-out infinite', animationDelay: -i * 1.5 + 's'}));
     stage.append(floorLit, back, this.fIdle, this.fFire, lit, front, this.embers, this.smoke);
