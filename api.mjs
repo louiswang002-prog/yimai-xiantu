@@ -9,6 +9,14 @@ import { sellHerbs, loadSeedOffers, buySeeds, herbPrices } from './market.mjs';
 import { validateAlchemy, openFurnace, claimFurnace, usePill, debitPill, furnaceView, alchemyPreview, starterRecipes } from './alchemy-service.mjs';
 import { loadCatalog, ring, ringView, wear, remove, addStack, enhance, recycle, refine, migrateLoot, equipmentBonuses } from './inventory.mjs';
 import { readJson } from './request.mjs';
+// 游戏公告：后台发布，存在 kv 'notices'；还没发过时显示这条默认的更新说明
+const DEFAULT_NOTICES = [{id: 'n-1203', at: Date.UTC(2026, 11, 3, 12), title: '12 月 3 日更新', body: [
+  '【神宠】十只上古神宠到齐：白泽、北冥鲲、金翅大鹏、应龙、九尾狐、玄武……夜里会睡觉，点它会做专属动作。',
+  '【储物戒】改版：一行 5 格，按品级上色；点任何物品都会弹出介绍、用途和需求。',
+  '【万象图鉴】六录上线：登记灵草、丹药、装备、妖兽可获得永久加成。',
+  '【灵石加速】筑基起可用灵石催熟灵田、加速丹炉。',
+  '【稳定性】修复苹果手机打开图鉴、反复切换页面时闪退；修复储物戒、功法页第二次打开空白。',
+  '内测期间遇到问题请在世界频道反馈，感谢各位道友！'].join('\n')}];
 import { checkinView, claimCheckin } from './checkin.mjs';
 import { chatStore, cleanText, canSpeak } from './chat-service.mjs';
 import { leaderboards, trackRank } from './leaderboard.mjs';
@@ -428,6 +436,19 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           }
           throw fail('玩家正在操作，稍后再试', 409);
         }
+        if (path === 'admin-notices' && method === 'GET') { let list = null; try { list = JSON.parse(await chat.kv.get('notices')); } catch {} return response({list: list ?? DEFAULT_NOTICES}); }
+        if (path === 'admin-notice' && method === 'POST') {
+          const {title, body, del} = await readJson(request, ['title', 'body', 'del']);
+          let list = null; try { list = JSON.parse(await chat.kv.get('notices')); } catch {} list ??= DEFAULT_NOTICES.slice();
+          if (typeof del === 'string') list = list.filter(n => n.id !== del);
+          else {
+            const t = String(title ?? '').trim().slice(0, 40), b = String(body ?? '').trim().slice(0, 3000);
+            if (!t || !b) throw fail('标题和内容都要填');
+            list.unshift({id: 'n-' + now.toString(36), at: now, title: t, body: b});
+          }
+          await chat.kv.set('notices', JSON.stringify(list.slice(0, 30)));
+          return response({list});
+        }
         if (path === 'admin-crash' && method === 'GET') {
           let list = []; try { list = JSON.parse(await chat.kv.get('crash-log')) ?? []; } catch {}
           return response({list: list.slice().reverse()});
@@ -534,6 +555,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       if (path==='reminders' && method==='GET') return response(reminderView(state,now));
       if (path === 'adventure-script' && method === 'GET') return response(adventureScript(state, catalog, now, Number(new URL(request.url).searchParams.get('from'))));
       if (path === 'leaderboard' && method === 'GET') return response(await boards(new URL(request.url).searchParams.get('board') ?? 'realm', id, now));
+      if (path === 'notices' && method === 'GET') { let list = null; try { list = JSON.parse(await chat.kv.get('notices')); } catch {} return response({list: list ?? DEFAULT_NOTICES}); }
       if (path === 'chat' && method === 'GET') {
         const set = await chat.settings(), mute = set.mutes[id]?.until > now ? set.mutes[id].until : 0;
         if (!set.on) return response({on:false, msgs:[], removed:[], muteUntil:mute});

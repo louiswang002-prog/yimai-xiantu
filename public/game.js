@@ -271,6 +271,7 @@ function show(name) {
   const ib = infoBadge(name); if (ib) stage.append(ib);
   const cb = chatBar(); if (cb) stage.append(cb);
   const mb = mailBtn(); if (mb) stage.append(mb);
+  stage.append(noticeBtn());
   stage.append(tap(820, 212, 320, 96, () => openRank()));   // 右上角「天下仙榜」
   toastEl = el('div', 'toast t'); stage.append(toastEl);
   shellUpdate(); current.update?.();
@@ -1222,6 +1223,36 @@ const CHAT_BTN = {x: 1026, y: 322, s: 118};
 // ---------- 邮件（Louis 2026-12-01：新手礼包走邮件） ----------
 // 「聊」按钮左边一个圆形「信」按钮（正下方会挡灵田的药典和人物页的退出登录）；有没领的邮件时右上角红点。没有任何邮件时不显示
 const MAIL_BTN = {x: 896, y: 322, s: 118};
+// 公告：聊天按钮下面一个「告」字圆钮；有没看过的新公告时亮红点
+const NOTICE_BTN = {x: 1026, y: 452, s: 118}, NOTICE = {list: null, el: null};
+const noticeSeen = () => { try { return localStorage.getItem('yimai-notice-seen') ?? ''; } catch { return ''; } };
+function noticeBtn() {
+  const b = tap(NOTICE_BTN.x, NOTICE_BTN.y, NOTICE_BTN.s, NOTICE_BTN.s, () => openNotices(), {zIndex: 16});
+  b.className = 'tap chatbtn'; NOTICE.el = b; noticePaint();
+  if (!NOTICE.list) req('notices').then(r => { NOTICE.list = r.list ?? []; noticePaint(); if (NOTICE.list[0] && !noticeSeen()) openNotices(); }).catch(() => {});
+  return b;
+}
+function noticePaint() {
+  const b = NOTICE.el; if (!b) return;
+  b.replaceChildren(el('div', 'chatbtn-in mailbtn-in t', {fontSize: '46px'}, '告'));
+  if (NOTICE.list?.[0] && NOTICE.list[0].id !== noticeSeen()) b.append(el('div', 'chatbtn-n t', null, '新'));
+}
+function openNotices() {
+  const list = NOTICE.list ?? [];
+  try { if (list[0]) localStorage.setItem('yimai-notice-seen', list[0].id); } catch {}
+  noticePaint();
+  const sh = sheet(300, 1800, '公 告', '更新内容与通知'), B = sh.body;
+  if (!list.length) { B.append(text('暂无公告', 0, 60, 960, 34, {color: '#9aa4ac'})); return; }
+  const box = el('div', 'abs', {left: 0, top: 0, width: '960px', position: 'relative'});
+  for (const n of list) {
+    const d = new Date(n.at), date = `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+    const card = el('div', 't', {position: 'relative', margin: '0 0 28px', padding: '28px 36px', borderRadius: '22px', background: 'rgba(250,244,226,.94)', border: '3px solid #c9a55a', color: '#3a3020', textAlign: 'left'});
+    card.append(el('div', null, {fontSize: '38px', fontWeight: 700, color: '#6a3e0a'}, n.title), el('div', null, {fontSize: '24px', color: '#8a7a5a', margin: '4px 0 14px'}, date),
+      el('div', null, {fontSize: '30px', lineHeight: '50px', whiteSpace: 'pre-wrap'}, n.body));
+    box.append(card);
+  }
+  B.append(box);
+}
 let mailBtnEl = null;
 function mailBtn() {
   if (!(S?.mail ?? []).some(m => !m.claimed)) return (mailBtnEl = null);   // 邮件都领完就不显示（Louis：新手领完礼包信按钮消失）

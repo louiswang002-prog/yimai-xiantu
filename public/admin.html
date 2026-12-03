@@ -90,7 +90,7 @@ th{color:var(--dim);font-weight:400;font-size:12px}
       <button id="migtxt" class="ghost">迁移到新服务器</button>
       <button id="out" class="ghost">退出</button>
     </div>
-    <div class="pillbar"><button data-tab="players" class="on">玩家</button><button data-tab="invites">邀请码</button><button data-tab="chat">聊天</button><button data-tab="crash">崩溃</button></div>
+    <div class="pillbar"><button data-tab="players" class="on">玩家</button><button data-tab="invites">邀请码</button><button data-tab="chat">聊天</button><button data-tab="crash">崩溃</button><button data-tab="notice">公告</button></div>
   </header>
   <main>
     <section id="players">
@@ -131,6 +131,16 @@ th{color:var(--dim);font-weight:400;font-size:12px}
         <div class="row" style="margin-top:6px"><span class="grow"></span><button class="gold" id="savewords">保存屏蔽词</button></div>
       </div>
       <div class="panel"><h3>最近消息</h3><div id="cmsgs"></div></div>
+    </section>
+    <section id="notice" style="display:none">
+      <div class="panel">
+        <h3 style="margin:0 0 8px">发布公告 / 更新内容</h3>
+        <div class="sub">发布后玩家右上角「公告」按钮会亮红点，点开就能看到。最新的在最上面，最多保留 30 条。</div>
+        <input id="ntitle" placeholder="标题，例如：12 月 5 日更新" maxlength="40" style="width:100%;margin-top:8px;box-sizing:border-box">
+        <textarea id="nbody" placeholder="内容，一行一条，例如：&#10;【灵田】……&#10;【修复】……" rows="8" style="width:100%;margin-top:8px;box-sizing:border-box"></textarea>
+        <div class="row" style="margin-top:8px"><span class="grow"></span><button class="gold" id="npost">发 布</button></div>
+      </div>
+      <div class="panel"><div id="nlist"></div></div>
     </section>
     <section id="crash" style="display:none">
       <div class="panel">
@@ -197,10 +207,11 @@ $('out').onclick = async () => { try { await api('admin-logout', {}); } catch {}
 
 document.querySelectorAll('.pillbar button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.pillbar button').forEach(x => x.classList.toggle('on', x === b));
-  for (const t of ['players', 'invites', 'chat', 'crash']) $(t).style.display = b.dataset.tab === t ? '' : 'none';
+  for (const t of ['players', 'invites', 'chat', 'crash', 'notice']) $(t).style.display = b.dataset.tab === t ? '' : 'none';
   if (b.dataset.tab === 'invites') loadInvites();
   if (b.dataset.tab === 'chat') loadChat();
   if (b.dataset.tab === 'crash') loadCrash();
+  if (b.dataset.tab === 'notice') loadNotices();
 });
 
 async function loadPlayers() {
@@ -315,6 +326,13 @@ $('chat').onclick = async e => {
     if (d.unmute) { await api('admin-chat-mute', {pid: d.unmute, minutes: 0}); toast('已解除'); loadChat(); }
   } catch (err) { toast(err.message); }
 };
+
+// 公告
+const drawNotices = list => { $('nlist').innerHTML = list.length ? list.map(n => `<div class="irow"><div class="row"><b class="grow">${esc(n.title)}</b><span class="sub">${when(n.at)}</span><button class="ghost" data-ndel="${esc(n.id)}">删除</button></div><div class="sub" style="white-space:pre-wrap">${esc(n.body)}</div></div>`).join('') : '<div class="empty">还没有公告</div>'; };
+async function loadNotices() { try { drawNotices((await api('admin-notices')).list); } catch (e) { if (token) toast(e.message); } }
+$('npost').onclick = async () => { const title = $('ntitle').value.trim(), body = $('nbody').value.trim(); if (!title || !body) return toast('标题和内容都要填'); if (!confirm('发布这条公告？所有玩家都会看到')) return;
+  try { drawNotices((await api('admin-notice', {title, body})).list); $('ntitle').value = ''; $('nbody').value = ''; toast('已发布'); } catch (e) { toast(e.message); } };
+$('nlist').onclick = async e => { const id = e.target.dataset?.ndel; if (!id || !confirm('删除这条公告？')) return; try { drawNotices((await api('admin-notice', {del: id})).list); } catch (err) { toast(err.message); } };
 
 // 崩溃记录
 const dev = ua => /iPhone/.test(ua) ? 'iPhone iOS ' + ((ua.match(/OS (\d+)_(\d+)/) || []).slice(1).join('.') || '?') : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android ' + ((ua.match(/Android ([\d.]+)/) || [])[1] || '') : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : ua.slice(0, 30);
