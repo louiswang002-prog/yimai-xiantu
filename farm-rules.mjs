@@ -1,3 +1,4 @@
+import {codexBonus, codexChapter} from './codex6.mjs';
 import museHerbs from './muse-baseline/2-herbs.json' with {type:'json'};
 import rules from './w02/herbs.json' with {type:'json'};
 
@@ -135,7 +136,8 @@ export function createFarmRules({inventory = rules.inventory, maintenance = rule
     }
     state.spiritStones -= charge;
     state.seeds[tier] -= seedsPerPlot;
-    state.plots[index] = {tier,year,plantedAt:now,readyAt:now + growthHours * HOUR / speed,
+    // 百草录（w11）：生长时间 × grow
+    state.plots[index] = {tier,year,plantedAt:now,readyAt:now + growthHours * HOUR / speed * codexBonus(state).grow,
       baseMs:baseHours * HOUR,care:[],maintenancePaid:charge};
   }
 
@@ -153,7 +155,8 @@ export function createFarmRules({inventory = rules.inventory, maintenance = rule
     let quantity = fieldYieldPerSeed;
     let fateMutation;
     const fate = rules.harvestFate;
-    if (random() < fate.chance) {
+    const cb = codexBonus(state);
+    if (random() < fate.chance * cb.fateMult) {   // 运气值放大机缘（w11 fate_mult，最多 ×1.5）
       if (random() < fate.doubleYieldChance) {
         quantity *= fate.yieldMultiplier;
         fateMutation = 'yield';
@@ -163,7 +166,8 @@ export function createFarmRules({inventory = rules.inventory, maintenance = rule
       }
     }
     const earnedLevels = fieldProgress(state).level - 1;
-    const bonus = quantity * fieldEffects.yieldBonusPerLevel * earnedLevels;
+    if (fateMutation) codexChapter(state, 1);   // 天机录第 1 章：收获变异
+    const bonus = quantity * (fieldEffects.yieldBonusPerLevel * earnedLevels + cb.yield - 1);   // 百草录产量加成与灵田等级加成同法（小数部分按概率）
     const guaranteed = Math.floor(bonus);
     const extraChance = bonus - guaranteed;
     quantity += guaranteed;

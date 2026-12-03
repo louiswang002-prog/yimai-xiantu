@@ -1,0 +1,1339 @@
+{
+ "meta": {
+  "status": "定稿",
+  "base_doc": "V3.8 修改稿 v0.3（章节号已按 v0.3 原文复核；收购口径一处冲突见 buyback 备注与 meta.buyback_conflict）",
+  "rules": "只整理核对，不跑新模拟、不调参、不新增数值",
+  "title": "《一脉仙途》V3.8 定稿 JSON · 交付 1",
+  "verification_note": "章节号已按 v0.3 原文复核（§2.1 成长链、§2.2 洞府委托、§2.3 周礼、§2.4 回归礼、§3 离线（含 A8）、§4.1 货架、§4.2 收购、§4.3 订单板、§5.2 新手包、§6 已定口径、§7 验证状态、§9 最新状态；结构与 v0.2 一致）。原草稿 23 个 v03_confirm=true 字段已全部按 2026-11-29 任务书决定 + v0.3 原文确认，v03_confirm 全部为 false，清单见 meta.v03_confirm_history。唯一未决冲突：收购口径——v0.3 §4.2 原文仍写每日 60 株正常价、超额 1/10 回收价，但任务书第三条按模拟不限额、全按正常价执行（正式基线是用哪个数跑出来的，游戏就用哪个数）；请 Claude 确认 v0.3 §4.2 是否需要同步修正。模拟实测以各批结果 JSON 与脚本原文为准；第 1–6 批全部定案，无待跑项。",
+  "key_findings": [
+   "收购口径：已按任务书第三条定稿——不限额、全按正常价（buyback.daily_normal_quota=null、excess_rate=1.0）。依据：第 6 批脚本第 851/853 行 sell_quota=1e18、第 876 行 _recov_mult=1.0，全部 V3.8 臂在该条件下跑出，直接卖草 ≤8% 亦在该条件下验证。冲突：v0.3 §4.2 原文仍写每日 60 株正常价、超额 1/10 回收价；请 Claude 确认 v0.3 §4.2 是否需要同步修正。v0.2 §4.2 的 60 株 + 1/10 与 herbs.json _meta 的每天 30 株均作废。",
+   "新验收线（v0.3 §7 第 6 批段落）：同一段五区每场总价值最大最小差 ≤15%，定义 (max−min)/max，用 value_per_run，只计该段已开放的区；第 5 批 item1_zone_value 亲自重算验证，7 段 12.51%/13.67%/7.06%/14.40%/11.82%/10.10%/10.31% 全过，overall_pass=true。五区全算的对照数 34.60%/23.10%/19.72%/14.40%/11.82%/10.10%/10.31% 保留作备注。",
+   "正式基线：V38-J 采纳（v0.3 §9 已定采纳），V38-J + A8 = 330/248/174 天（v0.3 §7）；A8 采纳、首炉 5 分钟已定启用、囤种 P-1～P-6 已定、B-01/B-02/B-03 关闭、B-05 改内测日志采集（v0.3 §9）。",
+   "功法经验：以 4,262,000 为准——第 6 批脚本第 323 行 GF_CAP_EXP=4262000.0，注释写明 92 部功法分品级表求和与 gongfa.json 求和均为 4,262,000，旧 4,233,000 无出处作废。gongfa.json 公式分母 4,233,000 跟着改，列入核对报告改动清单（不改文件）。本 JSON 无功法经验字段，数见 meta.cross_file_confirmed。",
+   "种子产量与生长：每粒种子 10 株（第 6 批脚本第 536 行基线 8、V3.8 臂 cfg 覆盖 10；第 5 批 constants seed_yield_BASE_A8=10.0；w02 yieldPerSeed=10；v0.3 §6 灵田每粒 10 株），herbs.json 60 条的 8 作废；七段万年生长 96 小时（v0.3 §6 生长 [4,6,10,16,24,36,48]h、万年 ×2；herbs.json HERB-053～060 bainian 48h、qiannian 72h、wannian 72h 应为 96h）。本 JSON 无产量/生长字段，两项列入核对报告改动清单（不改文件），数见 meta.cross_file_confirmed。"
+  ],
+  "counts": {
+   "total_fields": 89,
+   "null_fields": 1,
+   "v03_confirm_true": 0,
+   "v03_confirm_false": 89,
+   "per_block": {
+    "orders": {
+     "fields": 9,
+     "nulls": 0,
+     "v03_confirm_true": 0
+    },
+    "shelf": {
+     "fields": 6,
+     "nulls": 0,
+     "v03_confirm_true": 0
+    },
+    "buyback": {
+     "fields": 6,
+     "nulls": 1,
+     "v03_confirm_true": 0
+    },
+    "offline": {
+     "fields": 10,
+     "nulls": 0,
+     "v03_confirm_true": 0
+    },
+    "return_gift": {
+     "fields": 6,
+     "nulls": 0,
+     "v03_confirm_true": 0
+    },
+    "growth_chain": {
+     "fields": 9,
+     "nulls": 0,
+     "v03_confirm_true": 0
+    },
+    "weekly": {
+     "fields": 6,
+     "nulls": 0,
+     "v03_confirm_true": 0
+    },
+    "adventure_queue": {
+     "fields": 5,
+     "nulls": 0,
+     "v03_confirm_true": 0
+    },
+    "secret": {
+     "fields": 5,
+     "nulls": 0,
+     "v03_confirm_true": 0
+    },
+    "first_furnace": {
+     "fields": 4,
+     "nulls": 0,
+     "v03_confirm_true": 0
+    },
+    "acceptance": {
+     "fields": 11,
+     "nulls": 0,
+     "v03_confirm_true": 0
+    },
+    "baseline": {
+     "fields": 4,
+     "nulls": 0,
+     "v03_confirm_true": 0
+    },
+    "stone_accel": {
+     "fields": 8,
+     "nulls": 0,
+     "v03_confirm_true": 0
+    }
+   }
+  },
+  "buyback_conflict": "v0.3 §4.2 原文：'沿用已验证口径：每日 60 株正常价，超额 1/10 回收价'；任务书第三条（Claude 下达）按模拟不限额、全按正常价执行。定稿 JSON 按任务书执行（buyback.daily_normal_quota=null 表示不限额、excess_rate=1.0），请 Claude 确认 v0.3 §4.2 是否需要同步修正。",
+  "v03_confirm_history": {
+   "previously_true": 23,
+   "now_true": 0,
+   "decided_by": "2026-11-29 任务书决定 + v0.3 原文",
+   "note": "原草稿 23 个 v03_confirm=true 字段已全部确认，v03_confirm 现全部为 false。",
+   "items": [
+    "orders.reward_daily_full",
+    "orders.refresh",
+    "buyback.accepts",
+    "buyback.rejects",
+    "buyback.daily_normal_quota",
+    "buyback.excess_rate",
+    "return_gift.trigger_offline_days_min",
+    "weekly.weekly_caps",
+    "adventure_queue.per_session_queue_max",
+    "adventure_queue.daily_total_cap",
+    "adventure_queue.fee_prepaid_on_queue",
+    "secret.open_band_1based_min",
+    "secret.daily_limit",
+    "secret.fee_mult",
+    "secret.voluntary",
+    "first_furnace.duration_minutes",
+    "first_furnace.once_per_account",
+    "acceptance.normal_days_min",
+    "acceptance.heavy_days_min",
+    "acceptance.zone_value_spread_max",
+    "acceptance.zone_value_spread_definition",
+    "acceptance.zone_value_check_verdict",
+    "baseline.v38_j_adopted"
+   ]
+  },
+  "cross_file_confirmed": [
+   {
+    "item": "每粒种子产量 10 株",
+    "value": 10,
+    "source": "第 6 批脚本第 536 行 SEED_H_BASE 注释（基线 8 株，经济/combo/bounty 臂 = 10）、第 848 行 seed_yield = cfg.get('seed_yield_per_seed', SEED_H)；第 5 批 item1_zone_value.constants.seed_yield_BASE_A8=10.0；w02 yieldPerSeed=10；v0.3 §6 灵田每粒 10 株。herbs.json 60 条 yield_per_seed=8 作废，列入核对报告改动清单（不改文件）。本 JSON 无产量字段。"
+   },
+   {
+    "item": "七段万年生长 96 小时",
+    "value": 96,
+    "unit": "小时",
+    "source": "第 6 批脚本第 321 行 YEAR_MULT=[1.0, 1.5, 2.0]（百年/千年/万年）；w02 years wannian growthMultiplier=2；v0.3 §6 生长 [4,6,10,16,24,36,48]h、千年 ×1.5、万年 ×2。herbs.json HERB-053～060 bainian 48h、qiannian 72h（48×1.5 对）、wannian 72h 应为 96h（48×2），列入核对报告改动清单（不改文件）。本 JSON 无生长字段。"
+   },
+   {
+    "item": "功法经验合计 4,262,000",
+    "value": 4262000,
+    "source": "第 6 批脚本第 323 行 GF_CAP_EXP=4262000.0，注释：92 部功法分品级表求和与 gongfa.json 求和均为 4,262,000；旧 4,233,000 无出处作废。gongfa.json 公式分母 4,233,000 跟着改，列入核对报告改动清单（不改文件）。本 JSON 无功法经验字段。"
+   }
+  ]
+ },
+ "orders": {
+  "daily_orders_max": {
+   "value": 3,
+   "source": "v0.3 §4.3；第4批脚本：_ob_orders = min(3, floor(_ob_stock/10))（每日最多 3 张，按库存现算）",
+   "v03_confirm": false
+  },
+  "herb_count_per_order_N": {
+   "value": 10,
+   "source": "v0.3 §4.3；第4批脚本：灵石 = 草基价 × 10 × 倍率；_ob_n = _ob_orders × 10.0",
+   "v03_confirm": false
+  },
+  "price_formula": {
+   "value": "草基价 × N × 订单倍率",
+   "source": "v0.3 §4.3；第4批脚本：_ob_inc = _ob_n × SALE_P[bb] × v38_order_mult",
+   "v03_confirm": false
+  },
+  "order_mult": {
+   "value": 1.0,
+   "source": "v0.3 §4.3；第1批 arms.v38_m1.0_rw.cfg_extra.v38_order_mult=1.0；第2–6批各臂 cfg_extra / switches 均为 1.0",
+   "v03_confirm": false
+  },
+  "reward_per_order": {
+   "value": {
+    "seeds": 1,
+    "pages": 2
+   },
+   "source": "v0.3 §4.3；第4批脚本：v38_order_seeds += _ob_f × 1.0，v38_order_pages += _ob_f × 2.0；第2批 summary.v38_baseline：订单数/种子数/残页数中位 轻 854/854/1708、普 559/559/1118、重 286.5/286.5/573（种子=单数、残页=单数×2）",
+   "v03_confirm": false
+  },
+  "reward_daily_full": {
+   "value": {
+    "seeds": 3,
+    "pages": 6
+   },
+   "source": "v0.2 §4.3；按每日 3 张满额 × 每张种子×1+残页×2 算得。实测中位订单数低于 3 张/天（库存不足日少于 3 张，第2批轻度 order_n_median 854 张 / 320 天 ≈ 2.67 张/天），满额口径须 v0.3 确认；任务书决定 + v0.3 §4.3：每天 3 张是上限，库存不够时少于 3 张，以模拟为准（第 4 批脚本 _ob_orders = min(3, floor(_ob_stock/10))），已确认。",
+   "v03_confirm": false
+  },
+  "refresh": {
+   "value": "0 点（东八区）刷新，未完成直接作废",
+   "source": "v0.3 §4.3；任务书决定：每天 0 点（东八区）刷新，未完成作废，已确认。模拟内订单每日按库存现算、无结转状态（第 4 批脚本 _ob_orders 每日重算）。",
+   "v03_confirm": false
+  },
+  "evidence_scan_b1": {
+   "value": {
+    "arm": "v38_m1.0_rw（订单倍率 1.0 带奖励物）",
+    "median_days": {
+     "light": 323.0,
+     "normal": 227.0,
+     "heavy": 160.0
+    },
+    "median_bal_end_light": 167096139.72,
+    "sale_income_share_direct_light": 0.0624,
+    "sale_income_share_order_light": 0.3936
+   },
+   "source": "第1批 arms.v38_m1.0_rw.results.<画像>.median_days / median_bal_end / sale_income_share_direct / sale_income_share_order",
+   "v03_confirm": false
+  },
+  "evidence_baseline_b2_b3": {
+   "value": {
+    "v38_baseline_b2_median_days": {
+     "light": 320.0,
+     "normal": 226.0,
+     "heavy": 160.0
+    },
+    "v38_j_b3_median_days": {
+     "light": 352.0,
+     "normal": 248.0,
+     "heavy": 174.0
+    }
+   },
+   "source": "第2批 summary.v38_baseline.<画像>.median_days；第3批 summary.arms.v38_j.<画像>.median_days",
+   "v03_confirm": false
+  }
+ },
+ "shelf": {
+  "sell_only": {
+   "value": [
+    "种子"
+   ],
+   "source": "v0.2 §4.1；模拟内购种路径只处理种子（第4批脚本 _sb_price / _sb_n），无其他商品购买路径；模拟定稿（第 4 批）",
+   "v03_confirm": true
+  },
+  "only_unlocked_band": {
+   "value": true,
+   "source": "v0.2 §4.1；第4批脚本：_sb_price = SALE_P[bb] × seed_buy_k，只买当前段位 bb 的种子；模拟定稿（第 4 批）",
+   "v03_confirm": true
+  },
+  "price_k": {
+   "value": 12,
+   "source": "v0.3 §4.1；第1批 arms.v38_m1.0_rw.cfg_extra.seed_buy_k=12.0；第4批脚本 seed_buy_k 缺省 12.0；模拟定稿（第 1 批）",
+   "v03_confirm": true
+  },
+  "price_per_seed_by_band": {
+   "value": {
+    "band_1": 120,
+    "band_2": 600,
+    "band_3": 2400,
+    "band_4": 9000,
+    "band_5": 36000,
+    "band_6": 144000,
+    "band_7": 600000
+   },
+   "source": "一段 120 灵石/粒见 v0.3 §4.1；全段价格 = SALE_P × k 算得，SALE_P=[10,50,200,750,3000,12000,50000] 见第5批 item1_zone_value.constants，k=12 见 price_k；模拟定稿（第 1/5 批）",
+   "v03_confirm": true
+  },
+  "daily_cap_formula": {
+   "value": "已解锁地块数 × 2（粒/天）",
+   "source": "v0.3 §4.1；第4批脚本：v38_seedcap 货架日限购，种子日限购 = 已解锁地块数 × 2（第933行注释及第1499–1520行截断计数）；模拟定稿（第 4 批）",
+   "v03_confirm": true
+  },
+  "cap_binding_evidence": {
+   "value": {
+    "seedcap_hit_days_median": {
+     "S1_目标库存20x": {
+      "light": 55.0,
+      "normal": 56.0,
+      "heavy": 42.0
+     },
+     "S2_目标库存10x": {
+      "light": 26.0,
+      "normal": 37.5,
+      "heavy": 16.0
+     },
+     "S3_目标库存2x": {
+      "light": 0.0,
+      "normal": 0.0,
+      "heavy": 0.0
+     }
+    },
+    "verdict": {
+     "S1": "有约束力",
+     "S2": "有约束力",
+     "S3": "空过"
+    }
+   },
+   "source": "第4批 arms.hoard_s1/s2/s3_capon.results.<画像>.v38.seedcap_hit_days_median；第4批 summary.hoard_verdicts.<S>.<画像>.verdict；模拟定稿（第 4 批）",
+   "v03_confirm": true
+  }
+ },
+ "buyback": {
+  "accepts": {
+   "value": [
+    "灵草",
+    "材料",
+    "装备"
+   ],
+   "source": "v0.2 §4.2；模拟内卖草路径（灵草）与淘汰装备出售（acc 键 gearsale）存在；材料收购未在模拟内单独验证，须 v0.3 确认；任务书决定 + v0.3 §4.2：收灵草、材料、装备，已确认。",
+   "v03_confirm": false
+  },
+  "rejects": {
+   "value": [
+    "丹药"
+   ],
+   "source": "v0.2 §4.2；模拟内无丹药出售路径（只作 v0.2 转述，须 v0.3 确认）；任务书决定 + v0.3 §4.2：不收丹药，已确认。",
+   "v03_confirm": false
+  },
+  "daily_normal_quota": {
+   "value": null,
+   "source": "v0.3 §4.2 原文与任务书第三条冲突，见 reason；定稿按任务书第三条执行。第 6 批脚本第 851/853 行 sell_quota=1e18（v372_economy=True，全部 V3.8 臂）、第 876 行 _recov_mult=1.0。",
+   "v03_confirm": false,
+   "reason": "null 表示不限额，不是待定。按任务书第三条 + '正式基线是用哪个数跑出来的，游戏就用哪个数'原则执行：第 6 批脚本第 851/853 行 v372_economy=True 时 sell_quota=1e18（不限额），全部 V3.8 臂在该条件下跑出，直接卖草 ≤8% 亦在该条件下验证。v0.2 §4.2'每天 60 株'与 herbs.json _meta'每天 30 株'均作废。冲突：v0.3 §4.2 原文仍写'每日 60 株正常价，超额 1/10 回收价'，请 Claude 确认 v0.3 §4.2 是否需要同步修正。"
+  },
+  "excess_rate": {
+   "value": 1.0,
+   "source": "任务书第三条：全部按正常价，已确认。第 6 批脚本第 876 行 _recov_mult=1.0（v372_economy=True 时取消超量 1/10 回收）。v0.2 §4.2'超额 1/10'作废。冲突：v0.3 §4.2 原文仍写超额 1/10 回收价，请 Claude 确认 v0.3 §4.2 是否需要同步修正。",
+   "v03_confirm": false
+  },
+  "fee_pct": {
+   "value": 0,
+   "source": "v0.2 §4.2（手续费 0%）；模拟卖草结算路径内无手续费扣除（第4批脚本卖草节 _take_n/_take_r 只按 SALE_P 与 _recov_mult 计价）",
+   "v03_confirm": false
+  },
+  "evidence_direct_sale_share": {
+   "value": {
+    "v38_baseline_b2": {
+     "light": 0.0454,
+     "normal": 0.0273,
+     "heavy": 0.0096
+    },
+    "secret_first_b6": {
+     "light": 0.0374,
+     "normal": 0.0328,
+     "heavy": 0.0114
+    }
+   },
+   "source": "第2批 summary.v38_baseline.<画像>.sale_income_share_direct；第6批 summary.arms.secret_first.<画像>.sale_income_share_direct（0.03737167/0.03284638/0.01135077）",
+   "v03_confirm": false
+  }
+ },
+ "offline": {
+  "tuna_rate": {
+   "value": 0.5,
+   "source": "v0.2 §3；第4批脚本 offline_mult 缺省 0.5（第882行），全部 V3.8 臂沿用缺省值",
+   "v03_confirm": false
+  },
+  "tuna_cap_hours": {
+   "value": 8,
+   "source": "v0.2 §3；第4批脚本 offline_cap_h 缺省 8.0（第883行），全部 V3.8 臂沿用缺省值",
+   "v03_confirm": false
+  },
+  "seed_per_8h": {
+   "value": 1,
+   "source": "v0.2 §3.2；第4批脚本：每满 8 小时离线 +1 粒当前段位种子（第1351行注释及第1355–1367行实现）",
+   "v03_confirm": false
+  },
+  "seed_daily_cap": {
+   "value": 2,
+   "source": "v0.2 §3.2；第4批脚本：_a4_n 缺省 2、每日上限 2 粒",
+   "v03_confirm": false
+  },
+  "seed_stop_stock": {
+   "value": 30,
+   "source": "v0.2 §3.2；第4批脚本：种子总库存 ≥30 时不再补（_a4_tot >= 30 停补，第1363–1364行）",
+   "v03_confirm": false
+  },
+  "free_seeds_count_toward_stock": {
+   "value": true,
+   "source": "v0.2 §3.2；第4批脚本停补门看的是总库存 seeds.sum()（免费得来的种子也算）；第4批 S3 臂实测披露：轻 315 / 普 233 天触发停补",
+   "v03_confirm": false
+  },
+  "mature_herbs_wither": {
+   "value": false,
+   "source": "v0.2 §3（成熟草不枯萎）；全部 6 批脚本内无枯萎/减产逻辑（grep 枯萎/wither 无命中），模拟行为即不枯萎",
+   "v03_confirm": false
+  },
+  "furnace_queue_max": {
+   "value": 2,
+   "source": "v0.2 §3.1（炼丹排队最多 2 炉，含当前炉）；第4批脚本 v38_a5：max_furn = 2（第2302–2305行）",
+   "v03_confirm": false
+  },
+  "furnace_queue_fire_prepaid": {
+   "value": true,
+   "source": "v0.2 §3.1（火耗预扣）；第4批脚本注释：A5 火耗“排队处理时当场预扣”，与 A8 入场费同款做法",
+   "v03_confirm": false
+  },
+  "evidence": {
+   "value": {
+    "return_flow_scenario_b1_median_days": {
+     "light": 470.0,
+     "normal": 273.0,
+     "heavy": 193.0
+    },
+    "return_flow_arm_b4_median_days": {
+     "light": 384.0,
+     "normal": 287.0,
+     "heavy": 203.0
+    },
+    "offseeds_median_b2": {
+     "light": 106.0,
+     "normal": 32.0,
+     "heavy": 0.0
+    },
+    "a4_stop30_days_median_S3_b4": {
+     "light": 315.0,
+     "normal": 233.0,
+     "heavy": 0.0
+    }
+   },
+   "source": "第1批 verdict_return_flow_a5.return_flow_a5_days；第4批 summary.arms.return_flow.<画像>.median_days；第2批 arms.v38_baseline.results.<画像>.v38.offseeds_median；第4批 arms.hoard_s3_capon.results.<画像>.v38.a4_stop30_days_median（重度 0 天：计数在 _a4_n>0 分支内，重度画像 sessions=4 时 (24/4)//8=0、_a4_n=0，该分支不触发，离线补种亦为 0）",
+   "v03_confirm": false
+  }
+ },
+ "return_gift": {
+  "trigger_offline_days_min": {
+   "value": 3,
+   "source": "v0.2 §2.4；模拟的回流情景用的是每 30 天离线 7 天后回归（第4批脚本第1270–1274行），≥3 天这一触发阈值本身未被单独实测，须 v0.3 确认；任务书决定 + v0.3 §2.4：离线 ≥3 天触发，已确认。",
+   "v03_confirm": false
+  },
+  "reward_seeds": {
+   "value": 5,
+   "source": "v0.3 §2.4；第4批脚本：回归日发当前段位种子 ×5（第1349行）；第4批 return_flow 臂 return_seeds_median 轻 60 / 普 45 / 重 30 = 5 × 发放次数",
+   "v03_confirm": false
+  },
+  "reward_stone_formula": {
+   "value": "当前段位入场费 × 5",
+   "source": "v0.3 §2.4；第4批脚本：回归日发灵石 5.0 × 当段入场费 _rf_fee（第1350行）；第4批 return_flow 臂 return_stone_median 轻 4660800 / 普 4154800 / 重 2230000",
+   "v03_confirm": false
+  },
+  "max_per_30d": {
+   "value": 1,
+   "source": "v0.3 §2.4；第4批脚本：只在每 30 天周期的回归日（_v38_cyc==0）发放一次（第1344行）；第4批 return_flow 臂 return_n_median 轻 12 / 普 9 / 重 6，约每 30 天 1 次",
+   "v03_confirm": false
+  },
+  "evidence_return_counts": {
+   "value": {
+    "return_n_median": {
+     "light": 12.0,
+     "normal": 9.0,
+     "heavy": 6.0
+    },
+    "return_seeds_median": {
+     "light": 60.0,
+     "normal": 45.0,
+     "heavy": 30.0
+    },
+    "return_stone_median": {
+     "light": 4660800.0,
+     "normal": 4154800.0,
+     "heavy": 2230000.0
+    }
+   },
+   "source": "第4批 arms.return_flow.results.<画像>.v38.return_n_median / return_seeds_median / return_stone_median",
+   "v03_confirm": false
+  },
+  "evidence_cycle_effect": {
+   "value": {
+    "median_days": {
+     "light": 384.0,
+     "normal": 287.0,
+     "heavy": 203.0
+    },
+    "delta_vs_baseline_days": {
+     "light": 54.0,
+     "normal": 39.0,
+     "heavy": 29.0
+    },
+    "baseline_days": {
+     "light": 330.0,
+     "normal": 248.0,
+     "heavy": 174.0
+    }
+   },
+   "source": "第4批 summary.arms.return_flow.<画像>.median_days；第4批 summary.return_flow_vs_baseline_delta",
+   "v03_confirm": false
+  }
+ },
+ "growth_chain": {
+  "novice_steps": {
+   "value": [
+    "吐纳",
+    "种第一粒种子",
+    "打第一场历练",
+    "第一次突破",
+    "开第一炉丹",
+    "收第一炉丹"
+   ],
+   "source": "v0.2 §2.1；第4批脚本：新手链 6 步（第2966–2976行；模拟内开炉即当炉完成，furn_n>0 同时覆盖开炉与收炉两步）",
+   "v03_confirm": false
+  },
+  "novice_reward": {
+   "value": {
+    "seeds": 3,
+    "recipe": "RECIPE-005 凝神丹",
+    "recipe_only_if_not_owned": true
+   },
+   "source": "v0.3 §2.1；第4批脚本：完成发一段种子 ×3，RECIPE-005（下标 4）只发未拥有者（第2975–2980行）；第2批 arms.v38_baseline.results.<画像>.v38：novice_done_pct 100%、novice_seeds_median 3.0、novice_recipe005_pct 轻 95.2% / 普 85.8% / 重 75.0%，重复发放 0",
+   "v03_confirm": false
+  },
+  "starter_recipes": {
+   "value": [
+    "RECIPE-001 聚气散",
+    "RECIPE-002 聚气丹",
+    "RECIPE-003 回灵丹"
+   ],
+   "source": "v0.2 §2.1；第2批脚本 recipes_have[:, 0:3] = True（开局即有 3 张）；第2批 arms.v38_baseline.results.<画像>.initial.median_recipes = 3.0",
+   "v03_confirm": false
+  },
+  "starter_herbs": {
+   "value": {
+    "白露草": 3,
+    "青芝草": 2,
+    "年份": "百年",
+    "total": 5
+   },
+   "source": "v0.2 §2.1；第2批脚本 A7 新手包：开局灵草 5 株（白露草 3 + 青芝草 2，百年，低品质桶），恰好凑齐一炉回灵丹（RECIPE-003：白露草×3 + 青芝草×2）",
+   "v03_confirm": false
+  },
+  "starter_first_recipe_day": {
+   "value": 1,
+   "source": "第2批 arms.v38_baseline.results.<画像>.v37.first_recipe_day_median = 1.0（三画像一致），第 1 天可炼且当日可炼的仅 RECIPE-003（第2批报告）",
+   "v03_confirm": false
+  },
+  "per_realm_thresholds": {
+   "value": {
+    "harvest": "地块数 × 20 株",
+    "runs": 10,
+    "furnaces": 5
+   },
+   "source": "v0.3 §2.1；第4批脚本：每境小链三者都达成时发放——累计收获 ≥ 地块数×20、历练 ≥10 场、炼丹 ≥5 炉（第2981–2988行）",
+   "v03_confirm": false
+  },
+  "per_realm_reward": {
+   "value": {
+    "seeds": 2,
+    "pages": 1
+   },
+   "source": "v0.3 §2.1；第4批脚本：发当前段位种子 ×2 + 残页 ×1，每境一次（第2993–2994行）",
+   "v03_confirm": false
+  },
+  "caps": {
+   "value": {
+    "chain_seeds_total": 42,
+    "chain_pages_total": 21,
+    "novice_seeds_separate": 3
+   },
+   "source": "v0.3 §2.1；第4批脚本注释：全程封顶种子 21×2=42 粒、残页 21×1=21 张，新手链 3 粒另计；实测第4批 a8_new 臂 a1_seeds_median 轻 38 / 普 40 / 重 40、a1_pages_median 19 / 20 / 20，均在封顶内",
+   "v03_confirm": false
+  },
+  "evidence": {
+   "value": {
+    "a1_chains_done_median_b4_a8_new": {
+     "light": 19.0,
+     "normal": 20.0,
+     "heavy": 20.0
+    },
+    "a1_seeds_median": {
+     "light": 38.0,
+     "normal": 40.0,
+     "heavy": 40.0
+    },
+    "a1_pages_median": {
+     "light": 19.0,
+     "normal": 20.0,
+     "heavy": 20.0
+    },
+    "novice_done_pct": 100.0
+   },
+   "source": "第4批 arms.a8_new.results.<画像>.v38.a1_chains_done_median / a1_seeds_median / a1_pages_median / novice_done_pct",
+   "v03_confirm": false
+  }
+ },
+ "weekly": {
+  "milestones": {
+   "value": [
+    {
+     "metric": "历练",
+     "threshold": 7,
+     "unit": "场/周",
+     "reward": {
+      "seeds": 2
+     }
+    },
+    {
+     "metric": "收获",
+     "threshold": 50,
+     "unit": "株/周",
+     "reward": {
+      "seeds": 2
+     }
+    },
+    {
+     "metric": "炼丹",
+     "threshold": 10,
+     "unit": "炉/周",
+     "reward": {
+      "pages": 1
+     }
+    },
+    {
+     "metric": "合成",
+     "threshold": 1,
+     "unit": "次/周",
+     "reward": {
+      "frags": 1
+     }
+    },
+    {
+     "metric": "突破",
+     "threshold": 1,
+     "unit": "次/周",
+     "reward": {
+      "pages": 1,
+      "frags": 1
+     }
+    }
+   ],
+   "source": "v0.3 §2.3；第4批脚本 A2 周礼（第2997–3021行）：5 个里程碑阈值与奖励逐字一致",
+   "v03_confirm": false
+  },
+  "weekly_caps": {
+   "value": {
+    "pages": 3,
+    "frags": 2,
+    "seeds": 8
+   },
+   "source": "v0.2 §2.3；模拟内每周合计上限为残页 2 / 碎片 2 / 种子 4（见 weekly_max_possible），封顶本身从未触及、未实测，须 v0.3 确认；任务书决定 + v0.3 §2.3：封顶残页 3 / 碎片 2 / 种子 8 已确认；封顶只是保险，实际每周最多发残页 2 / 碎片 2 / 种子 4（见 weekly_max_possible），从未触及。",
+   "v03_confirm": false
+  },
+  "enh_stone": {
+   "value": 0,
+   "source": "v0.2 §2.3（周礼不发强化石）；第4批脚本 A2 结算路径只发种子/残页/碎片，无强化石发放",
+   "v03_confirm": false
+  },
+  "settlement": {
+   "value": "每周第 7 天（day%7==0）结算本周",
+   "source": "v0.2 §2.3；第4批脚本：v38_a2 and (day % 7 == 0) 时结算本周（第3002行）",
+   "v03_confirm": false
+  },
+  "weekly_max_possible": {
+   "value": {
+    "seeds": 4,
+    "pages": 2,
+    "frags": 2
+   },
+   "source": "第4批脚本 A2 注释：合计每周残页 2、碎片 2、种子 4，均在周封顶内",
+   "v03_confirm": false
+  },
+  "evidence_week_totals": {
+   "value": {
+    "week_seeds_median_b4_a8_new": {
+     "light": 188.0,
+     "normal": 140.0,
+     "heavy": 96.0
+    },
+    "week_pages_median": {
+     "light": 94.0,
+     "normal": 70.0,
+     "heavy": 48.0
+    },
+    "week_frags_median": {
+     "light": 92.0,
+     "normal": 68.0,
+     "heavy": 48.0
+    }
+   },
+   "source": "第4批 arms.a8_new.results.<画像>.v38.week_seeds_median / week_pages_median / week_frags_median（全程累计中位，非每周值）",
+   "v03_confirm": false
+  }
+ },
+ "adventure_queue": {
+  "per_session_queue_max": {
+   "value": 2,
+   "source": "v0.2 §3；Louis 2026-11-29 定案：每次下线最多排 2 场；第4批脚本：排队增量 = min(2×sessions, …)（第1294行）。★ 第4批可实现口径，须 v0.3 校准；任务书决定 + v0.3 §3 / §9：A8 已定采纳，每次下线最多排 2 场，已确认。",
+   "v03_confirm": false
+  },
+  "daily_total_cap": {
+   "value": 4,
+   "source": "v0.2 §3；第4批脚本 a8_daily_cap 缺省 4.0：排队增量 = min(2×sessions, max(0, 4 − 当日在线场次))（第934、1294行）；第4批 switches a8_daily_cap=4.0。★ 第4批可实现口径，须 v0.3 校准；任务书决定 + v0.3 §3 / §9：A8 已定采纳，当天总场次（在线 + 排队）满 4 场就不能再排，已确认。",
+   "v03_confirm": false
+  },
+  "fee_prepaid_on_queue": {
+   "value": true,
+   "source": "v0.2 §3；第3批 notes / 第4批脚本：入场费排队时当场预扣，不递延到回归日（与 A5 火耗同款做法）。★ 须 v0.3 校准；任务书决定 + v0.3 §3：入场费排队时预扣，已确认。",
+   "v03_confirm": false
+  },
+  "evidence_b3": {
+   "value": {
+    "median_days_light": 330.0,
+    "median_bal_end_light": 446942088.52,
+    "runs_per_day_median_light": 4.0,
+    "a8_runs_median_light": 660.0,
+    "a8_fee_median_light": 57044400.0
+   },
+   "source": "第3批 summary.arms.a8.light.median_days / median_bal_end / runs_per_day_median / a8_runs_median / a8_fee_median",
+   "v03_confirm": false
+  },
+  "evidence_b4_regression": {
+   "value": {
+    "a8_new_vs_batch3_a8_shared_leaf_diffs": 0,
+    "a8_new_median_days": {
+     "light": 330.0,
+     "normal": 248.0,
+     "heavy": 174.0
+    }
+   },
+   "source": "第4批 summary.a8_new_vs_batch3_a8：逐字段递归比对，共享叶值差异 0 项（51 项差异均为第3批无此键的新增键）；第4批 summary.arms.a8_new.<画像>.median_days",
+   "v03_confirm": false
+  }
+ },
+ "secret": {
+  "open_band_1based_min": {
+   "value": 4,
+   "source": "v0.2 天地秘境；第5批 item1_zone_value.constants.ZONE_MIN_BAND=[0,0,1,2,3]（秘境最低段索引 3，即 1-based 4 段）；第6批 secret_first 臂 cfg：zone_choice=need_b02 + secret_combo=True，门槛 bb ≥ 3 即四段起。★ 秘境臂是否采纳由 v0.3 定，须 v0.3 校准；任务书决定 + v0.3 §9：天地秘境已定采纳，四段开，已确认。",
+   "v03_confirm": false
+  },
+  "daily_limit": {
+   "value": 1,
+   "source": "v0.2 天地秘境（每天 1 场）；模拟内秘境腿按每日限 1 场建模（选区逻辑“秘境限 1 场”），但“每天 1 场”作为规则条文本身须 v0.3 确认。★ 须 v0.3 校准；任务书决定 + v0.3：每天 1 场，已确认。",
+   "v03_confirm": false
+  },
+  "fee_mult": {
+   "value": 1.25,
+   "source": "v0.2 天地秘境；第1–6批各臂 cfg_extra.secret_fee_mult=1.25。★ 秘境臂是否采纳由 v0.3 定，须 v0.3 校准；任务书决定 + v0.3：入场费 ×1.25，已确认。",
+   "v03_confirm": false
+  },
+  "voluntary": {
+   "value": true,
+   "source": "v0.2 天地秘境（玩家自愿进）；模拟内 secret_voluntary 开关存在（第4批脚本），自愿进本身是设计规则、非数值，须 v0.3 确认。★ 须 v0.3 校准；任务书决定 + v0.3：玩家自愿进，已确认。",
+   "v03_confirm": false
+  },
+  "evidence_b6": {
+   "value": {
+    "median_days": {
+     "light": 329.0,
+     "normal": 247.0,
+     "heavy": 172.0
+    },
+    "median_bal_end": {
+     "light": 438328979.38,
+     "normal": 497065900.71,
+     "heavy": 645287305.92
+    },
+    "sale_income_share_direct": {
+     "light": 0.0374,
+     "normal": 0.0328,
+     "heavy": 0.0114
+    },
+    "zone_day_shares_light": {
+     "mountain": 0.0146,
+     "valley": 0.2771,
+     "ruins": 0.5282,
+     "cave": 0.0,
+     "secret": 0.18
+    },
+    "a8_runs_median_light": 658.0
+   },
+   "source": "第6批 summary.arms.secret_first.<画像>.median_days / median_bal_end / sale_income_share_direct / a8_runs_median；第6批 summary.secret_first_vs_baseline.<画像>.zone_day_shares",
+   "v03_confirm": false
+  }
+ },
+ "first_furnace": {
+  "duration_minutes": {
+   "value": 5,
+   "source": "v0.2 §6；第4批脚本 A7：新号第一炉炉时置 5/60 小时（第2348–2351行），first_furn5 开关缺省 True。★ 是否启用由 v0.3 定，须 v0.3 校准；任务书决定 + v0.3 §9：首炉 5 分钟已定启用，已确认。",
+   "v03_confirm": false
+  },
+  "once_per_account": {
+   "value": true,
+   "source": "v0.2 §6（只给一次）；第4批脚本 v38_first_furn_done 标志位，只对生涯第一炉生效。★ 是否启用由 v0.3 定，须 v0.3 校准；任务书决定 + v0.3 §6：每个账号只一次，已确认。",
+   "v03_confirm": false
+  },
+  "evidence_effect": {
+   "value": {
+    "median_days_delta_off_vs_on": {
+     "light": 0.0,
+     "normal": 0.0,
+     "heavy": 0.0
+    },
+    "first_furn5_applied_pct_on": 100.0,
+    "first_furn5_applied_pct_off": 0.0
+   },
+   "source": "第4批 summary.firstfurn_off_vs_on_delta.<画像>.median_days_delta / first_furn5_applied_pct_on|off（开/关周期差 0/0/0 天）",
+   "v03_confirm": false
+  },
+  "evidence_first7_light": {
+   "value": {
+    "day1": {
+     "major": "炼气",
+     "sub": 4.0,
+     "progress_in_major": 0.4252
+    },
+    "day3": {
+     "major": "筑基"
+    },
+    "day6": {
+     "major": "金丹"
+    }
+   },
+   "source": "第4批 summary.first7_light.on_first_furn5：轻度前 7 天——第 1 天炼气小层 4 进度 42.5%、第 3 天破筑基、第 6 天破金丹（开/关两臂逐日一致）",
+   "v03_confirm": false
+  }
+ },
+ "acceptance": {
+  "completion_pct": {
+   "value": 100.0,
+   "source": "第1–6批各臂 completion_pct 均为 100.0（第3批 summary.arms.<臂>.<画像>.completion_pct；第4批 summary.arms.return_flow 等同）",
+   "v03_confirm": false
+  },
+  "bankrupt_pct": {
+   "value": 0.0,
+   "source": "第1–6批各臂 bankrupt_pct 均为 0.0（同上）",
+   "v03_confirm": false
+  },
+  "light_days_band": {
+   "value": [
+    270,
+    365
+   ],
+   "source": "第3/4/5/6批 summary.light_band_days = [270, 365]",
+   "v03_confirm": false
+  },
+  "normal_days_min": {
+   "value": 180,
+   "source": "v0.3 §7 验收线：普通 ≥180 天，已确认；与长期运营总纲周期候选目标（普通 180–270 天）一致。实测正式基线普通 248 天 ≥180（见 baseline）。",
+   "v03_confirm": false
+  },
+  "heavy_days_min": {
+   "value": 150,
+   "source": "v0.3 §7 验收线：重度 ≥150 天，已确认；与长期运营总纲周期候选目标（重度 150–180 天）一致。实测正式基线重度 174 天 ≥150（见 baseline）。",
+   "v03_confirm": false
+  },
+  "direct_sale_share_max": {
+   "value": 0.08,
+   "source": "B-04 已签 8%（2026-11-28 23:43 签字）；第2批 notes 与第4批 summary.direct_sale_cap_pct=8.0。实测各 V3.8 臂直接卖草占比均 ≤8%（第2批新基线 4.54%/2.73%/0.96%，第6批秘境臂 3.74%/3.28%/1.14%）",
+   "v03_confirm": false
+  },
+  "zone_value_spread_max": {
+   "value": 0.15,
+   "source": "v0.3 §7 第 6 批段落：'一家独大'指标不再作验收线，改用结构指标——同一段五区每场总价值的最大最小差 ≤15%（第 5 批拆解表已满足）。阈值已确认。",
+   "v03_confirm": false
+  },
+  "zone_value_spread_definition": {
+   "value": "(max-min)/max",
+   "source": "v0.3 §7 第 6 批段落 + 任务书：定义 = (最大 − 最小) ÷ 最大，用 value_per_run，只计该段已开放的区。已确认；五区全算的对照数见 zone_value_check_bands 备注。",
+   "v03_confirm": false
+  },
+  "zone_value_check_bands": {
+   "value": [
+    {
+     "band_no_1based": 1,
+     "band_index": 0,
+     "typical_major": 1,
+     "typical_sub": 5,
+     "zones_value_per_run": {
+      "山脉": 2110.0,
+      "灵谷": 1846.0,
+      "遗迹": 2810.0,
+      "仙人洞府": 2480.0,
+      "天地秘境": 2822.5
+     },
+     "zones_net_per_run": {
+      "山脉": 2070.0,
+      "灵谷": 1806.0,
+      "遗迹": 2770.0,
+      "仙人洞府": 2440.0,
+      "天地秘境": 2772.5
+     },
+     "value_per_run": {
+      "max": 2822.5,
+      "min": 1846.0,
+      "spread_vs_max_pct": 34.6,
+      "spread_vs_mean_pct": 40.46,
+      "pass_le_15pct": false
+     },
+     "net_per_run": {
+      "max": 2772.5,
+      "min": 1806.0,
+      "spread_vs_max_pct": 34.86,
+      "spread_vs_mean_pct": 40.75,
+      "pass_le_15pct": false
+     }
+    },
+    {
+     "band_no_1based": 2,
+     "band_index": 1,
+     "typical_major": 4,
+     "typical_sub": 5,
+     "zones_value_per_run": {
+      "山脉": 4420.0,
+      "灵谷": 4504.0,
+      "遗迹": 5120.0,
+      "仙人洞府": 4880.0,
+      "天地秘境": 5747.5
+     },
+     "zones_net_per_run": {
+      "山脉": 4260.0,
+      "灵谷": 4344.0,
+      "遗迹": 4960.0,
+      "仙人洞府": 4720.0,
+      "天地秘境": 5547.5
+     },
+     "value_per_run": {
+      "max": 5747.5,
+      "min": 4420.0,
+      "spread_vs_max_pct": 23.1,
+      "spread_vs_mean_pct": 26.9,
+      "pass_le_15pct": false
+     },
+     "net_per_run": {
+      "max": 5547.5,
+      "min": 4260.0,
+      "spread_vs_max_pct": 23.21,
+      "spread_vs_mean_pct": 27.01,
+      "pass_le_15pct": false
+     }
+    },
+    {
+     "band_no_1based": 3,
+     "band_index": 2,
+     "typical_major": 7,
+     "typical_sub": 5,
+     "zones_value_per_run": {
+      "山脉": 12120.0,
+      "灵谷": 13040.0,
+      "遗迹": 12710.0,
+      "仙人洞府": 12800.0,
+      "天地秘境": 15097.5
+     },
+     "zones_net_per_run": {
+      "山脉": 10920.0,
+      "灵谷": 11840.0,
+      "遗迹": 11510.0,
+      "仙人洞府": 11600.0,
+      "天地秘境": 13597.5
+     },
+     "value_per_run": {
+      "max": 15097.5,
+      "min": 12120.0,
+      "spread_vs_max_pct": 19.72,
+      "spread_vs_mean_pct": 22.64,
+      "pass_le_15pct": false
+     },
+     "net_per_run": {
+      "max": 13597.5,
+      "min": 10920.0,
+      "spread_vs_max_pct": 19.69,
+      "spread_vs_mean_pct": 22.51,
+      "pass_le_15pct": false
+     }
+    },
+    {
+     "band_no_1based": 4,
+     "band_index": 3,
+     "typical_major": 10,
+     "typical_sub": 5,
+     "zones_value_per_run": {
+      "山脉": 38685.0,
+      "灵谷": 40205.0,
+      "遗迹": 38120.0,
+      "仙人洞府": 39560.0,
+      "天地秘境": 44535.0
+     },
+     "zones_net_per_run": {
+      "山脉": 33885.0,
+      "灵谷": 35405.0,
+      "遗迹": 33320.0,
+      "仙人洞府": 34760.0,
+      "天地秘境": 38535.0
+     },
+     "value_per_run": {
+      "max": 44535.0,
+      "min": 38120.0,
+      "spread_vs_max_pct": 14.4,
+      "spread_vs_mean_pct": 15.95,
+      "pass_le_15pct": true
+     },
+     "net_per_run": {
+      "max": 38535.0,
+      "min": 33320.0,
+      "spread_vs_max_pct": 13.53,
+      "spread_vs_mean_pct": 14.82,
+      "pass_le_15pct": true
+     }
+    },
+    {
+     "band_no_1based": 5,
+     "band_index": 4,
+     "typical_major": 13,
+     "typical_sub": 5,
+     "zones_value_per_run": {
+      "山脉": 142810.0,
+      "灵谷": 142270.0,
+      "遗迹": 136220.0,
+      "仙人洞府": 143360.0,
+      "天地秘境": 154472.5
+     },
+     "zones_net_per_run": {
+      "山脉": 122810.0,
+      "灵谷": 122270.0,
+      "遗迹": 116220.0,
+      "仙人洞府": 123360.0,
+      "天地秘境": 129472.5
+     },
+     "value_per_run": {
+      "max": 154472.5,
+      "min": 136220.0,
+      "spread_vs_max_pct": 11.82,
+      "spread_vs_mean_pct": 12.69,
+      "pass_le_15pct": true
+     },
+     "net_per_run": {
+      "max": 129472.5,
+      "min": 116220.0,
+      "spread_vs_max_pct": 10.24,
+      "spread_vs_mean_pct": 10.79,
+      "pass_le_15pct": true
+     }
+    },
+    {
+     "band_no_1based": 6,
+     "band_index": 5,
+     "typical_major": 16,
+     "typical_sub": 5,
+     "zones_value_per_run": {
+      "山脉": 541810.0,
+      "灵谷": 526270.0,
+      "遗迹": 509720.0,
+      "仙人洞府": 539360.0,
+      "天地秘境": 566972.5
+     },
+     "zones_net_per_run": {
+      "山脉": 461810.0,
+      "灵谷": 446270.0,
+      "遗迹": 429720.0,
+      "仙人洞府": 459360.0,
+      "天地秘境": 466972.5
+     },
+     "value_per_run": {
+      "max": 566972.5,
+      "min": 509720.0,
+      "spread_vs_max_pct": 10.1,
+      "spread_vs_mean_pct": 10.66,
+      "pass_le_15pct": true
+     },
+     "net_per_run": {
+      "max": 466972.5,
+      "min": 429720.0,
+      "spread_vs_max_pct": 7.98,
+      "spread_vs_mean_pct": 8.23,
+      "pass_le_15pct": true
+     }
+    },
+    {
+     "band_no_1based": 7,
+     "band_index": 6,
+     "typical_major": 19,
+     "typical_sub": 5,
+     "zones_value_per_run": {
+      "山脉": 2171410.0,
+      "灵谷": 2115070.0,
+      "遗迹": 2042120.0,
+      "仙人洞府": 2161760.0,
+      "天地秘境": 2276972.5
+     },
+     "zones_net_per_run": {
+      "山脉": 1851410.0,
+      "灵谷": 1795070.0,
+      "遗迹": 1722120.0,
+      "仙人洞府": 1841760.0,
+      "天地秘境": 1876972.5
+     },
+     "value_per_run": {
+      "max": 2276972.5,
+      "min": 2042120.0,
+      "spread_vs_max_pct": 10.31,
+      "spread_vs_mean_pct": 10.91,
+      "pass_le_15pct": true
+     },
+     "net_per_run": {
+      "max": 1876972.5,
+      "min": 1722120.0,
+      "spread_vs_max_pct": 8.25,
+      "spread_vs_mean_pct": 8.52,
+      "pass_le_15pct": true
+     }
+    }
+   ],
+   "source": "第 5 批结果 JSON 顶层键 item1_zone_value.rows[]（第 6 批逐字一致）：每段 zones[] 的 value_per_run / net_per_run 现算最大最小差；主定义 (max-min)/max，对照 (max-min)/mean。本字段为五区全算的对照数，保留作备注——v0.3 §7 验收线定的是只计已开放区口径（见 zone_value_check_unlocked_only / zone_value_check_verdict）。段编号 = band_no_1based 1–7（脚本 band 索引 0–6）。",
+   "v03_confirm": false
+  },
+  "zone_value_check_verdict": {
+   "value": {
+    "primary_definition": "(max-min)/max on value_per_run, unlocked zones only",
+    "overall_pass": true,
+    "pass_bands": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "fail_bands": [],
+    "unlocked_only_spread_vs_max_pct": [
+     12.51,
+     13.67,
+     7.06,
+     14.4,
+     11.82,
+     10.1,
+     10.31
+    ],
+    "note": "只计已开放区口径下 7 段全部通过（12.51%/13.67%/7.06%/14.40%/11.82%/10.10%/10.31%），整条线通过。对照：五区全算口径下段 1–3 不通过（34.60%/23.10%/19.72%），段 4–7 通过（14.40%/11.82%/10.10%/10.31%）；v0.3 §7 定的是只计已开放区口径。(max-min)/mean 对照口径下段 4 为 15.95%，不通过，仅作备注。"
+   },
+   "source": "由 zone_value_check_unlocked_only 现算；第 5 批结果 JSON 顶层键 item1_zone_value.rows[] 亲自重算验证（第 6 批逐字一致）；定义与阈值见 v0.3 §7 第 6 批段落。",
+   "v03_confirm": false
+  },
+  "zone_value_check_unlocked_only": {
+   "value": [
+    {
+     "band_no_1based": 1,
+     "unlocked_zones": [
+      "山脉",
+      "灵谷"
+     ],
+     "value_per_run": {
+      "max": 2110.0,
+      "min": 1846.0,
+      "spread_vs_max_pct": 12.51,
+      "spread_vs_mean_pct": 13.35,
+      "pass_le_15pct": true
+     }
+    },
+    {
+     "band_no_1based": 2,
+     "unlocked_zones": [
+      "山脉",
+      "灵谷",
+      "遗迹"
+     ],
+     "value_per_run": {
+      "max": 5120.0,
+      "min": 4420.0,
+      "spread_vs_max_pct": 13.67,
+      "spread_vs_mean_pct": 14.95,
+      "pass_le_15pct": true
+     }
+    },
+    {
+     "band_no_1based": 3,
+     "unlocked_zones": [
+      "山脉",
+      "灵谷",
+      "遗迹",
+      "仙人洞府"
+     ],
+     "value_per_run": {
+      "max": 13040.0,
+      "min": 12120.0,
+      "spread_vs_max_pct": 7.06,
+      "spread_vs_mean_pct": 7.26,
+      "pass_le_15pct": true
+     }
+    },
+    {
+     "band_no_1based": 4,
+     "unlocked_zones": [
+      "山脉",
+      "灵谷",
+      "遗迹",
+      "仙人洞府",
+      "天地秘境"
+     ],
+     "value_per_run": {
+      "max": 44535.0,
+      "min": 38120.0,
+      "spread_vs_max_pct": 14.4,
+      "spread_vs_mean_pct": 15.95,
+      "pass_le_15pct": true
+     }
+    },
+    {
+     "band_no_1based": 5,
+     "unlocked_zones": [
+      "山脉",
+      "灵谷",
+      "遗迹",
+      "仙人洞府",
+      "天地秘境"
+     ],
+     "value_per_run": {
+      "max": 154472.5,
+      "min": 136220.0,
+      "spread_vs_max_pct": 11.82,
+      "spread_vs_mean_pct": 12.69,
+      "pass_le_15pct": true
+     }
+    },
+    {
+     "band_no_1based": 6,
+     "unlocked_zones": [
+      "山脉",
+      "灵谷",
+      "遗迹",
+      "仙人洞府",
+      "天地秘境"
+     ],
+     "value_per_run": {
+      "max": 566972.5,
+      "min": 509720.0,
+      "spread_vs_max_pct": 10.1,
+      "spread_vs_mean_pct": 10.66,
+      "pass_le_15pct": true
+     }
+    },
+    {
+     "band_no_1based": 7,
+     "unlocked_zones": [
+      "山脉",
+      "灵谷",
+      "遗迹",
+      "仙人洞府",
+      "天地秘境"
+     ],
+     "value_per_run": {
+      "max": 2276972.5,
+      "min": 2042120.0,
+      "spread_vs_max_pct": 10.31,
+      "spread_vs_mean_pct": 10.91,
+      "pass_le_15pct": true
+     }
+    }
+   ],
+   "source": "亲自重算验证（第 5 批 item1_zone_value.rows[]，第 6 批逐字一致）：按 constants.ZONE_MIN_BAND=[0,0,1,2,3]（山脉/灵谷 0 段起、遗迹 1 段起、仙人洞府 2 段起、天地秘境 3 段起，0-based 段索引）只计各段已解锁区；主定义 (max-min)/max 下 7 段 12.51%/13.67%/7.06%/14.40%/11.82%/10.10%/10.31% 全部通过。v0.3 §7 定此口径为验收线。",
+   "v03_confirm": false
+  }
+ },
+ "baseline": {
+  "v38_j_adopted": {
+   "value": true,
+   "reason": "V38-J 采纳：任务书决定 + v0.3 §9 已定采纳。第 3 批 V38-J 臂已实测 352/248/174 天（见 repro_anchors）；正式基线 = V38-J + A8，330/248/174 天（v0.3 §7）。",
+   "v03_confirm": false,
+   "source": "v0.3 §9（V38-J 已定采纳）、v0.3 §7（正式基线 V38-J 352/248/174，V38-J + A8 330/248/174）；第 3 批 summary.arms.v38_j / a8。"
+  },
+  "median_days": {
+   "value": {
+    "light": 330.0,
+    "normal": 248.0,
+    "heavy": 174.0
+   },
+   "source": "V38-J + A8：第3批 summary.arms.a8.<画像>.median_days；第4批 summary.arms.a8_new、第5批 a8_new_regression、第6批 a8_new_regression 逐数一致（330/248/174）；v0.3 §7：正式基线 V38-J 352/248/174，V38-J + A8 330/248/174。",
+   "v03_confirm": false
+  },
+  "script_md5": {
+   "value": {
+    "v3.6.2": "e91b9b9a7e6120abb5bdcab45ace9ac1",
+    "v3.7.3": "2d0c063505cc327bdcc85be800c1ae5f",
+    "fuhe": "d17ce31eb43a68887c98ccc47e4b1dda",
+    "v3.8": "07642c9dc870e0abd28336c78ebbd02a",
+    "batch1": "49736b4f282bf9321dc763e78aee4d80",
+    "batch2": "be23507480e113905e7851c710336879",
+    "batch3": "2190ecfdc80e515561af7c873d73180f",
+    "batch4": "cdae0eb13d82542111d4877f0c010a78",
+    "batch5_final": "c294b5d9171aceea09ca22a66b0ff6af",
+    "batch5_run_script": "3fae410bb70f12ef1b78f87d3a0859ba",
+    "batch6": "df0017241b796020689c821bf2f98049"
+   },
+   "source": "第6批结果 JSON lineage_md5（含全部）；第5批结果 JSON lineage_md5.v3.8_scan_b5_script=3fae410bb70f12ef1b78f87d3a0859ba（跑数用脚本），磁盘现存第5批脚本文件 md5=c294b5d9171aceea09ca22a66b0ff6af（定稿）；其余各批脚本文件 md5 已逐个验算与 lineage 一致",
+   "v03_confirm": false
+  },
+  "repro_anchors": {
+   "value": {
+    "control": {
+     "light": 605.5,
+     "normal": 428.0,
+     "heavy": 306.0
+    },
+    "combo": {
+     "light": 419.0,
+     "normal": 231.0,
+     "heavy": 162.0
+    },
+    "v38_j_b3": {
+     "light": 352.0,
+     "normal": 248.0,
+     "heavy": 174.0
+    },
+    "a8_b3_b4_b5_b6": {
+     "light": 330.0,
+     "normal": 248.0,
+     "heavy": 174.0
+    },
+    "need_b02_b5": {
+     "light": 330.0,
+     "normal": 247.0,
+     "heavy": 172.0
+    },
+    "secret_first_b6": {
+     "light": 329.0,
+     "normal": 247.0,
+     "heavy": 172.0
+    }
+   },
+   "source": "第3批 summary.control_repro / combo_regression / summary.arms.v38_j|a8；第4批 summary.arms.a8_new；第5批 summary.arms.zone_need_b02 与 a8_new_regression；第6批 summary.arms.secret_first 与 a8_new_regression",
+   "v03_confirm": false
+  }
+ },
+ "stone_accel": {
+  "enabled_from": {
+   "value": "筑基（大境下标 ≥1）",
+   "source": "Claude 第 240 条定稿（B4 = FINAL7）；第 39 批 B4 模拟口径：第 39 批主脚本 45d9933c9b016c74922495cd33b76dbf（7520 行），cfg_extra.acc_c_furn=20.0 / acc_c_field=10.0 / acc_cap_furn_h=2.0 / acc_cap_field_h=4.0；模拟另要求在线日且第 2 天起（首日不可用）；筑基到达日中位 3 天（第 37 批第二部分 K1），故首日限制不构成额外约束。",
+   "v03_confirm": false
+  },
+  "furnace_daily_cap_hours": {
+   "value": 2,
+   "source": "Claude 第 240 条定稿（B4 = FINAL7）；第 39 批 B4 模拟口径：第 39 批主脚本 45d9933c9b016c74922495cd33b76dbf（7520 行），cfg_extra.acc_c_furn=20.0 / acc_c_field=10.0 / acc_cap_furn_h=2.0 / acc_cap_field_h=4.0；B1/B4 炉上限 2 小时/天（B2 为 1 小时，B3 为 0 小时）。B4 全过，周期 329/244/173，比 B0 快 2.08/2.79/1.70%。",
+   "v03_confirm": false
+  },
+  "furnace_price_per_hour": {
+   "value": "20 × 每杀灵石[当前段]",
+   "source": "Claude 第 240 条定稿（B4 = FINAL7）；第 39 批 B4 模拟口径：第 39 批主脚本 45d9933c9b016c74922495cd33b76dbf（7520 行），cfg_extra.acc_c_furn=20.0 / acc_c_field=10.0 / acc_cap_furn_h=2.0 / acc_cap_field_h=4.0；每缩短 1 小时丹炉时间的价格。B4 炉价翻倍只比 B1（炉价 c=10）慢 1.5/0/0 天，价格不是决定性约束，但 B4 在过线组里消耗灵石最多（轻度加速花费占终局余额 80.1%）。",
+   "v03_confirm": false
+  },
+  "field_daily_cap_hours": {
+   "value": 4,
+   "source": "Claude 第 240 条定稿（B4 = FINAL7）；第 39 批 B4 模拟口径：第 39 批主脚本 45d9933c9b016c74922495cd33b76dbf（7520 行），cfg_extra.acc_c_furn=20.0 / acc_c_field=10.0 / acc_cap_furn_h=2.0 / acc_cap_field_h=4.0；B1/B4 田上限 4 小时/天（B2 为 5 小时，B3 为 6 小时）。B4 全过，周期 329/244/173。",
+   "v03_confirm": false
+  },
+  "field_price_per_hour": {
+   "value": "10 × 每杀灵石[当前段]",
+   "source": "Claude 第 240 条定稿（B4 = FINAL7）；第 39 批 B4 模拟口径：第 39 批主脚本 45d9933c9b016c74922495cd33b76dbf（7520 行），cfg_extra.acc_c_furn=20.0 / acc_c_field=10.0 / acc_cap_furn_h=2.0 / acc_cap_field_h=4.0；每缩短 1 小时灵田生长时间的价格。",
+   "v03_confirm": false
+  },
+  "max_shorten_fraction_per_cycle": {
+   "value": 0.5,
+   "source": "Claude 第 240 条定稿（B4 = FINAL7）；第 39 批 B4 模拟口径：第 39 批主脚本 45d9933c9b016c74922495cd33b76dbf（7520 行），cfg_extra.acc_c_furn=20.0 / acc_c_field=10.0 / acc_cap_furn_h=2.0 / acc_cap_field_h=4.0；每一炉、每块地每个周期最多缩短总时长 50%。第 38 批 A1–A4 与第 39 批 B1–B4 均按此口径跑出。",
+   "v03_confirm": false
+  },
+  "caps_separate": {
+   "value": true,
+   "source": "Claude 第 240 条定稿（B4 = FINAL7）；第 39 批 B4 模拟口径：第 39 批主脚本 45d9933c9b016c74922495cd33b76dbf（7520 行），cfg_extra.acc_c_furn=20.0 / acc_c_field=10.0 / acc_cap_furn_h=2.0 / acc_cap_field_h=4.0；丹炉额度与灵田额度分开算，不能互相挪用。第 39 批 B1–B4 即按分项上限跑出（合计上限 6 小时是分项之和，不再另设共用池）。",
+   "v03_confirm": false
+  },
+  "sim_only_note": {
+   "value": "“余额 ≥ 当天用满上限花费 ×10 时才用”只是模拟里假想玩家的习惯，不进配置。",
+   "source": "Claude 第 240 条命令第 94 条第 2 项明确：该习惯不写进配置。此处只作备查记录，不作为游戏规则。",
+   "v03_confirm": false
+  }
+ }
+}

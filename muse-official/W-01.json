@@ -1,0 +1,471 @@
+{
+  "_meta": {
+    "name": "W-01 修炼与突破配置（从 Muse 模拟脚本抽取）",
+    "status": "Muse 已确认（2026-11-28）：逐项核对脚本 md5 49736b4f…，全部一致，未改动数值",
+    "source_script": "02_一脉仙途_模拟_V3.8_补充.py",
+    "source_md5": "49736b4f282bf9321dc763e78aee4d80",
+    "baseline_arm": "复核稿组合臂 / V38 新基线（cfg: tuna_mult=1.5, need_scale=0.8，见第 3737 行）",
+    "generated": "2026-11-28",
+    "integration": "本地结构化字段逐项取自本文件公式、已核对 MD5 的 Muse 脚本第 344–345 行（灵气）、Keven 定案（突破丹只用于大境）、现有 API 心跳宽限。保留原始说明。",
+    "final6_2026_12_01": "第 91 条甲 3（FINAL6 定稿）：realm_gates 加服丹成功率/失败扣修为 5%/连败保底 10 次/坊市品质价倍率/自炼品质分布字段；新增 realm_pills_nongate 与 newbie_gift；pill_names_pending 改为已入库。买哪一品的规则只属模拟，不进正式配置。",
+    "final8_2026_12_02": "第 105 条（FINAL8 定稿）：W-01 新增 skill_qi 一节；newbie_gift 加 5 颗下品回灵丹。W2（k=2）定为 FINAL8，周期 332/248/175 天；与灵气有关的对照以 W1（331/246/174 天）为准。"
+  },
+  "realms": {
+    "names": [
+      "炼气",
+      "筑基",
+      "金丹",
+      "元婴",
+      "化神",
+      "炼虚",
+      "合体",
+      "大乘",
+      "渡劫",
+      "真仙",
+      "玄仙",
+      "金仙",
+      "太乙金仙",
+      "大罗金仙",
+      "神人",
+      "天神",
+      "神王",
+      "神皇",
+      "神帝",
+      "真灵",
+      "道祖"
+    ],
+    "days": [
+      2,
+      3,
+      5,
+      6,
+      14,
+      15,
+      20,
+      18,
+      22,
+      18,
+      18,
+      19,
+      20,
+      21,
+      21,
+      22,
+      23,
+      23,
+      24,
+      25,
+      26
+    ],
+    "days_source": "第 241 行 DAYS",
+    "requirement_base": {
+      "formula": "R(m) = 12000 × 4.5^m",
+      "source": "第 242 行",
+      "start": 12000,
+      "multiplier": 4.5
+    },
+    "layers_per_realm": 10,
+    "layer_threshold": "第 n 小层门槛 = n × R_eff(m) / 10（第 2397 行）",
+    "band_of_realm": [
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      4,
+      4,
+      4,
+      5,
+      5,
+      5,
+      6,
+      6,
+      6
+    ]
+  },
+  "tuna": {
+    "rate_formula": "RATE(m) = 0.6 × R(m) / DAYS(m) / (7×3600)，R 用原始值（第 243 行）",
+    "gentle_b": {
+      "tuna_mult": 1.5,
+      "need_scale": 0.8,
+      "source": "第 3737 行；第 883–884 行：RATE_EFF = RATE × tuna_mult，R_EFF = R × need_scale，两个系数分开乘"
+    },
+    "offline": {
+      "mult": 0.5,
+      "cap_hours": 8,
+      "source": "第 874–875 行"
+    },
+    "rate": {
+      "share": 0.6,
+      "calibration_hours": 7
+    },
+    "session_grace_ms": 30000
+  },
+  "spirit_vein": {
+    "upgrade_fee": {
+      "formula": "升级费 = 1000 × 3^(Lv−1)，Lv 为当前等级（1→2 级起）",
+      "base": 3.0,
+      "per_level": [
+        1000,
+        3000,
+        9000,
+        27000,
+        81000,
+        243000,
+        729000,
+        2187000,
+        6561000
+      ],
+      "total_1_to_10": 9841000,
+      "old_base_2_total": 511000,
+      "source": "第 31 批脚本行 513（费用注释）、1324（qi_cost_base）、4298–4312（升级逻辑：qi_max_lv 行 4299、费用行 4310）"
+    },
+    "level_cap": {
+      "formula": "min(10, 大境+2)",
+      "realm_index": "大境 0 起始（0..20，与 realms.names 下标一致；第 31 批脚本行 1326）",
+      "source": "第 31 批脚本行 4299（qi_max_lv = np.minimum(10, mm+2)）"
+    },
+    "tuna_mult": {
+      "formula": "g = 1 + 0.04 × (灵脉等级 − 1)",
+      "applies_to": [
+        "基础吐纳",
+        "丹药折合吐纳小时",
+        "机缘顿悟"
+      ],
+      "source": "第 31 批脚本行 3869–3885（三处增益点：基础吐纳行 3871、丹药行 3873、机缘顿悟 4h 当量行 3884）；第 28 批 L2"
+    },
+    "normalization": {
+      "formula": "RATE_EFF'[m] = RATE_EFF[m] ÷ (1 + 0.04 × (Lcap(m) − 1))，Lcap(m) = min(10, 大境(m)+2)，m 为 0 起始大境（0..20）",
+      "source": "第 31 批脚本行 1325–1329；第 28 批 L2"
+    },
+    "source": "第 28 批 L2、第 30/31 批 Q1；第 31 批脚本 md5 6fdcc998302c0f6aa1c5cecb35e16ec3；FINAL4（DD1）定稿：S2 [1,1,1,0.6,0.3,0.15,0.1] + Q1 底数 3.0；2026-12-01 第 31 批收尾写入（Claude 第 24 条命令：不新建灵脉配置文件，灵脉规则正式位置 = w01.spirit_vein；w04 spirit_vein_tuna_L2 已改为一行引用，不再重复记录）"
+  },
+  "realm_gates": {
+    "gates": [
+      {
+        "target_major_index": 3,
+        "target_realm": "元婴",
+        "band": 1,
+        "market_price": 40000,
+        "craft_cost": 3500
+      },
+      {
+        "target_major_index": 6,
+        "target_realm": "合体",
+        "band": 2,
+        "market_price": 150000,
+        "craft_cost": 14000
+      },
+      {
+        "target_major_index": 9,
+        "target_realm": "真仙",
+        "band": 3,
+        "market_price": 600000,
+        "craft_cost": 52500
+      },
+      {
+        "target_major_index": 12,
+        "target_realm": "太乙金仙",
+        "band": 4,
+        "market_price": 2500000,
+        "craft_cost": 210000
+      },
+      {
+        "target_major_index": 15,
+        "target_realm": "天神",
+        "band": 5,
+        "market_price": 10000000,
+        "craft_cost": 840000
+      },
+      {
+        "target_major_index": 18,
+        "target_realm": "神帝",
+        "band": 6,
+        "market_price": 40000000,
+        "craft_cost": 3500000
+      }
+    ],
+    "trigger": "进入目标大境的那一次突破（读法 A）：玩家在 target−1 大境第 9 小境时触发（即 2→3、5→6、8→9、11→12、14→15、17→18 六次大境突破）；筑基丹由新手链必给、不卡（不设段门）",
+    "trigger_source": "第 34 批脚本行 4001–4006（补丁 P1：np.isin(mm + 1, B34_GATE_MAJORS)；B 版误用 np.isin(mm, …) 已作废）",
+    "no_qi_gate": "段门无灵气门槛、不耗灵气；段门尝试不碰全局 streak/fails、不消耗原突破丹库存；段门有独立保底计数器（按玩家、按段门计）",
+    "attempts_per_day": 1,
+    "paths_in_order": {
+      "own_recipe": {
+        "have_probability": "min(0.6, 0.1 + 0.1 × 到达天数/30)，到达段门当天抽一次，之后不变",
+        "furnace_per_day": 1,
+        "success_rate": 0.3,
+        "material": "70 株新段普通灵草，成败都扣；成本 = 70 × SALE_P[新段]（灵草 sell_price），按段：3500/14000/52500/210000/840000/3500000 灵石",
+        "on_success": "服丹突破，成功率按品质（下 50%/中 65%/上 80%/极 95%，可叠辅助丹，封顶 98%）",
+        "source": "第 34 批脚本行 1363（成本）、4018–4022（抽丹方）、4031–4044（炼丹，成功率 0.30 在行 4041）"
+      },
+      "market_purchase": {
+        "system_market_price": "500 × P_KILL[新段]，按段：40000/150000/600000/2500000/10000000/40000000 灵石",
+        "stock_probability_per_day": 0.5,
+        "buy_condition": "有货且余额 ≥ 价格 + 1 场入场费储备（当前段位 1 场费用）；价格按品质：市场价 ×0.6 / ×1 / ×1.8（下/中/上），极品不卖；服丹按品质成功率判定",
+        "player_listing_price_range": "[1×, 2×] 系统市场价（不低于市场价、不高于 2 倍市场价，防炒价卡死后来玩家；由第 34 批 GG2 压力测试得出，写进坊市规则）",
+        "source": "第 34 批脚本行 1362（价格）、4045–4065（购买：有货行 4050、价格行 4052、入场费储备行 4053、购买条件行 4054）；挂售价区间见第 34 批 Claude 回复（第 40 条）"
+      },
+      "hard_rush": {
+        "success_rate": 0.05,
+        "on_fail": "扣进入前大境修为 10%（0.10 × R_EFF[进入前大境]，扣后修为不低于本层起点）；第 10 次连续失败必成（按玩家、按段门计）",
+        "source": "第 34 批脚本行 4066–4087（成功率行 4072、保底行 4073、失败扣修为行 4083、起点下限行 4084–4085）"
+      }
+    },
+    "guardian": {
+      "status": "上线可选，不进单人模拟基线（社交功能）",
+      "effect": "硬冲成功率 +1%/位，最多 5 位（5% → 10%）",
+      "source": "第 34 批脚本行 4072（0.05 + 0.01 × hufa_n）；第 34 批 Claude 回复（第 40 条）：护法卡关缩短量中位 0，影响很小，可当锦上添花上线"
+    },
+    "pill_names_pending": "已入库（2026-12-01，第 91 条甲 3：recipes.json 新建 realm_pills 表，20 张专属丹方 / 20 种专属丹药；段门 6 种：结婴丹、合道丹、飞升丹、太乙仙丹、天元神丹、无极造化丹；其余 14 种为非段门/新手礼包。旧原型名作废；混元丹仍为现有 PILL-051，不在新名单内）",
+    "source": "第 34 批 GG1（基础方案，Claude 第 40 条）；第 35 批 HH0 复现全过、定为 FINAL5：周期 335.5/250/176 天；第 34 批脚本 md5 38bd9083305b22b2ae5a0e327827a33f；第 35 批脚本 md5 db03d9cde00a75fc373bccf985ed95a9；第 35 批结果 JSON md5 76fafd5527a97c33c2530f4dd23b28bf；2026-12-01 第 35 批写入",
+    "pill_success_rate_by_grade": {
+      "下品": 0.5,
+      "中品": 0.65,
+      "上品": 0.8,
+      "极品": 0.95
+    },
+    "pill_success_assist": "可加辅助丹（6 种通用突破丹）每颗 +10%，最多 3 颗，成功率封顶 98%；服丹成败都消耗专属丹与辅助丹，辅助丹按 BP_ORDER 顺序扣",
+    "pill_fail_cultivation_deduct": 0.05,
+    "pill_fail_note": "服丹失败扣进入前大境修为 5%（0.05 × R_EFF[进入前大境]，扣后修为不低于本层起点）；每天仍只尝试 1 次，顺序自炼 → 购买 → 硬冲；已有专属丹的先服丹，不再买新",
+    "pity": "同一段门连续失败第 10 次必成（服丹失败、硬冲失败都计；按玩家、按段门计）",
+    "market_price_mult_by_grade": {
+      "下品": 0.6,
+      "中品": 1.0,
+      "上品": 1.8,
+      "极品": "不卖"
+    },
+    "self_craft_grade_distribution": {
+      "下品": 0.4,
+      "中品": 0.35,
+      "上品": 0.2,
+      "极品": 0.05
+    }
+  },
+  "realm_pills_nongate": {
+    "target_majors": [
+      2,
+      4,
+      5,
+      7,
+      8,
+      10,
+      11,
+      13,
+      14,
+      16,
+      17,
+      19,
+      20
+    ],
+    "target_realms": [
+      "金丹",
+      "化神",
+      "炼虚",
+      "大乘",
+      "渡劫",
+      "玄仙",
+      "金仙",
+      "大罗金仙",
+      "神人",
+      "神王",
+      "神皇",
+      "真灵",
+      "道祖"
+    ],
+    "bonus_by_grade": {
+      "下品": 0.1,
+      "中品": 0.2,
+      "上品": 0.3,
+      "极品": 0.45
+    },
+    "bonus_note": "每次突破最多服 1 颗专属丹，仅可用于对应大境；与通用突破丹（辅助丹，每颗 +10%，最多 3 颗）可叠加，成功率封顶 98%；失败规则不变（扣修为，大境 15% / 小境 10%，不低于本层起点）",
+    "market_price_base": "100 × 每杀灵石[段]，按段：2000/8000/30000/120000/500000/2000000/8000000 灵石（段 0–6）",
+    "market_price_mult_by_grade": {
+      "下品": 0.6,
+      "中品": 1.0,
+      "上品": 1.8,
+      "极品": "不卖"
+    },
+    "market_stock_probability_per_day": 0.5,
+    "self_craft": {
+      "material": "30 株本段普通灵草，成败都扣；成本 = 30 × SALE_P[段]，按段：1500/6000/22500/90000/360000/1500000/6000000 灵石",
+      "furnace_per_day": 1,
+      "success_rate": 0.5
+    },
+    "self_craft_grade_distribution": {
+      "下品": 0.4,
+      "中品": 0.35,
+      "上品": 0.2,
+      "极品": 0.05
+    },
+    "recipe_have_probability": "min(0.6, 0.1 + 0.1 × 到达天数/30)，到达上一大境第 9 小境时抽一次，之后不变（与段门相同）",
+    "source": "第 37 批第二部分脚本（K1，md5 300e409e2c4458cb02883c7b2293bf28）；第 91 条甲 3 定稿 FINAL6"
+  },
+  "newbie_gift": {
+    "gift": "1 颗中品筑基丹",
+    "use": "用于进筑基大境（大境 1）的突破；按非段门专属丹规则（中品 +20%，每次最多 1 颗，成功率封顶 98%）",
+    "source": "第 37 批第二部分脚本（K1，md5 300e409e2c4458cb02883c7b2293bf28）；第 91 条甲 3 定稿 FINAL6；第 46 批定稿 FINAL8（Claude 第 105 条）：加 5 颗下品回灵丹",
+    "gift_qi_pills": "5 颗下品回灵丹",
+    "use_qi_pills": "用于技能耗灵气的回气；开局就有，接上筑基入口的灵气缺口（进筑基当天库存中位 5 颗，第 46 批 W2 实测）"
+  },
+  "breakthrough": {
+    "small_base": 0.95,
+    "major_base": 0.6,
+    "source": "第 881–882 行",
+    "fail_streak_bonus": 0.05,
+    "cap": 0.98,
+    "floor": 0.05,
+    "source_formula": "第 2417–2419 行",
+    "pill_bonus_per": 0.1,
+    "pill_max": 3,
+    "pill_scope_note": "模拟里突破丹只在大境突破时使用（第 2413 行 k_bp 只对 is_major 取值）；工单 W-01 写的是未区分大小境，待 Keven 定",
+    "qi_cost": {
+      "small": 400,
+      "major": 1500,
+      "insufficient": "等待，不扣修为、不算失败"
+    },
+    "fail_deduct": {
+      "small": 0.1,
+      "major": 0.15,
+      "formula": "扣除量 = 比例 × R_eff(当前大境)；扣后修为不低于当前小层起点（不退层、不降境）（第 2442–2445 行）"
+    },
+    "pill_scope": "major"
+  },
+  "attributes": {
+    "attack_base": [
+      50,
+      115,
+      265,
+      608,
+      1399,
+      3218,
+      7402,
+      17024,
+      39156,
+      90058,
+      207133,
+      476405,
+      1095730,
+      2520180,
+      5796400,
+      13331750,
+      30663050,
+      70525000,
+      162207500,
+      373077250,
+      858077700
+    ],
+    "defense_base": [
+      40,
+      92,
+      212,
+      487,
+      1119,
+      2575,
+      5921,
+      13619,
+      31324,
+      72046,
+      165706,
+      381124,
+      876584,
+      2016144,
+      4637120,
+      10665400,
+      24530440,
+      56420000,
+      129766000,
+      298461800,
+      686462160
+    ],
+    "hp_base": [
+      400,
+      920,
+      2116,
+      4867,
+      11194,
+      25745,
+      59214,
+      136192,
+      313244,
+      720460,
+      1657060,
+      3811240,
+      8765840,
+      20161440,
+      46371200,
+      106654000,
+      245304400,
+      564200000,
+      1297660000,
+      2984618000,
+      6864621600
+    ],
+    "per_layer_mult": 1.086,
+    "note": "大境第 1 层基础属性（第 249–255 行），每小层 ×1.086",
+    "power_formula": "战力 = 攻击×3 + 防御×2 + 气血×0.15",
+    "power_weights": {
+      "attack": 3,
+      "defense": 2,
+      "health": 0.15
+    }
+  },
+  "qi": {
+    "capacity_per_level": 2000,
+    "recovery_per_level_per_hour": 120
+  },
+  "skill_qi": {
+    "start_major": {
+      "value": 1,
+      "note": "从筑基（大境 1）开始耗灵气；炼气（大境 0）放技能不耗灵气",
+      "source": "第 46 批 W2（FINAL8）；Claude 第 104 条、第 105 条",
+      "v03_confirm": false
+    },
+    "cost_per_cast": {
+      "formula": "2 × 灵脉等级上限",
+      "spirit_vein_level_cap": "min(10, 大境序号 + 2)，与 spirit_vein.level_cap 同口径",
+      "source": "第 46 批 W2（FINAL8）；Claude 第 104 条、第 105 条",
+      "v03_confirm": false
+    },
+    "cast_interval_sec": {
+      "value": 5,
+      "note": "只按战斗时间计，赶路不算",
+      "source": "第 46 批 W2（FINAL8）；Claude 第 104 条、第 105 条",
+      "v03_confirm": false
+    },
+    "settlement": {
+      "available_qi": "可用灵气 = 当前灵气 + 本场 1 小时自然回复 − 保留量",
+      "trigger_ratio": "触发比例 = min(1, ⌊可用灵气 ÷ 每次耗气⌋ ÷ 本场应放次数)",
+      "effective_multiplier": "有效倍率 = 1 + 比例 × rate × (mult − 1)",
+      "deduction": "开场一次性扣灵气",
+      "offline_queue": "离线排队场依次结算",
+      "source": "第 46 批 W2（FINAL8）；Claude 第 104 条、第 105 条",
+      "v03_confirm": false
+    },
+    "reserve_breakthrough_qi": {
+      "value": true,
+      "note": "默认开启；保留量为下一次突破所需（小境 400，大境 1500）",
+      "source": "第 46 批 W2（FINAL8）；Claude 第 104 条、第 105 条",
+      "v03_confirm": false
+    },
+    "auto_eat_qi_pill": {
+      "value": true,
+      "note": "默认开启；开场灵气不够时自动吃回气丹",
+      "source": "第 46 批 W2（FINAL8）；Claude 第 104 条、第 105 条",
+      "v03_confirm": false
+    },
+    "sim_only_note": {
+      "note": "“库存少于 2 颗才炼、最多存 3 颗”只是模拟里玩家的习惯，不作为游戏规则",
+      "source": "第 46 批 W2（FINAL8）；Claude 第 104 条、第 105 条",
+      "v03_confirm": false
+    },
+    "source": "第 46 批定稿 FINAL8（W2：k=2；周期 332/248/175 天；W1 修正对照 331/246/174 天）；第 46 批主脚本 md5 52c1125ee9f31447cfd607d9cfabab92；Claude 第 104 条、第 105 条"
+  }
+}

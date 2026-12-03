@@ -1,0 +1,706 @@
+{
+  "_meta": {
+    "title": "w04_adventure FINAL8",
+    "status": "正式（FINAL8；第 46 批 W2 定稿，周期 332/248/175 天）",
+    "base_script": "02_一脉仙途_模拟_V3.8_补充第46批.py（7939 行，md5 52c1125ee9f31447cfd607d9cfabab92）",
+    "script_lines_note": "行号以第 31 批脚本为准（_source_b31）；第 24/25/29 批行号保留为 _source/_source_b25/_source_b29 备查。_source_b31 全部行号已由构建脚本逐行锚点校验。",
+    "arm": "第 31 批 DD1（FINAL4 候选）= DD0（FINAL3 复现，门 328/246/173 精确通过）+ S2（强化石自然掉率按段系数 [1,1,1,0.6,0.3,0.15,0.1]）+ Q1（灵脉升级费底数 3.0）；DD1 周期 332/248/173（较 DD0 +4/+2/+0 天，线 ≤+5 天），主线全部判读线通过，POST rec53 +90 天 82.4/92.8/100.0%、gf92 +90 天 100/100/100%（严格 80% 线通过，容差未动用）；DD2（温和 S2'）亦全过，按取舍规则取 DD1",
+    "activation_switches": {
+      "maps42_on": true,
+      "maps_alpha": 1.0,
+      "maps_surprise": true,
+      "maps_atlas": true,
+      "maps_killcap_gentle": true,
+      "maps_ruleb": true,
+      "maps_chest_stone_half": true,
+      "maps_b20_tables": true,
+      "maps_b21_d23": true,
+      "maps_b21_nat_mult": 0.7,
+      "maps_b22_h1h4": true,
+      "page_nat_mult": 0.7,
+      "epic_pity_kills": 12000,
+      "_source": "第 24 批脚本行 5806-5825（_G1/_FINAL/_S1/_S2/_T2/_T3/_U3/_V1/_V2/_V3 臂定义链）",
+      "_source_b25": "第 24 批脚本行 5897-5919（_G1/_FINAL/_S1/_S2/_T2/_T3/_U3/_V1/_V2/_V3 臂定义链）",
+      "junk_on": true,
+      "junk_k": [
+        6,
+        3,
+        1,
+        0.3,
+        0,
+        0,
+        0
+      ],
+      "neidan_rate": 0.02,
+      "neidan_mult": 10.0,
+      "neidan_band_max": 2,
+      "qi_tuna_on": true,
+      "qi_tuna_per_lv": 0.04,
+      "qi_tuna_l2": true,
+      "boots_pool_w1": true,
+      "maps_b29_n3": true,
+      "_source_b29": "第 29 批脚本行 6252-6261（_V3/_Z1/_Z3/_TGT_BB0/_BB0/_BB1/_BB1_POST 臂定义链）",
+      "enh_band_mult": [
+        1,
+        1,
+        1,
+        0.6,
+        0.3,
+        0.15,
+        0.1
+      ],
+      "qi_cost_base": 3.0,
+      "_source_b31": "第 31 批脚本行 6354-6359（_TGT_DD0/_DD0/_DD1/_DD2/_DD1_POST/_DD2_POST 臂定义链）、1350（_enh_band_mult）、1324（qi_cost_base）"
+    },
+    "portrait_order": "三画像顺序一律为轻度 / 普通 / 重度",
+    "run_hours": 1.0,
+    "run_hours_source": "第 24 批脚本行 84-86、682-685：cfg run_hours，zones/combo 臂 1.0；RUN_SECONDS=14400 为 4 小时制常量（行 241），1 小时制按 run_hours 等比缩放",
+    "final3_notes": {
+      "N1": "碎片按层打折，以结算为准；选图期望值 _ev_main/_ev_sec 中本无碎片项（影子价 0），故无数值改动，仅改选图注释（第 29 批脚本行 2350）。",
+      "N2": "宝箱固定灵石不吃图鉴加成，确认为规则；图鉴只作用于每杀灵石和机缘灵石（见 chest.fixed_stone、atlas.scope）。",
+      "N3": "机缘灵石（类别 5，灵石×3）补乘 _ruleb_d，与宝箱固定灵石同式（第 29 批脚本行 3372-3373，maps_b29_n3 门控）。",
+      "N4": "R1c 不进配置（仅第 20 批归因臂；见 chest.note_r1c、fate.note_r1c）。",
+      "N5": "本批合入正式 w04（C2）：先备份正式文件两份并核对 md5 ae738273…，再以本草稿覆盖。",
+      "N6": "极品保底按“有效击杀”计数，写入配置（见 epic_pity.note_n6）。",
+      "N7": "行号按第 29 批脚本重新映射（各 _source_b29，构建脚本逐行锚点校验）。",
+      "N8": "赶路注释改缓坡值，层 6 = 120×20/74 = 32.43 秒（见 travel_seconds_per_kill.note_n8）。"
+    },
+    "final3_results": {
+      "gate_BB0": "329/246/173 精确通过（N=500，种子 20261130）",
+      "cycle_BB1": "328/246/173",
+      "balance_BB1_x_final": [
+        2.927,
+        2.757,
+        2.72
+      ],
+      "rec53_done_BB1_pct": [
+        50.8,
+        62.6,
+        86.2
+      ],
+      "gf92_done_BB1_pct": {
+        "normal": 31.8,
+        "heavy": 10.8
+      },
+      "post_rec53_plus90d_pct": [
+        85.0,
+        93.4,
+        100.0
+      ],
+      "post_gf92_plus90d_pct": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "result_json_md5": "3e06147d5da39db87a7286532900bfea",
+      "script_md5": "987cc37bc70d7d97a6da659b4961f759"
+    },
+    "final4_notes": {
+      "S2": "强化石自然掉率按段乘系数 s[b]，下标 0–6 对应段 1–7（段编号 0 起始，BAND_OF_M 行 248）；s = [1, 1, 1, 0.6, 0.3, 0.15, 0.1]。只改自然掉落结算（行 2986）与选图期望值强化石项（行 2373/2386/2491）；每次数量 ×1.5 不变；宝箱/机缘材料项（mat_stock，类别 1）不动；洗练石不动。温和方案 S2' = [1, 1, 1, 1, 0.5, 0.25, 0.15] 未采纳（DD1 全过，取舍规则取 DD1）。",
+      "Q1": "灵脉升级费底数 3.0：费用 = 1000×3^(Lv−1)，逐级 1,000/3,000/9,000/27,000/81,000/243,000/729,000/2,187,000/6,561,000，合计 9,841,000（原底数 2.0 合计 511,000；2.5 档不采纳，见第 30 批 Claude 决定）。",
+      "selection": "DD1 全过取 DD1；DD1 未过而 DD2 全过取 DD2；都未过列出未过项、不改配置。本批 DD1 与 DD2 均全过（主线 + POST），按规则取 DD1 为 FINAL4。取舍结论交 Louis/Claude 定最终档位。",
+      "C3": "灵脉升级费曾在本文件 spirit_vein_tuna_L2.upgrade_fee 记录；自第 31 批收尾起，正式记录移至 w01.spirit_vein，本文件只留引用。"
+    },
+    "final4_results": {
+      "gate_DD0": "328/246/173 精确通过（N=500，种子 20261130）",
+      "cycle_DD1": "332/248/173（较 DD0 +4/+2/+0 天）",
+      "cycle_DD2": "331/248/173（较 DD0 +3/+2/+0 天）",
+      "balance_DD1_x_final": [
+        2.907,
+        2.742,
+        2.7
+      ],
+      "rec53_done_DD1_pct": [
+        48.0,
+        59.0,
+        87.2
+      ],
+      "gf92_done_DD1_pct": {
+        "normal": 37.6,
+        "heavy": 11.6
+      },
+      "skip_stone_median_DD1": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "enh_stone_end_median_DD1": [
+        2444.9,
+        2812.4,
+        4397.8
+      ],
+      "enh_stone_end_drop_pct_DD1_vs_DD0": [
+        60.6,
+        60.2,
+        57.4
+      ],
+      "post_rec53_plus90d_pct_DD1": [
+        82.4,
+        92.8,
+        100.0
+      ],
+      "post_gf92_plus90d_pct_DD1": [
+        100.0,
+        100.0,
+        100.0
+      ],
+      "result_json_md5": "95bde1ff9c8ae4f71fce819138c3cf96",
+      "script_md5": "6fdcc998302c0f6aa1c5cecb35e16ec3"
+    }
+  },
+  "maps": {
+    "bands": 7,
+    "layers_per_band": 6,
+    "total_maps": 42,
+    "band_index": "b=0..6（一段..七段）",
+    "layer_index": "t=1..6",
+    "map_index": "图索引 = b*6 + (t-1)，行 1393、2767、3068、3154",
+    "zone_rotation": {
+      "table": "MAP_ZONE_ROT=[0,1,2,3,4,0]，zone(b,t)=MAP_ZONE_ROT[(t-1+b)%5]，分区 0=妖兽山脉/1=灵药山谷/2=上古遗迹/3=仙人洞府/4=天地秘境",
+      "note": "ROT 第 6 项恒不用（行 831-832 注释，手术说明 D-1）；秘境层在常规场按遗迹计（行 2254 _z_main），秘境腿另计（行 2271-2286）",
+      "_source": "第 24 批脚本行 831-832、2237",
+      "_source_b25": "第 24 批脚本行 840-841、2255",
+      "_source_b29": "第 29 批脚本行 841（MAP_ZONE_ROT）、2334（_zone_grid）"
+    },
+    "monster_stat_interpolation": {
+      "formula": "stat(b,t)=arr[b]×(arr[b+1]/arr[b])^((t-1)/6)；b=6 用 b5→b6 比值外推",
+      "attack_by_band": [
+        25,
+        304,
+        3701,
+        45029,
+        547865,
+        6665875,
+        81103750
+      ],
+      "defense_by_band": [
+        42,
+        511.35,
+        6217.05,
+        75648.3,
+        920413.2,
+        11198670,
+        136254300
+      ],
+      "health_by_band": [
+        2000,
+        24335,
+        296070,
+        3602300,
+        43829200,
+        533270000,
+        6488300000
+      ],
+      "_source": "第 24 批脚本行 232-234（MON_ATK_B/MON_DEF_B/MON_HP_B）、851-855（_map_stat/_map_ratio）",
+      "_source_b25": "第 24 批脚本行 232-234（MON_ATK_B/MON_DEF_B/MON_HP_B）、860-864（_map_stat/_map_ratio）",
+      "_source_b29": "第 29 批脚本行 232-234（MON_ATK_B/MON_DEF_B/MON_HP_B）、854、860-862（_map_ratio/_map_stat）"
+    },
+    "unlock": {
+      "required_major": "req_major(b,t)=3*b + (0 if t<=2 else 1 if t<=4 else 2)，即每段内层 1-2 需本段第 1 境、层 3-4 需第 2 境、层 5-6 需第 3 境",
+      "required_major_table_by_band": [
+        [
+          0,
+          0,
+          1,
+          1,
+          2,
+          2
+        ],
+        [
+          3,
+          3,
+          4,
+          4,
+          5,
+          5
+        ],
+        [
+          6,
+          6,
+          7,
+          7,
+          8,
+          8
+        ],
+        [
+          9,
+          9,
+          10,
+          10,
+          11,
+          11
+        ],
+        [
+          12,
+          12,
+          13,
+          13,
+          14,
+          14
+        ],
+        [
+          15,
+          15,
+          16,
+          16,
+          17,
+          17
+        ],
+        [
+          18,
+          18,
+          19,
+          19,
+          20,
+          20
+        ]
+      ],
+      "conditions": [
+        "玩家境界 m（0..20）>= req_major(b,t)",
+        "该图预期击杀 _kr_all >= 0.5×KILLCAP[t]（同式 _kills_for_stats，插值属性）"
+      ],
+      "unlock_day_recorded": "首次满足两条件当日记 map_unlock_day（行 2248-2252）",
+      "selection": "42 图中取预期净值 _net_main 最大者；须 _net_main>0 且余额 >= 入场费，否则不可选（行 2269-2270）；全为 -inf 时兜底层 (0,1)（行 2270 注释）",
+      "secret_leg": "秘境腿：已解锁秘境层按秘境计（分区 4、费 ×1.25），段位 bb>=3；只看净值>0，不与主图净值比较（行 2271-2286）；秘境永不进入自动选区（行 2375-2377，V3.7.3 04 稿 §4.2）",
+      "_source": "第 24 批脚本行 2236（_req_major）、2248-2252（解锁判定）、2269-2286（选图/秘境腿）",
+      "_source_b25": "第 24 批脚本行 2254（_req_major）、2266-2270（解锁判定）、2287-2304（选图/秘境腿）",
+      "_source_b29": "第 29 批脚本行 2333（_req_major）、2345-2349（解锁判定）、2365-2367（选图 _net_main）、2368（秘境腿）"
+    },
+    "_source": "第 24 批脚本行 829、1393、2224-2248",
+    "_source_b25": "第 24 批脚本行 838、1405、2242-2266",
+    "_source_b29": "第 29 批脚本行 839、1440、2333-2349"
+  },
+  "killcap": {
+    "per_layer": [
+      20,
+      26,
+      34,
+      44,
+      57,
+      74
+    ],
+    "note": "FINAL2 用缓坡（maps_killcap_gentle=True）；缺省陡坡 MAP_KILLCAP=[20,28,40,56,80,112]（行 830）被开关覆盖，不用",
+    "_source": "第 24 批脚本行 829-830、1292、1301-1302",
+    "_source_b25": "第 24 批脚本行 838-839、1304、1313-1314",
+    "_source_b29": "第 29 批脚本行 839（陡坡缺省）、1349（缓坡覆盖）、2914（d 定义用 KILLCAP）"
+  },
+  "travel_seconds_per_kill": {
+    "formula": "BASE_TIME_t = 120×20/KILLCAP[t]（秒/杀）",
+    "per_layer": [
+      120.0,
+      92.31,
+      70.59,
+      54.55,
+      42.11,
+      32.43
+    ],
+    "base_time": "BASE_TIME=120.0 秒（行 239）；非 42 图腿 map_today_t=-1 时回落 120 秒，与原值同值（行 4594 注释）",
+    "_source": "第 24 批脚本行 239、859、875、883、2247、4594",
+    "_source_b25": "第 24 批脚本行 239、868、884、892、2265、4645",
+    "note_n8": "N8：赶路按缓坡 KILLCAP 计，层 6 = 120×20/74 = 32.43 秒（per_layer 第 6 项已是该值）；第 29 批脚本行 884 注释“层 6 ≈ 21.4 秒”为陡坡残留值（120×20/112），跑数不采用，脚本已冻结未改，草稿以此注明为准。",
+    "_source_b29": "第 29 批脚本行 239、868、883-884（注：行 884 注释为陡坡残留值，见 note_n8）"
+  },
+  "rule_b": {
+    "alpha": 1.0,
+    "d_formula": "d(t)=(20/KILLCAP[t])^α，α=1.0（maps_alpha，行 1287；V3 开 maps_ruleb，行 5808）",
+    "d_per_layer": [
+      1.0,
+      0.7692,
+      0.5882,
+      0.4545,
+      0.3509,
+      0.2703
+    ],
+    "d_half_per_layer_for_gear": [
+      1.0,
+      0.8771,
+      0.767,
+      0.6742,
+      0.5923,
+      0.5199
+    ],
+    "applies_times_d": [
+      {
+        "item": "每杀灵石（主腿/秘境腿）",
+        "source_lines": "行 2301-2302（选图 _d_main/_d_sec）、2533-2534（结算 gross_main/gross_sec）"
+      },
+      {
+        "item": "种子掉率",
+        "source_lines": "行 2809（_seed_tot，×_ruleb_d；再 ×3 粒/次，低段逐颗 50% 保留）"
+      },
+      {
+        "item": "自然残页掉率",
+        "source_lines": "行 2820（_pg_nat，×_ruleb_d；另 ×page_nat_mult，见 natural_mult）"
+      },
+      {
+        "item": "自然丹方掉率（普通/极品）",
+        "source_lines": "行 2967-2968（rd/rd_epic，×_ruleb_d；另 ×maps_b21_nat_mult，见 natural_mult）"
+      },
+      {
+        "item": "七段只掉不炼丹药（0.1%/杀，仅段位>=6）",
+        "source_lines": "行 2972（H3 门控 maps_b22_h1h4；另 ×gross_mult）"
+      },
+      {
+        "item": "高级秘籍碎片自然掉率",
+        "source_lines": "行 2831（H1 门控 maps_b22_h1h4；第 19 批原口径“碎片不乘”已被 H1 作废）"
+      },
+      {
+        "item": "极品丹方保底有效击杀计数",
+        "source_lines": "行 3033（每杀计入 (20/KILLCAP)^α；见 epic_pity）"
+      },
+      {
+        "item": "宝箱固定灵石",
+        "source_lines": "行 3079（系数 0.5 时乘 d^α；H4 门控 maps_ruleb，关时因子为 1.0）"
+      },
+      {
+        "item": "宝箱抽奖类别 2/3/4 抽中概率",
+        "source_lines": "行 3087-3092（D-23(a)，见 chest）"
+      },
+      {
+        "item": "机缘抽奖类别 2/4 抽中概率",
+        "source_lines": "行 3173、3177（D-23(a)，见 fate）"
+      },
+      {
+        "item": "6 层首通丹方给付概率",
+        "source_lines": "行 2786（Bernoulli(_d6)，_d6=_ruleb_d；见 first_clear）"
+      },
+      {
+        "item": "机缘灵石×3（类别 5）",
+        "source_lines": "第 29 批 N3：行 3372-3373（_d_n3=_ruleb_d，与宝箱固定灵石同式；maps_b29_n3 门控；不走受 maps_b21_d23 门控的 _d_fa）"
+      }
+    ],
+    "applies_times_d_half": [
+      {
+        "item": "常规装备掉率 ×d^(α/2)",
+        "source_lines": "行 2870-2871（F5；选图侧行 2256 _decay_gear 同口径）"
+      }
+    ],
+    "not_multiplied_by_d": [
+      {
+        "item": "强化石掉率（_enh_rate×drop_mult，每杀 1.5 块 ×gross_mult，再按段乘 s[b]；s=[1,1,1,0.6,0.3,0.15,0.1]，下标 0–6 对应段 1–7）",
+        "source_lines": "行 2986（_enh_gain，×_enh_band_mult[run_bb]，run_bb 为腿段位 0–6；第 31 批 S2）；仍不乘 _ruleb_d；每次数量 ×1.5 不变；宝箱/机缘材料项不动"
+      },
+      {
+        "item": "妖兽材料掉率（_mat_rate×drop_mult，H1～H4 开时 ×gross_mult）",
+        "source_lines": "行 2960（_mat，无 _ruleb_d）"
+      }
+    ],
+    "selection_side": "选图预期净值 _ev_main：_decay 乘灵石/种子/残页/丹方/极品丹方项，装备项 ×_decay_gear=d^(1/2)，材料项不乘；强化石项同步按段乘 s[b]（第 31 批 S2：行 2373/2386/2491，×_enh_band_mult[_b_grid]/[run_bb]；此前“强化石/材料项不乘”为旧口径，已改——材料项仍不乘）；碎片在 _ev 中无项（影子价 0），结算中碎片自然掉率 ×d（H1），故选图期望值无数值改动（第 29 批 N1，仅改注释，脚本行 2350）",
+    "_source": "第 24 批脚本行 1287、1293、2253-2256、2301-2302、2764、2870-2871；α=1.0 定于第 19 批规则 B，V3 沿用（行 5808 _S1）",
+    "_source_b25": "第 24 批脚本行 1299、1305、2271-2274、2319-2320、2794、2900-2901；α=1.0 定于第 19 批规则 B，V3 沿用（行 5899 _S1）",
+    "_source_b29": "第 29 批脚本行 2914（_ruleb_d）、2352-2353（_decay/_decay_gear）、2356-2369（_ev_main/_ev_sec）、2398-2399（_d_main/_d_sec）、2956（种子 _seed_tot）、2970（残页 _pg_nat）、2981（碎片 _fr）、3117-3118（丹方 rd/rd_epic）、3229（宝箱固定灵石）、3372-3373（N3 机缘灵石）",
+    "_source_b31": "第 31 批脚本行 1350（_enh_band_mult 定义）、2373/2386/2491（选图 _ev 强化石项 ×s[b]）、2986（自然掉落结算 ×_enh_band_mult[run_bb]）、6356（_DD1 臂定义）"
+  },
+  "natural_mult": {
+    "recipe": 0.7,
+    "recipe_source": "第 22 批 T3 定档（maps_b21_nat_mult=0.7，行 5814；结算行 2967-2968 再 ×maps_b21_nat_mult）；第 21 批 S3/S4 的 0.6/0.4 为过程臂，已废止",
+    "page": 0.7,
+    "page_source": "第 23 批 U3 定档（page_nat_mult=0.7，行 5817；结算行 2820 再 ×page_nat_mult；U3=收集口径定稿）；U2 的 0.8 为过程臂，已废止",
+    "scope_note": "仅自然掉落（历练击杀）乘此系数；宝箱/机缘/首通/订单/每境小链/周礼残页不动（行 2820 注释）",
+    "_source": "第 24 批脚本行 1248、1299、2820、2967-2968、5814、5817",
+    "_source_b25": "第 24 批脚本行 1258、1311、2850、2997-2998、5905、5908",
+    "_source_b29": "第 29 批脚本行 2970（_pg_nat）、3117-3118（rd/rd_epic）"
+  },
+  "chest": {
+    "trigger": "清场宝箱：某场击杀 == KILLCAP[t] 且当日该图未出过宝箱，每腿每天至多 1 个（行 3065-3072）",
+    "fixed_stone": "固定灵石 = 0.5 × P_KILL[段位] × KILLCAP[t] × d^α（maps_chest_stone_half=True，第 20 批 G1 系数 1→0.5；maps_ruleb 关时 d 因子为 1.0）；不吃图鉴加成（第 25 批 N2 定为规则：图鉴只作用于每杀灵石和机缘灵石，不乘 (1+atlas_bonus)）",
+    "fixed_stone_source": "第 24 批脚本行 3079",
+    "table_weights": {
+      "gear_new_piece": 45,
+      "material_x10": 38,
+      "page_x1": 15,
+      "recipe_non_epic": 1.5,
+      "recipe_epic": 0.5,
+      "weights_sum": 100
+    },
+    "table_source": "第 20 批 G2 新表（行 3091 注释）；旧表 45/30/20/4/1（行 3094-3095 else 分支）已废止",
+    "d23a": "D-23(a)：类别 2/3/4 宽度按 ×d 计——类别 2 宽 0.15d、类别 3 宽 0.015d、类别 4 宽 0.005d（d=1 时与现行逐数一致）；类别 0/1 边界不动（0.45/0.83）；释放出的概率质量归入类别 1 材料（行 3087-3092）",
+    "quantities": {
+      "gear": "抽新装备 1 件（行 3103-3107）",
+      "material": "材料 ×10（原材料项；由丹方/残页项转化来的材料 ×1，行 3109-3113，R1c）",
+      "page": "残页 ×1（行 3114-3118；旧 ×2 已废止）",
+      "recipe": "未得丹方池内随机抽 1 张（同段位非极品 / 段位<=本段极品）；池空改残页 ×1（行 3120-3150）"
+    },
+    "note_r1c": "第 20 批 R1c 开关 maps_b20_r1c 在 V3 中未开（_S1 未含该键，行 5808），故宝箱丹方/残页项不改材料；R1c 仅为归因臂口径",
+    "_source": "第 24 批脚本行 3065-3079、3087-3092、3091-3150",
+    "_source_b25": "第 24 批脚本行 3095-3109、3117-3122、3121-3180",
+    "_source_b29": "第 29 批脚本行 3215（清场宝箱）、3229（固定灵石）、3239（G2 新表）"
+  },
+  "fate": {
+    "trigger_gap_distribution": {
+      "base_per_kill": 0.003,
+      "rule": "每杀基础 0.3%；距上次机缘满 250 杀后每再 100 杀 +0.3pp；满 600 杀必出",
+      "formula": "f[k]=0.003（k=1..249）；f[k]=0.003+0.003×(floor((k-250)/100)+1)（k=250..599）；f[600]=1.0；缺口中位约 231，硬保底 600 占比约 1.5%",
+      "_source": "第 24 批脚本行 833-842、891-896",
+      "_source_b25": "第 24 批脚本行 842-851、900-905"
+    },
+    "table_weights": {
+      "gear_new_piece": 30,
+      "material_x5": 35,
+      "page_x1": 15,
+      "seed_x5": 15,
+      "recipe_non_epic": 4,
+      "stone_x3": 1,
+      "weights_sum": 100
+    },
+    "table_source": "第 20 批 G3 新表（行 3177 注释）；旧表 30/25/20/15/9/1（行 3179-3180 else 分支）已废止",
+    "d23a": "D-23(a)：类别 2 宽 0.15d、类别 4 宽 0.04d；类别 0/1 边界不动（0.30/0.65）；类别 3 种子×5 窗口 0.80–0.95 宽度与绝对位置不变；类别 5 灵石×3 窗口 0.99–1.00 不变；释放出的概率质量归入类别 1 材料（行 3171-3177）",
+    "quantities": {
+      "gear": "抽新装备 1 件（行 3187-3191）",
+      "material": "材料 ×5（原材料项；由丹方/残页项转化来的材料 ×1，行 3192-3195，R1c）",
+      "page": "残页 ×1（行 3196-3200；旧 ×3 已废止）",
+      "seed": "种子 ×5（行 3201-3202）",
+      "recipe": "段位<=本段未得非极品丹方随机抽 1 张；池空改残页 ×1（行 3203-3219）",
+      "stone": "灵石 ×3 = 3.0×单场击杀 kills_run×P_KILL[段位]×gross_mult×(1+atlas_bonus)×_ruleb_d（第 29 批 N3：行 3372-3373，补乘 _ruleb_d，与宝箱固定灵石同式；maps_b29_n3 门控；此前“不乘 d”为旧口径，已改）"
+    },
+    "note_r1c": "同宝箱：maps_b20_r1c 在 V3 中未开，机缘丹方/残页项不改材料",
+    "_source": "第 24 批脚本行 833-842、3171-3223",
+    "_source_b25": "第 24 批脚本行 842-851、3201-3253",
+    "note_n3": "N3：第 29 批实测机缘灵石中位 BB0→BB1：轻 9,949,650→5,126,028（−48.5%）、普 16,100,396→5,091,811（−68.4%）、重 26,167,849→10,789,651（−58.8%）；机缘抽奖总量基本不变（±0.4%）；终局余额影响 −1.26%～−1.52%。类别编号 0 起始：[装备+1, 材料×5, 残页×10, 种子×5, 非极品丹方, 灵石×3]，灵石项为类别 5。",
+    "_source_b29": "第 29 批脚本行 843-850（机缘缺口分布）、900（_sample_fate_gap）、3324（G3 新表）、3372-3373（N3 灵石项）"
+  },
+  "first_clear": {
+    "reward": "每张图首次完成一场：灵石 10×入场费（10.0×_fee_leg）+ 种子 ×3（行 2771-2777）",
+    "layer6_recipe": "仅 6 层首通给丹方：按概率 _d6=_ruleb_d Bernoulli 给付（层 1 d=1 必给，层 6 d≈0.27）；未给出的不触发池空转换（行 2785-2786，D-23-8）",
+    "layer6_recipe_pool": "给付时从本段位未得非极品丹方随机抽 1 张；池空改残页 ×10（行 2790-2800）",
+    "other_layers": "层 1-5 首通不给丹方（仅 10×费 + 种子×3）",
+    "_source": "第 24 批脚本行 2767-2800",
+    "_source_b25": "第 24 批脚本行 2797-2830",
+    "_source_b29": "第 29 批脚本行 2921-2925（首通奖励）、2933（6 层首通丹方 Bernoulli）"
+  },
+  "atlas": {
+    "formula": "atlas_bonus = 0.02 × min(7, atlas_pts // 6)，atlas_pts = 已首通且已清场图数（map_first_done & map_cleared 之和）",
+    "scope": "仅作用于灵石：每杀灵石 ×(1+atlas_bonus)（选图预期行 2527、2540；结算行 2905-2906）；机缘灵石×3 同乘（行 3677）。不作用于种子/残页/丹方/装备/碎片/材料等掉率；宝箱固定灵石不吃图鉴加成（N2）",
+    "timing": "当日开局时点的分段奖励，次日生效（本日选图与毛收入即用当日开局值，行 2492-2499）",
+    "gate": "maps_atlas=True（第 16 批 C4，仅 M4；V3 开，第 46 批脚本 _S1 行 7450）",
+    "_source": "第 24 批脚本行 1289、2227-2231、2259、2272、2533-2534、3222、5214-5215",
+    "_source_b25": "第 24 批脚本行 1301、2245-2249、2277、2290、2557-2558、3252、5304-5305",
+    "_source_b29": "第 29 批脚本行 2326（atlas_bonus）、2356-2369（选图预期）、3373（机缘灵石同乘）",
+    "_source_b46": "第 46 批脚本行 2497（atlas_bonus）、2527/2540（选图预期）、2905-2906（结算每杀灵石）、3677（机缘灵石同乘）、6277-6278（终局汇总）、3221（map_first_done 置位）、3611（map_cleared 置位）"
+  },
+  "epic_pity": {
+    "M": 12000,
+    "unit": "有效击杀（effective kills）",
+    "counting": "每杀计入 (20/KILLCAP[t])^α（α=1.0）；非 42 图腿 _t_leg=0 时因子 1.0（行 3033，第 18 批 F2 形式二）",
+    "trigger": "未得极品且 epic_nodrop_kills >= 12000 时触发，给 1 张段位<=本段未得极品丹方；池空则重置计数（行 3034-3040，触发/清零/池空规则不变）",
+    "reset_on_epic": "本腿正常极品掉落后计数清零（行 3030-3032）；宝箱所得极品丹方亦重置计数（行 3150）",
+    "off_value": "epic_pity_kills=0 时关闭（行 1236）",
+    "_source": "第 24 批脚本行 1236、3006-3040、5806（_G1 epic_pity_kills=12000）；M=12000 自第 9/10 批沿用，第 11 批锚点固化，第 22 批结论“极品保底 M=12000 不动”",
+    "_source_b25": "第 24 批脚本行 1246、3036-3070、5897（_G1 epic_pity_kills=12000）；M=12000 自第 9/10 批沿用，第 11 批锚点固化，第 22 批结论“极品保底 M=12000 不动”",
+    "note_n6": "N6：极品保底按“有效击杀”计数（每杀计入 (20/KILLCAP)^α，见 counting），已写入配置；M=12000 不变。",
+    "_source_b29": "第 29 批脚本行 1267（epic_pity_kills 开关）、3156、3178（保底块）"
+  },
+  "zones_reference": {
+    "note": "分区基表沿用正式 w04_adventure.json（md5 ae738273…）与第 24 批脚本逐数一致，见核对表；本草稿照录，未改动",
+    "zones": [
+      {
+        "id": "mountain",
+        "name": "妖兽山脉",
+        "minBand": 0,
+        "seedMult": 0.7,
+        "page": 0.025,
+        "recipe": 0.01,
+        "epicRecipe": 0.0004,
+        "equipment": 0.06,
+        "enhanceStone": 0.1,
+        "material": 0.15,
+        "fragmentMult": 1.0,
+        "feeMult": 1,
+        "dailyLimit": null
+      },
+      {
+        "id": "valley",
+        "name": "灵药山谷",
+        "minBand": 0,
+        "seedMult": 1.1,
+        "page": 0.015,
+        "recipe": 0.01,
+        "epicRecipe": 0.0004,
+        "equipment": 0.03,
+        "enhanceStone": 0.06,
+        "material": 0.08,
+        "fragmentMult": 0.0,
+        "feeMult": 1,
+        "dailyLimit": null
+      },
+      {
+        "id": "ruins",
+        "name": "上古遗迹",
+        "minBand": 1,
+        "seedMult": 0.8,
+        "page": 0.04,
+        "recipe": 0.025,
+        "epicRecipe": 0.0009,
+        "equipment": 0.03,
+        "enhanceStone": 0.06,
+        "material": 0.1,
+        "fragmentMult": 1.5,
+        "feeMult": 1,
+        "dailyLimit": null
+      },
+      {
+        "id": "cave",
+        "name": "仙人洞府",
+        "minBand": 2,
+        "seedMult": 0.8,
+        "page": 0.02,
+        "recipe": 0.015,
+        "epicRecipe": 0.0006,
+        "equipment": 0.06,
+        "enhanceStone": 0.12,
+        "material": 0.1,
+        "fragmentMult": 1.0,
+        "feeMult": 1,
+        "dailyLimit": null
+      },
+      {
+        "id": "secret",
+        "name": "天地秘境",
+        "minBand": 3,
+        "seedMult": 1.25,
+        "page": 0.03125,
+        "recipe": 0.019,
+        "epicRecipe": 0.00075,
+        "equipment": 0.05,
+        "enhanceStone": 0.1,
+        "material": 0.125,
+        "fragmentMult": 2.0,
+        "feeMult": 1.25,
+        "dailyLimit": 1
+      }
+    ],
+    "shadow_values": {
+      "page": 500,
+      "enhanceStone": 200,
+      "recipe": 2000,
+      "epicRecipe": 20000,
+      "equipment_mult_of_P_KILL": 2.5
+    },
+    "p_kill_by_band": [
+      20,
+      80,
+      300,
+      1200,
+      5000,
+      20000,
+      80000
+    ],
+    "fee": {
+      "base": 80,
+      "pct_by_band": [
+        0.1,
+        0.1,
+        0.2,
+        0.2,
+        0.2,
+        0.2,
+        0.2
+      ],
+      "fee_scale": "run_hours/4（1 小时制 =0.25）",
+      "secret_fee_mult": 1.25,
+      "secret_fee_mult_note": "基线 1.5，经济/zones/combo 臂 1.25；V3 走 A8 链故 1.25（行 732、1194、5707）",
+      "free_runs_first_3": true
+    },
+    "_source": "第 24 批脚本行 262（P_KILL）、263-264（FEE_BASE/FEE_PCT）、662-669（ZONE_*）、732/1194/5707（secret_fee_mult）、747-751（ZONE_SHADOW_*）、1170（fee_scale）、2540（新人前 3 场免费）；正式 w04_adventure.json zones/killStones/fees 逐数一致",
+    "_source_b25": "第 24 批脚本行 262（P_KILL）、263-264（FEE_BASE/FEE_PCT）、671-678（ZONE_*）、741/1204/5797（secret_fee_mult）、756-760（ZONE_SHADOW_*）、1180（fee_scale）、2564（新人前 3 场免费）；正式 w04_adventure.json zones/killStones/fees 逐数一致",
+    "_source_b29": "第 29 批脚本行 262（P_KILL）、263-264（FEE_BASE/FEE_PCT）、756-758（ZONE_SHADOW_*）"
+  },
+  "junk_neidan": {
+    "junk_J1_prime": {
+      "junk_k_by_band": [
+        6,
+        3,
+        1,
+        0.3,
+        0,
+        0,
+        0
+      ],
+      "formula": "杂物 = kills × junk_k[段位] × P_KILL[段位] × gross_mult；按 100% 价卖给系统得灵石；不乘 d、不乘图鉴加成",
+      "note": "第 27 批定稿取 C1（前高后零：一段 6、五段起 0）；第 29 批 BB1 沿用。杂物累计占终局余额仅 0.51–0.82%（第 27 批）",
+      "_source_b29": "第 29 批脚本行 1173-1182（_junk_for_leg）、6255（_Z1 开关 junk_on/junk_k）"
+    },
+    "neidan_J2_prime": {
+      "rate": 0.02,
+      "value_mult": 10.0,
+      "band_max": 2,
+      "formula": "每杀 2% 掉 1 枚内丹，价值 10 × P_KILL[段位] × gross_mult；仅一段～三段掉落（band <= 2）；与杂物分开计数",
+      "note": "第 27 批定稿：内丹仅一段～三段；全程占毛收入约 0.05%（限段后被高段稀释），段内口径约 21–22%",
+      "_source_b29": "第 29 批脚本行 1173-1182（_junk_for_leg）、6255（_Z1 开关 neidan_rate/neidan_mult/neidan_band_max）"
+    }
+  },
+  "spirit_vein_tuna_L2": "见 w01.spirit_vein",
+  "related_configs": {
+    "boots_pool_W1": {
+      "note": "云靴词条池扩为 轻身/先发/反击/聚灵（权重不变）；仙品云靴可达 4 条词条。第 29 批 BB1 实测：仙品云靴词条数中位 4、满 4 条 100%（轻度 n=406）。w07 不在 w04 内，见 w07 草稿。",
+      "w07_draft": "w07_equipment_补表草稿.json，md5 d48397d66381e9b91b13546b4306a2f5（第 29 批 C3 核对一致，未改文件）",
+      "_source_b29": "第 29 批脚本行 346、1314-1315（boots_pool_w1 开关）、6259（_BB0 开 boots_pool_w1）"
+    },
+    "note_n4": "N4：R1c 不进配置（仅第 20 批归因臂；宝箱/机缘丹方/残页项不改材料）。"
+  },
+  "enh_stone_band_mult_S2": {
+    "s_by_band": [
+      1,
+      1,
+      1,
+      0.6,
+      0.3,
+      0.15,
+      0.1
+    ],
+    "band_indexing": "下标 0–6 对应段 1–7（段编号 0 起始；BAND_OF_M 行 248 = [0,0,0,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6]；run_bb/_b_grid 均为 0–6，直接索引）",
+    "scope": "只改强化石自然掉落（结算行 2986）与选图期望值强化石项（行 2373/2386/2491）。每次数量 ×1.5 不变；宝箱/机缘材料项（mat_stock，类别 1）不动；洗练石不动；仍不乘 _ruleb_d。",
+    "mild_variant_S2_prime": [
+      1,
+      1,
+      1,
+      1,
+      0.5,
+      0.25,
+      0.15
+    ],
+    "mild_variant_note": "温和方案 S2'（DD2）亦全过，但按取舍规则取 DD1，未采纳。",
+    "measured": {
+      "production_ratio_DD1_vs_DD0_by_band": "段 1–3 ≈ 1.0（轻度段 3 为 1.042，系选图/击杀分布二阶效应，假设）；段 4 为 0.599–0.614（目标 0.6）、段 5 为 0.300–0.302（0.3）、段 6 为 0.149–0.151（0.15）、段 7 为 0.100（0.1）",
+      "total_production_ratio_DD1_vs_DD0": [
+        0.475,
+        0.469,
+        0.473
+      ],
+      "consumption_ratio_DD1_vs_DD0": [
+        1.026,
+        1.009,
+        0.986
+      ],
+      "end_inventory_drop_pct_DD1_vs_DD0": [
+        60.6,
+        60.2,
+        57.4
+      ],
+      "end_inventory_drop_pct_DD2_vs_DD0": [
+        46.0,
+        45.2,
+        43.5
+      ],
+      "skip_stone_median": {
+        "DD0": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "DD1": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "DD2": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "plus10_band3_DD1": "轻度 71.0%/23 天（DD0 75.0%/19 天）、普通 73.4%/0 天、重度 77.2%/0 天；段 2 达成率基本不变（轻 32.2% vs 31.2%）"
+    },
+    "_source_b31": "第 31 批脚本行 1350（定义）、2373/2386/2491（选图 _ev）、2986（结算）、6356-6357（臂定义）"
+  }
+}

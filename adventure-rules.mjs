@@ -38,11 +38,12 @@ export function runFee(tier, zoneId) {
 // 《02 规格》逐击战斗：每秒一击，每击 = max(攻 × dmg_mult − 怪防, 0.1 × 攻 × dmg_mult)；每只 = 赶路 + 战斗；
 // 单只战斗 > 300 秒判"打不动"（整场 0 杀）；承伤 g = 0.5 × 怪攻/(怪攻+玩家防) × (1 − 闪避)，每杀回血 15%。
 // dmgMult：主修技能期望倍率 1 + rate × (mult − 1)（只取最高一门）
-export function combatOutcome(tier, {attack, defense, evasion = 0, dmgMult = 1}, layer = 1) {
+// codexMult：图鉴对妖伤害 × 暴击加成；takenMult：图鉴承伤系数（w11 万妖录 / 百兵录）
+export function combatOutcome(tier, {attack, defense, evasion = 0, dmgMult = 1, codexMult = 1, takenMult = 1}, layer = 1) {
   const terms = adventureTerms(tier, layer);
   if (!Number.isFinite(attack) || attack <= 0 || !Number.isFinite(defense) || defense < 0) throw new RangeError('玩家属性无效');
   const dodge = Math.min(1, Math.max(0, evasion));
-  const hit = attack * (Number.isFinite(dmgMult) && dmgMult > 0 ? dmgMult : 1);
+  const hit = attack * (Number.isFinite(dmgMult) && dmgMult > 0 ? dmgMult : 1) * (codexMult > 0 ? codexMult : 1);
   const strike = Math.max(hit - terms.defense, .1 * hit);
   const combatSeconds = terms.health / strike;
   const killSeconds = terms.travelSeconds + combatSeconds;
@@ -51,7 +52,7 @@ export function combatOutcome(tier, {attack, defense, evasion = 0, dmgMult = 1},
     return {...base, kills:0, outcome:'defeat', durationMs:(terms.travelSeconds + config.defeatCombatSeconds) * SECOND};
   }
   const timeKills = Math.min(terms.cap, Math.floor(runMs / SECOND / killSeconds));
-  const loss = Math.max(config.damageShare * terms.attack / (terms.attack + defense) * (1 - dodge) - config.regenPerKill, 0);
+  const loss = Math.max(config.damageShare * terms.attack / (terms.attack + defense) * (1 - dodge) * (takenMult > 0 ? takenMult : 1) - config.regenPerKill, 0);
   const surviveKills = loss > 1e-9 ? Math.floor(1 / loss) + 1 : Infinity;
   if (surviveKills < timeKills) {
     return {...base, kills:surviveKills, outcome:'defeat', durationMs:Math.round(surviveKills * killSeconds * SECOND)};

@@ -6,6 +6,8 @@ import {adventureConfig as config, zones, tierCount, layerCount, bandOfRealm, ru
 import {equipmentBonuses} from './inventory.mjs';
 import {realmAttributes} from './w01-rules.mjs';
 import {qcountKills, qbump} from './quest-stat.mjs';
+import {settleSkillQi, SKILL_QI} from './skill-qi.mjs';
+import {codexBonus} from './codex6.mjs';
 
 const reject = message => { throw Object.assign(new Error(message), {status:400}); };
 const LOG_MAX = 20;
@@ -62,8 +64,11 @@ export function playerStats(state, catalog) {
   const base = realmAttributes(state.realm, state.layer);
   const gf = manualBonus(state);
   const gear = equipmentBonuses(state, catalog);
-  return {attack:base.attack * (1 + gf) + gear.attack, defense:base.defense * (1 + gf) + gear.defense, evasion:gear.evasion,
-    health:(base.health ?? 0) * (1 + 1.5 * gf) + (gear.health ?? 0), dmgMult:activeSkill(state, catalog)?.dmgMult ?? 1};
+  // 图鉴六录（w11）：百兵录攻/防/气血进基础倍率（atk = 基础 × (1 + 功法 + 图鉴) + 装备）；闪避 / 暴击加百分点；万妖录对妖伤害、承伤
+  const cb = codexBonus(state, catalog);
+  return {attack:base.attack * (1 + gf + cb.atk) + gear.attack, defense:base.defense * (1 + gf + cb.def) + gear.defense, evasion:(gear.evasion ?? 0) + cb.dodgePp / 100,
+    health:(base.health ?? 0) * (1 + 1.5 * gf + cb.hp) + (gear.health ?? 0), dmgMult:activeSkill(state, catalog)?.dmgMult ?? 1,
+    codexMult:cb.dmgVs * (1 + .5 * cb.critPp / 100), takenMult:cb.dmgTaken};
 }
 // 生效的主修技能：已学功法里带技能的（34 部主修），只取 rate × (mult − 1) 最大的那一个（FINAL5 第九节）
 export function activeSkill(state, catalog) {
@@ -98,7 +103,13 @@ function planRun(state, catalog, request, now, random) {
   const serial = state.adventureStarts ?? 0;
   const fee = serial < config.freeRuns ? 0 : runFee(tier, zoneId);
   if (!Number.isSafeInteger(state.spiritStones) || state.spiritStones < fee) reject('灵石不足');
-  const stats = playerStats(state, catalog), fight = combatOutcome(tier, stats, layer), terms = adventureTerms(tier, layer);
+  const stats = playerStats(state, catalog), terms = adventureTerms(tier, layer);
+  // 技能耗灵气（FINAL8）：先按满放技能算出本场战斗秒数 → 应放次数，开场一次性扣灵气，再按触发比例折算技能倍率
+  const sk = activeSkill(state, catalog), full = combatOutcome(tier, stats, layer);
+  const casts = sk && serial > 0 ? Math.floor(full.kills * full.combatSeconds / SKILL_QI.interval) : 0;
+  const skillQi = settleSkillQi(state, catalog, casts);
+  if (sk) stats.dmgMult = 1 + skillQi.ratio * sk.v;
+  const fight = skillQi.ratio < 1 ? combatOutcome(tier, stats, layer) : full;
   let {kills, durationMs, outcome} = fight;
   let killMs = fight.killSeconds * 1000, fightMs = Math.round(fight.combatSeconds * 1000);
   let travelMs = fight.travelSeconds * 1000;
@@ -113,9 +124,9 @@ function planRun(state, catalog, request, now, random) {
   const low = tier < band + 1;
   // 画面用：修士气血与每杀承伤（同 combatOutcome 的承伤式），让妖兽也"打回来"
   const mAtk = terms.attack, dodge = Math.min(1, Math.max(0, stats.evasion ?? 0));
-  const hero = {hp:Math.round(stats.health), gross:config.damageShare * mAtk / (mAtk + stats.defense) * (1 - dodge), regen:config.regenPerKill, evasion:dodge};
+  const hero = {hp:Math.round(stats.health), gross:config.damageShare * mAtk / (mAtk + stats.defense) * (1 - dodge) * stats.takenMult, regen:config.regenPerKill, evasion:dodge};
   const plan = {serial, zoneId, zoneName:map.name, zoneKind:zone.name, mapId:map.id, tier, layer, d:terms.d, low, fee, kills, durationMs, killMs, travelMs, fightMs, outcome, hero,
-    monsterHp:terms.health, strike:fight.strike,
+    monsterHp:terms.health, strike:fight.strike, skillQi:sk ? {...skillQi, skill:sk.name} : null,
     stonesPerKill:terms.stonesPerKill * (low ? config.lowBandMult : 1), junkPerKill:terms.junkPerKill * (low ? config.lowBandMult : 1)};
   plan.events = rollLoot(state, catalog, {...plan, zone}, random);
   state.spiritStones -= fee;
@@ -125,12 +136,14 @@ function planRun(state, catalog, request, now, random) {
   return plan;
 }
 
+// 开场提示：技能灵气扣了多少、放满没有、吃了几颗回气丹
+const skillQiNote = q => !q || q.free ? '' : (q.eaten ? `，服回气丹 ${q.eaten} 颗` : '') + (q.ratio >= 1 ? `，技能耗灵气 ${q.used}` : q.used ? `，灵气不够，技能只放 ${Math.round(q.ratio * 100)}%` : '，灵气不够，本场不放技能');
 const begin = (plan, at) => ({...plan, startedAt:at, endsAt:at + plan.durationMs});
 
 export function startAdventure(state, catalog, request, now, random) {
   if (state.adventure) reject('请先结算正在进行的历练');
   state.adventure = begin(planRun(state, catalog, request, now, random), now);
-  return '已进入' + state.adventure.tier + '段·' + state.adventure.zoneName;
+  return '已进入' + state.adventure.tier + '段·' + state.adventure.zoneName + skillQiNote(state.adventure.skillQi);
 }
 
 // A8：最多排 2 场；只有当天已开场次（在线 + 排队）不足 4 场时才能排，排队只补足到 4 场；在线场次不设上限。
@@ -140,7 +153,7 @@ export function queueAdventure(state, catalog, request, now, random) {
   if (queue.length >= config.queue.max) reject('最多排队 ' + config.queue.max + ' 场');
   if (today(state, now).runs >= (config.queue.dailyRunCap ?? config.queue.dailyTopUp)) reject('今日历练已达 ' + (config.queue.dailyRunCap ?? config.queue.dailyTopUp) + ' 场，不能再排队');
   queue.push(planRun(state, catalog, request, now, random));
-  return '已排队，第 ' + queue.length + ' 场';
+  return '已排队，第 ' + queue.length + ' 场' + skillQiNote(queue.at(-1).skillQi);
 }
 
 const killsAt = (run, at) => at >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(Math.max(0, Math.min(at, run.endsAt) - run.startedAt) / run.killMs));

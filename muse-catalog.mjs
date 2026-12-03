@@ -47,7 +47,7 @@ export function loadMuseCatalog() {
     }
     requireData(sum===row.total_herbs && sum>=5 && sum<=12,'配方材料总数错误：'+id);
   }
-  for(const [id,row] of pills) requireData(row.recipe_id===null ? row.pill_effect===null :
+  for(const [id,row] of pills) requireData(row.recipe_id===null ? (row.pill_effect===null || row.pill_effect==='仅供收藏') :
     recipes.get(row.recipe_id)?.pill_id===id,'丹药反向引用错误：'+id);
   for(const [id,row] of manuals) requireData(Number.isInteger(row.min_realm?.id) &&
     row.min_realm.id>=0 && row.min_realm.id<21 && Number.isSafeInteger(row.exp_table?.total_exp_to_max) &&

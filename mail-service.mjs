@@ -6,6 +6,7 @@ import {ring} from './inventory.mjs';
 import {realmPillId} from './w01-rules.mjs';
 // 新手礼包的筑基丹 = 中品筑基丹（变更补丁第 5 条：送 1 颗中品，突破筑基 +20%，不是必成）
 export const ZHUJI_PILL = realmPillId(1, 1);
+export const QI_PILL = 'PILL-003';   // 回灵丹（下品回气丹）
 const SLOTS = ['weapon', 'robe', 'charm', 'shoes'];
 const fail = m => Object.assign(new Error(m), {status: 400});
 
@@ -14,7 +15,8 @@ export function newbieGift(catalog) {
   for (const line of recipe?.ingredients ?? []) herbs.push({herbId: line.herbId, name: catalog.herbs.get(line.herbId)?.name, year: 100, quality: '凡', n: line.quantity * 2});
   const gear = SLOTS.map(slot => [...catalog.equipment.values()].find(d => d.slot === slot && d.tier === 1)).filter(Boolean).map(d => ({definitionId: d.id, grade: 1}));
   // 攻击功法：炼气可学的最低级攻击主修（太玄引气诀 GF-001，凡品，带技能「太玄一气」）—— Louis 2026-12-01 追加
-  return {stones: 2000, seeds: {1: 3}, herbs, gear, pills: {[ZHUJI_PILL]: 1}, manuals: ['GF-001']};
+  // FINAL8（W-01 newbie_gift.gift_qi_pills）：再送 5 颗下品回灵丹，筑基后技能耗灵气时回气用
+  return {stones: 2000, seeds: {1: 3}, herbs, gear, pills: {[ZHUJI_PILL]: 1, [QI_PILL]: 5}, manuals: ['GF-001']};
 }
 
 // 邮件里给玩家看的清单：[{icon, name, n, q}]（q 是品级色 0 白 1 绿 3 紫…）
@@ -23,7 +25,7 @@ export function mailLines(it, catalog) {
   const out = [];
   for (const g of it.gear ?? []) { const d = catalog.equipment.get(g.definitionId); if (d) out.push({icon: `${d.slot}_1`, name: `良品·${d.name ?? SLOT_NAME[d.slot]}`, n: 1, q: g.grade}); }
   for (const id of it.manuals ?? []) { const m = catalog.manuals.get(id); if (m) out.push({icon: 'gf_' + id, fallback: 'entry_gongfa', name: `功法《${m.name}》`, n: 1, q: 0}); }
-  for (const [id, n] of Object.entries(it.pills ?? {})) out.push({icon: 'pill_bt_2', fallback: 'icon_pills', name: (catalog.pills.get(id)?.grade ?? '') + (catalog.pills.get(id)?.name ?? id), n, q: 2});
+  for (const [id, n] of Object.entries(it.pills ?? {})) out.push({icon: id === QI_PILL ? 'pill_qi_1' : 'pill_bt_2', fallback: 'icon_pills', name: (catalog.pills.get(id)?.grade ?? '') + (catalog.pills.get(id)?.name ?? id), n, q: 2});
   for (const h of it.herbs ?? []) out.push({icon: 'herb_' + String(Number(h.herbId.slice(-3))).padStart(3, '0'), fallback: 'stage_seedling', name: `百年${h.name}`, n: h.n, q: 0});
   for (const [, n] of Object.entries(it.seeds ?? {})) out.push({icon: 'icon_seed_bag', name: '一段灵草种子', n, q: 0});
   if (it.stones) out.push({icon: 'icon_stone', name: '灵石', n: it.stones, q: 0});
@@ -34,12 +36,14 @@ export function ensureNewbieMail(state, catalog, now) {
   // 旧版礼包的"必成筑基丹"（PILL-ZHUJI）一律换成中品筑基丹
   if (state.pills?.['PILL-ZHUJI']) { state.pills[ZHUJI_PILL] = (state.pills[ZHUJI_PILL] ?? 0) + state.pills['PILL-ZHUJI']; delete state.pills['PILL-ZHUJI']; }
   for (const m of state.mail ?? []) if (!m.claimed && m.items?.pills?.['PILL-ZHUJI']) { m.items.pills = {[ZHUJI_PILL]: m.items.pills['PILL-ZHUJI']}; m.lines = mailLines(m.items, catalog); m.body = m.body.replace('炼气十层冲击筑基时服下，必定成功', '炼气十层冲击筑基时服下，成功率 +20%'); }
+  for (const m of state.mail ?? []) if (m.id === 'newbie' && !m.claimed && m.items?.pills && !m.items.pills[QI_PILL]) {
+    m.items.pills[QI_PILL] = 5; m.lines = mailLines(m.items, catalog); if (!m.body.includes('回灵丹')) m.body = m.body.replace(/。$/, '；回灵丹五颗，筑基后历练放技能耗灵气，不够时服下回气。'); }
   if (state.newbieMail) return;
   state.newbieMail = 1;
   if ((state.realm ?? 0) > 0) return;
   const items = newbieGift(catalog);
   (state.mail ??= []).unshift({id: 'newbie', title: '新手礼包', from: '一脉仙途', at: now, claimed: false, items, lines: mailLines(items, catalog),
-    body: '道友初入仙途，特备薄礼：一套良品装备、两炉聚气散的灵草、三粒灵草种子、两千灵石、攻击功法《太玄引气诀》一部，另附中品筑基丹一枚——炼气十层冲击筑基时服下，成功率 +20%。'});
+    body: '道友初入仙途，特备薄礼：一套良品装备、两炉聚气散的灵草、三粒灵草种子、两千灵石、攻击功法《太玄引气诀》一部，另附中品筑基丹一枚——炼气十层冲击筑基时服下，成功率 +20%；回灵丹五颗，筑基后历练放技能耗灵气，不够时服下回气。'});
 }
 
 export function claimMail(state, catalog, mailId) {

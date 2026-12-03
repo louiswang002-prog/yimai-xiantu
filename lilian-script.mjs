@@ -60,7 +60,7 @@ export function fightScript(state, catalog, run, view, k, finished = true) {
   const N = Math.max(1, Math.min(300, Math.ceil(fightS - 1e-9)));
   const W = sk ? Math.max(1, 5 * sk.dmgMult - 4) : 1;
   const attacks = Array.from({length:N}, (_, i) => {
-    const cast = !!sk && (k * N + i) % 5 === 4, skill = cast ? sk.lilian : '基础剑诀', n = LILIAN_HITS[skill] ?? 1, mult = cast ? W : 1;
+    const cast = !!sk && (k * N + i) % 5 === 4 && (!(run.skillQi?.ratio < 1) || r(i, 9) < run.skillQi.ratio), skill = cast ? sk.lilian : '基础剑诀', n = LILIAN_HITS[skill] ?? 1, mult = cast ? W : 1;
     const hits = Array.from({length:n}, (_, j) => { const c = r(i * 13 + j, 4) < crit; return {w:mult / n * (c ? 1.5 : 1) * (.9 + .2 * r(i * 13 + j, 5)), crit:c}; });
     return {type:'attack', at:Math.round((i + 1) * fightMs / N), skill, gongfa:cast ? sk.gongfa : null, skillName:cast ? sk.name : null, hits};
   });

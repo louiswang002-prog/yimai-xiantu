@@ -293,6 +293,13 @@ function sheet(top, h, title, sub) {
   const res = {mask, body, close: () => mask.remove()};
   return res;
 }
+// 确认框：花灵石这类操作先问一句
+function confirmBox(msg, ok) {
+  const sh = sheet(900, 560, '请确认', '');
+  sh.body.append(text(msg, 20, 20, 920, 200, {whiteSpace: 'normal', lineHeight: '50px', color: '#f1ead6'}),
+    smallBtn('取 消', 120, 250, 300, () => sh.close()), smallBtn('确 定', 540, 250, 300, () => { sh.close(); ok(); }));
+  return sh;
+}
 // 按钮四色（第 8 批 UI）：金 = 主要操作，青玉 = 一般，朱红 = 回收 / 退出这类要小心的，灰墨 = 不可用
 const BTN_KIND = label => { const k = label.replace(/\s/g, '');
   return /^(回收|提前退出|确认退出|作废|退出登录)$/.test(k) ? 'red' : /^(知道了|换上|出发|领取结算|强化|合成|设置并进入|买1粒|升级|扩建|招募|一键穿戴|领取|派遣)$/.test(k) ? 'gold' : 'jade'; };
@@ -413,7 +420,7 @@ SCREENS.field = {
     this.mainT.textContent = {harvest: '一键收获', care: '一键照料', sow: '种满空地', '': '灵草生长中'}[this.mode];
     const ck = 'cal_' + this.mainT.textContent; if (ART[ck]) { if (this.calImg.dataset.k !== ck) { this.calImg.src = ART[ck].src; this.calImg.dataset.k = ck; } this.calImg.style.display = ''; this.mainT.style.visibility = 'hidden'; }
     this.subT.textContent = ripe ? `${ripe} 块灵草已成熟` : care ? `${care} 块灵田待照料` : this.mode === 'sow' ? `${empty} 块空地可播种`
-      : soon < Infinity ? `最快 ${fmtTime(soon)} 后成熟` : '去历练或坊市寻些种子';
+      : soon < Infinity ? `最快 ${fmtTime(soon)} 后成熟` + (S.accel?.open && S.accel.fieldLeftMs >= 60000 ? ' · 点下面可灵石催熟' : '') : '去历练或坊市寻些种子';
     this.main.classList.toggle('dim', !this.mode);
     this.lvT.textContent = `灵田 Lv${S.fieldProgress.level} · 累计收获 ${S.fieldProgress.harvested} 株`;
   },
@@ -500,7 +507,14 @@ SCREENS.field = {
     const t = text(msg.replace(/^收获 /, '+'), s.cx - 300, s.soilY - 280, 600, 40, {animation: 'up 1.6s ease-out forwards', color: '#d6f5b0'});
     stage.append(e, t); setTimeout(() => { e.remove(); t.remove(); }, 1600); },
   async mainAction() {
-    if (!this.mode) return toast('没有成熟或待照料的灵田');
+    if (!this.mode) {
+      // 灵石催熟（v38 stone_accel）：筑基起，每天最多 4 小时，按快熟的先来，单块最多缩一半
+      const A = S.accel ?? {};
+      if (!A.open) return toast('灵草生长中 · 筑基后可用灵石催熟');
+      if (!(A.fieldLeftMs >= 60000)) return toast('今日催熟额度已用完（每天 4 小时）');
+      const hrs = A.fieldLeftMs / 3600000;
+      return confirmBox(`用灵石催熟？今日还能缩短 ${+hrs.toFixed(1)} 小时，每小时 ${fmtNum(A.fieldPerHour)} 灵石（按快熟的先来，每块地最多缩短一半）`, () => run(async () => toast(await act('accelField', {index: -1}))));
+    }
     if (this.mode === 'sow') return this.openSeeds(S.plots.findIndex((p, i) => !p && i < S.unlocked));
     await run(async () => { let n = 0;
       for (let i = 0; i < S.unlocked; i++) { const p = S.plots[i]; if (!p) continue;
@@ -687,9 +701,9 @@ SCREENS.cultivate = {
     this.eta.textContent = full ? '修为圆满' : `约 ${fmtDur(left)}后可突破`;
     this.rateT.textContent = `吐纳 +${fmtNum(rate)}/秒`;
     this.qiL.textContent = '灵气';
-    this.qiFill.style.width = Math.min(100, S.qi / S.qiMax * 100) + '%';
+    this.qiFill.style.width = Math.max(0, Math.min(100, S.qi / S.qiMax * 100)) + '%';
     const qiLeft = S.qi < S.qiMax ? (S.qiMax - S.qi) / C.qiPerHour * HOUR : 0;
-    this.qiR.textContent = `${fmtNum(S.qi)}/${fmtNum(S.qiMax)}` + (qiLeft > 0 ? ` · ${fmtTime(qiLeft)}回满` : ' · 已满');
+    this.qiR.textContent = `${fmtNum(Math.max(0, Math.floor(S.qi)))}/${fmtNum(S.qiMax)}` + (qiLeft > 0 ? ` · ${fmtTime(qiLeft)}回满` : ' · 已满');
     const ins = (S.insightUntil ?? 0) - now();
     this.buffT.style.display = ins > 0 ? '' : 'none'; if (ins > 0) this.buffT.textContent = `悟道加速 · 剩余 ${fmtTime(ins)}`;
     const canPill = Object.entries(S.pills ?? {}).some(([id, n]) => n > 0 && ['cultivation', 'recovery', 'insight'].includes(pillOf(id)?.kind));
@@ -931,7 +945,7 @@ SCREENS.alchemy = {
     this.embers.style.display = this.firing ? '' : 'none'; this.smoke.style.display = hot ? '' : 'none';
     const nm = b => recipeOf(b.recipeId)?.name ?? b.pillId;
     this.stT.textContent = ready.length ? `丹成 · ${ready.map(nm).join('、')}` : cur ? `炼制中 · ${nm(cur)}` : q.length ? '等待开炉' : '丹炉空闲';
-    this.subT.textContent = ready.length ? '点「收丹」逐炉结算（可能炸炉）' : cur ? `还需 ${fmtTime(cur.readyAt - t)} · 离线照常炼制` : '选一张丹方开炉';
+    this.subT.textContent = ready.length ? '点「收丹」逐炉结算（可能炸炉）' : cur ? `还需 ${fmtTime(cur.readyAt - t)} · 离线照常炼制` + (S.accel?.open && S.accel.furnaceLeftMs >= 60000 ? ' · 点炉位可灵石加速' : '') : '选一张丹方开炉';
     this.btnT.textContent = ready.length ? '收 丹' : q.length >= S.alchemy.queueMax ? '炉位已满' : q.length ? '排 队' : '开 炉';
     this.slots.forEach((s, i) => { const b = q[i]; s.ic.style.display = b ? '' : 'none'; s.fr.style.filter = b ? '' : 'brightness(.7)';
       const fk = !b ? 'furnace_slot' : b.readyAt <= t ? 'furnace_slot_done' : b.startedAt <= t ? 'furnace_slot_active' : 'furnace_slot';
@@ -947,8 +961,15 @@ SCREENS.alchemy = {
         this.recentBox.append(c); }); }
   },
   tick() { this.update(); },
-  tapSlot(i) { const b = S.alchemy.queue[i]; if (!b) return this.openMat(this.recent()[0]); if (b.readyAt <= now()) this.claim(); else toast(`${recipeOf(b.recipeId)?.name}：还需 ${fmtTime(b.readyAt - now())}`); },
+  // 灵石加速（v38 stone_accel）：筑基起，每天最多 2 小时，每炉最多缩短一半
+  accel() { const A = S.accel ?? {};
+    if (!A.open) return toast('筑基后可用灵石加速丹炉');
+    if (!(A.furnaceLeftMs >= 60000)) return toast('今日丹炉加速额度已用完（每天 2 小时）');
+    const go = () => run(async () => { toast(await act('accelFurnace')); this.update(); });
+    return confirmBox(`用灵石加速这一炉？今日还能缩短 ${+(A.furnaceLeftMs / 3600000).toFixed(1)} 小时，每小时 ${fmtNum(A.furnacePerHour)} 灵石（每炉最多缩短一半）`, go); },
+  tapSlot(i) { const b = S.alchemy.queue[i]; if (!b) return this.openMat(this.recent()[0]); if (b.readyAt <= now()) this.claim(); else if (b.startedAt <= now() && S.accel?.open && S.accel.furnaceLeftMs >= 60000) this.accel(); else toast(`${recipeOf(b.recipeId)?.name}：还需 ${fmtTime(b.readyAt - now())}`); },
   mainAction() { const q = S.alchemy.queue; if (q.some(b => b.readyAt <= now())) return this.claim();
+    if (q.length >= (S.alchemy?.queueMax ?? 2) && S.accel?.open) return this.accel();
     if (q.length >= S.alchemy.queueMax) return toast('两个炉位都在用，等丹成后收丹'); this.openMat(this.recent()[0]); },
   claim() { run(async () => { const m = await act('claimFurnace'); const {FX, FY} = this.F;
     m.split('；').forEach((one, i) => setTimeout(() => { const fail = /失败/.test(one);
@@ -1825,7 +1846,14 @@ SCREENS.adventure = {
     for (let i = 1; i <= top; i++) { const on = i === tier, c = tap(540 - top * 59 + (i - 1) * 118, 204, 104, 58, () => { this.tier = i; this.key = ''; this.update(); });
       c.append(div(0, 0, 104, 58, {borderRadius: '29px', background: on ? 'linear-gradient(#f3d58a,#b8873a)' : 'rgba(10,30,40,.6)', border: '2px solid #c9a55a'}),
         text(i + '段', 0, 11, 104, 32, {color: on ? '#3a2208' : '#e6efe2'})); P.append(c); }
-    const list = el('div', 'scroll', {left: '95px', top: '282px', width: '890px', height: queue ? '480px' : '520px'}); P.append(list);
+    // 技能耗灵气（FINAL8）：筑基起才有；两个开关
+    const SQ = S.skillQi ?? {}, sq = SQ.cost > 0;
+    if (sq) { const chip = (label, key, x) => { const on = SQ[key] !== false, c = tap(x, 274, 420, 50, () => run(async () => { toast(await act('setSkillQi', {kind: key, enabled: !on})); this.key = ''; this.update(); }));
+        c.append(div(0, 0, 420, 50, {borderRadius: '25px', background: on ? 'rgba(60,110,90,.7)' : 'rgba(10,30,40,.6)', border: `2px solid ${on ? '#8fe0a0' : '#7a8a90'}`}),
+          text(`${on ? '✓' : '✗'} ${label}`, 0, 10, 420, 30, {color: on ? '#d8ffe0' : '#a9b6bc', fontSize: '26px'})); return c; };
+      P.append(text(`技能每放一次耗灵气 ${SQ.cost}，开场一次扣好；灵气不够技能就少放`, 0, 236, 1080, 26, {color: '#9fd8ff', fontSize: '24px'}),
+        chip('保留突破灵气', 'reserve', 100), chip('灵气不够自动服回气丹', 'autoPill', 560)); }
+    const list = el('div', 'scroll', {left: '95px', top: (sq ? 340 : 282) + 'px', width: '890px', height: (queue ? 480 : 520) - (sq ? 58 : 0) + 'px'}); P.append(list);
     const CH = 206, rows = maps.filter(m => m.tier === tier).sort((a, b) => a.layer - b.layer);
     list.append(div(0, 0, 10, rows.length * CH));
     rows.forEach((m, i) => {
@@ -1954,7 +1982,7 @@ SCREENS.vein = {
     const pct = Math.min(1, (S.qi ?? 0) / (v.qiMax || 1));
     P.append(text(`灵脉 ${v.level ?? 1} 级`, 0, 74, 1080, 46, {}, 't gold'),
       text(`灵脉决定灵气容量和吐纳速度：每级吐纳 +4%，现在 ×${(1 + .04 * ((v.level ?? 1) - 1)).toFixed(2)}${S.cultivation?.xpRateMax ? `（本境界升满的 ${Math.round(100 * S.cultivation.xpRate / S.cultivation.xpRateMax)}%）` : ''}`, 0, 140, 1080, 26, {color: '#a9c0d6'}),
-      text(`灵气 ${fmtNum(S.qi ?? 0)} / ${fmtNum(v.qiMax ?? 0)}`, 0, 230, 1080, 34, {}, 't gold'),
+      text(`灵气 ${fmtNum(Math.max(0, Math.floor(S.qi ?? 0)))} / ${fmtNum(v.qiMax ?? 0)}`, 0, 230, 1080, 34, {}, 't gold'),
       img('bar_qi_frame', 190, 270, 700),
       div(270, 352, 540, 40, {background: 'rgba(0,0,0,.35)', borderRadius: '20px'}),
       div(270, 352, 540 * pct, 40, {background: 'linear-gradient(90deg,#2fa8b4,#9ff0e8)', borderRadius: '20px', boxShadow: '0 0 18px rgba(120,240,220,.6)'}));
@@ -2041,23 +2069,56 @@ const MON_ART = new Set('m11 m12 m13 m14 m21 m22 m23 m24 m31 m32 m33 m34 m41 m42
 const SEG = ['一', '二', '三', '四', '五', '六', '七'];
 // 每一类：条目列表 { id, name, art(图), raw(是不是直接给地址), got, q(颜色档), lines(详情文字) }
 const CODEX = {tab: 0, sheet: null};
+// 图鉴六录（w11_codex）：数据来自服务器 S.codex6（已登记、可登记、当前加成）；got = 已登记，can = 现在就能登记
+const pctTxt = (v, d = 1) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(d)}%`;
+const SLOT_CN = {weapon: '武器', robe: '法衣', charm: '护符', shoes: '鞋履'}, SLOT_IDX = ['weapon', 'robe', 'charm', 'shoes'];
+const FORM_CN = ['常见', '精英', '凶厉', '异种'], FORM_TINT = ['', 'hue-rotate(40deg) saturate(1.4)', 'hue-rotate(-30deg) saturate(1.8) brightness(1.05)', 'hue-rotate(170deg) saturate(1.6)'];
 const codexTabs = () => {
-  const C = S?.codex ?? {}, has = (k, id) => (C[k] ?? []).includes(id);
+  const X = S?.codex6 ?? {}, B = X.bonus ?? {}, N = B.counts ?? {}, seen = S?.codex ?? {}, has = (k, id) => (seen[k] ?? []).includes(id);
+  const reg = (k, id) => (X[k] ?? []).includes(id);
+  const herbs = (CAT.herbs ?? []).map(h => { const got = reg('herb', h.name), have = X.herbHave?.[h.name] ?? 0;
+    return {id: h.id, name: h.name, art: herbKeyOf(h.id), got, seen: got || has('herb', h.name), can: !got && have >= 8, q: Math.min(6, h.tier ?? 1),
+      act: {kind: 'herb', herbId: h.id}, cost: '交 8 株', lines: [`${h.tier ?? 1} 阶灵草 · 库存 ${have} 株`, got ? '已登记' : '登记：首次交 8 株（先交年份、品质低的）', '获得：灵田种植 · 签到 · 坊市']}; });
+  const pillIds = X.pillSlots ?? [], extra = X.extraPills ?? [];
+  const pills = [...pillIds, ...extra].map(id => { const p = pillOf(id) ?? {name: id}, ex = extra.includes(id), got = ex ? reg('extra', id) : reg('pill', id), have = S?.pills?.[id] ?? 0;
+    return {id, name: p.name, art: iconOfPill(id), got, seen: got || has('pill', id), can: !got && have > 0, q: qOfPill(p.grade), act: {kind: 'pill', pillId: id}, cost: '交 1 颗',
+      lines: [`${p.grade ?? ''} · ${PILL_USE[p.kind] ?? '仅供收藏'} · 库存 ${have}`, got ? '已登记' : '登记：交 1 颗', ex ? '获得：七段历练掉落 · 稀有收藏' : '获得：丹房炼制']}; });
+  const gears = [];
+  for (let t = 1; t <= 7; t++) SLOT_IDX.forEach((slot, si) => { for (let g = 0; g < 5; g++) { const key = `${t}-${si}-${g}`, got = reg('gear', key), spare = X.spareGear?.[key];
+    gears.push({id: key, name: `${t}阶${SLOT_CN[slot]}`, art: gearIcon(slot, t), got, seen: got || !!spare, can: !got && !!spare, q: g, act: {kind: 'gear', equipmentId: spare}, cost: '交 1 件',
+      lines: [`${t} 阶 · ${GRADE_NAME[g] ?? ''} · ${SLOT_CN[slot]}`, got ? '已登记' : spare ? '登记：交一件没穿的（储物戒里有）' : '登记：交一件没穿的同阶同品装备', '获得：历练掉落 · 签到 · 宝箱']}); } });
+  const gfs = (CAT.manuals ?? []).map(m => { const id = m.gongfa_id ?? m.id; return {id, name: m.name ?? id, art: gfIconKey(id), got: !!(S?.ownedManuals ?? {})[id], q: qOfGf(m.quality),
+    lines: [`${m.quality ?? ''}品功法${m.min_realm ? ` · ${m.min_realm}可修` : ''}`, '学会即登记，不用交东西', '获得：历练掉落残页，十页合成一部']}; });
+  const kills = X.bandKills ?? {}, need = X.monKills ?? 200, mats = S?.loot?.materials ?? {};
+  const mons = MON_NAMES.flatMap((row, t) => row.map((n, s) => { const id = `m${t + 1}${s + 1}`, cells = X.mon?.[t + 1] ?? 0;
+    const forms = FORM_CN.map((_, f) => f * 5 + s < cells), lit = forms.filter(Boolean).length, next = cells < 20 && cells % 5 === s;
+    return {id, name: n, raw: MON_ART.has(id) ? `lilian/mon/${id}_idle.webp` : 'lilian/img/wolf_idle.webp', got: lit > 0, seen: lit > 0 || has('mon', id), boss: s === 4, forms,
+      can: next && (kills[t + 1] ?? 0) >= need && (mats[t + 1] ?? 0) >= 5, act: {kind: 'mon', tier: t + 1}, cost: '交 5 份妖材',
+      lines: [`${SEG[t]}段${s === 4 ? '首领' : '妖兽'} · 已点亮 ${lit}/4 形态（${FORM_CN.filter((_, f) => forms[f]).join('、') || '无'}）`,
+        `本段累计击杀 ${fmtNum(kills[t + 1] ?? 0)} / ${fmtNum(need)} · ${SEG[t]}段妖材 ${mats[t + 1] ?? 0} 份`,
+        `击杀满 ${fmtNum(need)} 后每交 5 份本段妖材点亮一格，按 常见 → 精英 → 凶厉 → 异种 依次点亮`]}; }));
+  const chaps = (X.chapters ?? []).map((n, i) => ({id: 'ch' + i, name: n, art: 'ui_star', got: (X.chap ?? []).includes(i),
+    lines: [`第 ${i + 1} 章 · ${n}`, '机缘事件发生时自动登记，不用交东西', ['修炼时顿悟', '灵田收获出现变异', '炼成极品丹药', '历练中遇到机缘', '派遣弟子带回稀有种子'][i] ?? '']}));
+  const maps = (FAC?.maps ?? []).map(m => ({id: m.id, name: m.name, art: 'zone_' + m.zoneId, got: (S?.mapsSeen ?? []).includes(m.id),
+    lines: [`${m.tier}段第 ${m.layer} 张 · ${m.zoneName ?? ''}`, '历练图鉴加成（灵石 +2%／6 张，最多 +14%）随历练改版一起上线']}));
   const own = new Set(petOwned());
   const pets = PETS.map(p => ({id: p.id, name: p.n, raw: ART['pet_' + p.id + '_sit']?.src ?? petSrc(p.id, 'walk'), got: own.has(p.id), pet: p}));
-  const mons = MON_NAMES.flatMap((row, t) => row.map((n, s) => { const id = `m${t + 1}${s + 1}`;
-    return {id, name: n, raw: MON_ART.has(id) ? `lilian/mon/${id}_idle.webp` : 'lilian/img/wolf_idle.webp', got: has('mon', id), boss: s === 4,
-      lines: [`出没：历练 · ${SEG[t]}段各处${s === 4 ? '（首领）' : ''}`, s === 4 ? '每张图的第五只，体魄远胜同段妖兽' : `${SEG[t]}段常见妖兽`]}; }));
-  const pills = (CAT.pills ?? []).filter(p => p.kind !== 'realm').map(p => ({id: p.id, name: p.name, art: iconOfPill(p.id), got: has('pill', p.id), q: qOfPill(p.grade),
-    lines: [`${p.grade ?? ''} · ${PILL_USE[p.kind] ?? '仅供收藏'}`, CAT.recipes.some(r => r.pill_id === p.id) ? '获得：丹房炼制' : '获得：历练掉落 · 稀有收藏']}));
-  const herbs = (CAT.herbs ?? []).map(h => ({id: h.id, name: h.name, art: herbKeyOf(h.id), got: has('herb', h.name), q: Math.min(6, (h.tier ?? 1)),
-    lines: [`${h.tier ?? 1} 阶灵草`, '获得：灵田种植 · 每日签到 · 坊市']}));
-  const gfs = (CAT.manuals ?? []).map(m => { const id = m.gongfa_id ?? m.id; return {id, name: m.name ?? id, art: gfIconKey(id), got: has('gf', id) || !!(S?.ownedManuals ?? {})[id], q: qOfGf(m.quality),
-    lines: [`${m.quality ?? ''}品功法${m.min_realm ? ` · ${m.min_realm}可修` : ''}`, '获得：历练掉落残页，十页合成一部']}; });
-  return [['神宠', pets, 3], ['妖兽', mons, 4], ['丹药', pills, 4], ['灵草', herbs, 4], ['功法', gfs, 4], ['道场', null, 3]];
+  const nx = (have, step, what) => `再登记 ${step - have % step} 个：${what}`;
+  return [
+    ['灵草', herbs, 4, `生长 ${pctTxt(B.grow - 1)} · 产量 ${pctTxt(B.yield - 1)}`, N.herb >= 60 ? '百草录已集齐' : nx(N.herb ?? 0, 10, '产量 +2%')],
+    ['丹药', pills, 4, `炉时 ${pctTxt(B.furnTime - 1)} · 成功率 +${(B.succPp ?? 0).toFixed(0)}% · 炼丹经验 ${pctTxt(B.alchExp - 1, 0)}`, N.pill >= 53 ? '百丹录已集齐' : nx(N.pill ?? 0, 10, '成功率 +1%、炼丹经验 +2%')],
+    ['装备', gears, 5, `攻 ${pctTxt(B.atk ?? 0, 2)} 防 ${pctTxt(B.def ?? 0, 2)} 血 ${pctTxt(B.hp ?? 0, 2)} · 闪避 +${(B.dodgePp ?? 0).toFixed(2)} 暴击 +${(B.critPp ?? 0).toFixed(2)}`,
+      '每部位登记满 5/10/20/30/35 件有阶段奖励；同一品级 28 件集齐再加；身上装备强化越高加得越多（最多 ×1.5）'],
+    ['功法', gfs, 4, `修炼速度 ${pctTxt(B.cult - 1, 2)}`, N.gf >= 92 ? '万法录已集齐' : `每部 +0.05%，每 10 部再 +0.5%，92 部集齐再 +0.9%`],
+    ['妖兽', mons, 5, `对妖伤害 ${pctTxt(B.dmgVs - 1, 2)} · 承伤 ${pctTxt(B.dmgTaken - 1)}`, `每格 +0.04% 对妖伤害；每满 20 格承伤 −0.4%；一段 20 格集齐运气 +5`],
+    ['天机', chaps, 3, `运气 ${B.luck ?? 0} · 机缘 ×${(B.fateMult ?? 1).toFixed(2)}`, '运气来自：天机每章 +5、万妖每段集齐 +5、百兵集齐 +20、万法集齐 +20'],
+    ['地图', maps, 3, '历练过的地图会点亮', '历练图鉴加成随历练改版一起上线'],
+    ['神宠', pets, 3, '选一只随身：修炼页陪着你，历练当坐骑', '纯外观，不加属性'],
+    ['洞天', null, 3, '', '']];
 };
 const codexCount = () => codexTabs().reduce((a, [, l]) => a + (l ? l.filter(e => e.got).length : 0), 0);
-const codexFresh = () => { let seen = 0; try { seen = +(localStorage.getItem('yimai-codex-seen') ?? 0); } catch {} return codexCount() > seen; };
+// 红点：有能登记的（交了就有加成）
+const codexFresh = () => codexTabs().some(([, l]) => l?.some(e => e.can));
 function openCodex(tab) {
   if (tab != null) CODEX.tab = tab;
   try { localStorage.setItem('yimai-codex-seen', String(codexCount())); } catch {}
@@ -2065,27 +2126,35 @@ function openCodex(tab) {
   const sh = sheet(150, 2150, '万象图鉴', ''); CODEX.sheet = sh;
   const render = () => {
     const tabs = codexTabs(), B = sh.body; B.replaceChildren();
-    tabs.forEach(([n, list], i) => { const on = i === CODEX.tab, c = tap(i * 160, 0, 150, 76, () => { CODEX.tab = i; render(); });
-      c.append(div(0, 0, 150, 76, {borderRadius: '14px', background: on ? 'linear-gradient(#f6dc94,#c08c3a)' : 'linear-gradient(#1e4a46,#0e2a2c)', border: `2px solid ${on ? '#fff0b8' : '#8a7340'}`,
-        boxShadow: on ? '0 0 18px rgba(255,214,120,.55)' : 'none'}), text(n, 0, 20, 150, 36, {color: on ? '#3a2208' : '#d6e6dc', fontWeight: on ? 700 : 400}));
+    tabs.forEach(([n, list], i) => { const on = i === CODEX.tab, c = tap(i * 107.5, 0, 100, 72, () => { CODEX.tab = i; render(); }), dot = list?.some(e => e.can);
+      c.append(div(0, 0, 100, 72, {borderRadius: '14px', background: on ? 'linear-gradient(#f6dc94,#c08c3a)' : 'linear-gradient(#1e4a46,#0e2a2c)', border: `2px solid ${on ? '#fff0b8' : '#8a7340'}`,
+        boxShadow: on ? '0 0 18px rgba(255,214,120,.55)' : 'none'}), text(n, 0, 18, 100, 36, {fontSize: '30px', color: on ? '#3a2208' : '#d6e6dc', fontWeight: on ? 700 : 400}));
+      if (dot) c.append(div(82, -4, 20, 20, {borderRadius: '50%', background: '#e8453c', border: '2px solid #fff3c4'}));
       B.append(c); });
-    const [name, list, cols] = tabs[CODEX.tab];
-    const box = el('div', 'scroll', {left: '0px', top: list ? '180px' : '110px', width: '960px', height: list ? '1740px' : '1810px'}); B.append(box);
+    const [name, list, cols, now1, next1] = tabs[CODEX.tab];
+    const box = el('div', 'scroll', {left: '0px', top: list ? '250px' : '110px', width: '960px', height: list ? '1670px' : '1810px'}); B.append(box);
     if (!list) { SCREENS.cultivate.galleryInto(box, () => sh.close()); return; }
-    const got = list.filter(e => e.got).length;
-    B.append(text(`已收录 ${got} / ${list.length}`, 0, 104, 300, 34, {textAlign: 'left', color: '#ffe7a8'}),
-      div(310, 116, 650, 18, {borderRadius: '9px', background: 'rgba(0,0,0,.55)', border: '2px solid #a8874a'}),
-      div(312, 118, 646 * got / Math.max(1, list.length), 14, {borderRadius: '7px', background: 'linear-gradient(90deg,#3fc8a0,#f3d58a)', boxShadow: '0 0 10px rgba(243,213,138,.7)'}));
-    const cw = cols === 3 ? 306 : 228, gap = (960 - cols * cw) / (cols - 1), ch = cw * 4 / 3;
+    const got = list.filter(e => e.got).length, cans = list.filter(e => e.can).length;
+    // 顶部：已登记几个、当前加成、下一档
+    B.append(text(`已登记 ${got} / ${list.length}`, 0, 92, 300, 34, {textAlign: 'left', color: '#ffe7a8'}),
+      div(250, 104, cans ? 430 : 710, 16, {borderRadius: '8px', background: 'rgba(0,0,0,.55)', border: '2px solid #a8874a'}),
+      div(252, 106, (cans ? 426 : 706) * got / Math.max(1, list.length), 12, {borderRadius: '6px', background: 'linear-gradient(90deg,#3fc8a0,#f3d58a)'}),
+      text('当前：' + now1, 0, 142, 960, 32, {textAlign: 'left', color: '#bff0d8', fontSize: '28px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}),
+      text(next1, 0, 188, 960, 30, {textAlign: 'left', color: '#c4d4dc', fontSize: '24px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}));
+    if (cans) B.append(smallBtn(`一键登记 ${cans}`, 700, 84, 260, () => run(async () => { toast(await act('codexReg', {kind: 'all'})); render(); SCREENS.cultivate.codexDot?.(); })));
+    const cw = cols === 3 ? 306 : cols === 5 ? 180 : 228, gap = (960 - cols * cw) / (cols - 1), ch = cw * 4 / 3;
     list.forEach((e, i) => { const x = (i % cols) * (cw + gap), y = Math.floor(i / cols) * (ch + 20);
       const active = e.pet && petActive() === e.id;
-      const b = tap(x, y, cw, ch, () => e.got || e.pet ? codexDetail(e, name, render) : toast(e.lines?.[0] ? `尚未收录 · ${e.lines[e.lines.length - 1]}` : '尚未收录'));
-      b.append(img(e.got || e.raw ? 'ui_codex_card' : 'ui_codex_lock', 0, 0, cw, ch, e.got ? {} : e.raw ? {filter: 'grayscale(1) brightness(.42)'} : {}));
+      const b = tap(x, y, cw, ch, () => codexDetail(e, name, render)), lit = e.got || e.seen || e.can;
+      b.append(img(lit || e.raw ? 'ui_codex_card' : 'ui_codex_lock', 0, 0, cw, ch, e.got ? {} : lit ? {filter: 'grayscale(.7) brightness(.7)'} : e.raw ? {filter: 'grayscale(1) brightness(.42)'} : {}));
       const pad = cw * .12, iw = cw - pad * 2, ih = ch * .62;
-      if (e.raw) b.append(rawImg(e.raw, pad, ch * .1, iw, ih, {objectFit: 'contain', filter: e.got ? 'drop-shadow(0 6px 8px rgba(0,0,0,.35))' : 'brightness(0) opacity(.55)'}));
-      else if (e.art && e.got) b.append(img(e.art, pad + iw * .15, ch * .14, iw * .7, ih * .8, {objectFit: 'contain'}));
+      if (e.raw) b.append(rawImg(e.raw, pad, ch * .1, iw, ih, {objectFit: 'contain', filter: e.got ? 'drop-shadow(0 6px 8px rgba(0,0,0,.35))' : lit ? 'grayscale(.8) brightness(.6)' : 'brightness(0) opacity(.55)'}));
+      else if (e.art && lit) b.append(img(e.art, pad + iw * .15, ch * .14, iw * .7, ih * .8, {objectFit: 'contain', filter: e.got ? '' : 'grayscale(.8) brightness(.65)'}));
+      if (e.forms) e.forms.forEach((on, f) => b.append(div(cw / 2 - 46 + f * 24, ch * .7, 18, 18, {borderRadius: '50%', border: '2px solid #d6b46c', background: on ? ['#e8e2c8', '#7be07b', '#ff8a5a', '#c78cff'][f] : 'rgba(0,0,0,.5)'})));
+      if (e.can) b.append(div(cw - 96, 8, 88, 34, {borderRadius: '17px', background: 'linear-gradient(#ffe08a,#d99a2a)', border: '2px solid #fff3c4', boxShadow: '0 0 12px rgba(255,214,120,.8)'}),
+        text('可登记', cw - 96, 11, 88, 28, {fontSize: '20px', color: '#4a2a06', fontWeight: 700}));
       b.append(div(cw * .08, ch * .78, cw * .84, ch * .13, {borderRadius: '10px', background: e.got ? 'rgba(20,48,44,.82)' : 'rgba(20,20,22,.7)', border: '1px solid rgba(214,180,108,.6)'}),
-        text(e.got ? e.name : '？？？', cw * .08, ch * .78 + (ch * .13 - 30) / 2, cw * .84, 30, {fontSize: cw > 260 ? '28px' : '24px', color: e.got ? (e.q != null ? QCOLOR[e.q] ?? '#fff' : '#f4ead0') : '#8a8a8a',
+        text(lit ? e.name : '？？？', cw * .08, ch * .78 + (ch * .13 - 30) / 2, cw * .84, 30, {fontSize: cw > 260 ? '28px' : cw < 200 ? '20px' : '24px', color: e.got ? (e.q != null ? QCOLOR[e.q] ?? '#fff' : '#f4ead0') : lit ? '#b8b0a0' : '#8a8a8a',
           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}));
       if (e.pet) { const G = PET_GRADE[e.pet.g]; b.append(div(cw - 92, 14, 80, 40, {borderRadius: '20px', background: G.bg, border: '2px solid #f3d58a', opacity: e.got ? 1 : .6}),
         text(G.n, cw - 92, 18, 80, 30, {fontSize: '22px', color: '#fff', textShadow: '0 1px 2px #000'})); }
@@ -2103,7 +2172,7 @@ function codexDetail(e, cat, back) {
   if (e.raw) B.append(rawImg(e.got || e.pet ? e.raw : '', 80, 40, 800, 660, {objectFit: 'contain', filter: e.got ? 'drop-shadow(0 18px 20px rgba(0,0,0,.45))' : 'brightness(0) opacity(.6)'}));
   else if (e.art) B.append(img(e.art, 280, 120, 400, 400, {objectFit: 'contain'}));
   B.append(div(230, 740, 500, 100, {borderRadius: '50px', background: 'linear-gradient(#24584f,#0f2e2c)', border: '3px solid #d6b46c', boxShadow: '0 0 24px rgba(214,180,108,.4)'}),
-    text(e.got ? e.name : '？？？', 230, 762, 500, 56, {fontSize: '48px', color: '#ffe7a8', letterSpacing: '6px'}, 'cal'));
+    text(e.got || e.seen || e.can ? e.name : '？？？', 230, 762, 500, 56, {fontSize: '48px', color: '#ffe7a8', letterSpacing: '6px'}, 'cal'));
   let y = 870;
   if (e.pet) { const G = PET_GRADE[e.pet.g]; B.append(div(400, y, 160, 54, {borderRadius: '27px', background: G.bg, border: '2px solid #f3d58a'}), text(G.n, 400, y + 10, 160, 34, {color: '#fff', textShadow: '0 1px 3px #000'})); y += 90; }
   const lines = e.pet ? [e.pet.d] : e.lines ?? [];
@@ -2115,6 +2184,9 @@ function codexDetail(e, cat, back) {
       el('div', null, {marginTop: '10px', fontSize: '28px', color: '#2f6a58'}, '获取途径：' + (e.pet.how ?? '暂未开放 · 敬请期待')));
   } else lines.slice(1).forEach(l => card.append(el('div', null, {marginTop: '10px', fontSize: '28px', color: '#5a4a2a'}, l)));
   B.append(card); y += (e.pet ? 420 : 260) + 50;
+  if (e.act && !e.got) B.append(e.can ? smallBtn(`登 记（${e.cost}）`, 230, y, 500, () => run(async () => { toast(await act('codexReg', e.act)); fxBurst?.('fx_upgrade'); sh.close(); back?.(); SCREENS.cultivate.codexDot?.(); }))
+    : text('还不能登记：' + (e.lines?.[1] ?? ''), 0, y + 20, 960, 34, {color: '#9aa4ac', fontSize: '26px'}));
+  else if (e.act && e.forms && e.can) B.append(smallBtn(`点亮下一格（${e.cost}）`, 230, y, 500, () => run(async () => { toast(await act('codexReg', e.act)); sh.close(); back?.(); })));
   if (e.pet) {
     const on = petActive() === e.id;
     if (!e.got) B.append(text('尚未收服', 0, y + 20, 960, 40, {color: '#9aa4ac'}));

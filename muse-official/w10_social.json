@@ -1,0 +1,81 @@
+{
+ "_meta": {
+  "name": "w10 社交规则配置（浇灌/论道/置换/偷菜/护法）",
+  "status": "正式配置（2026-12-02，第 106 条由草稿转正）",
+  "source_draft": "social_rules_draft.json（第 35 批，md5 b85b4bc8fde7991514d6b61260982abe）",
+  "source": "第 33 批定稿（Claude 第 38 条消息，2026-12-01 14:25）；第 34 批护法（Claude 第 38 条 G3）；Claude 第 106 条转正",
+  "baseline_note": "不进单人模拟基线；判读按相对线（不超过不开时的 1.10 倍）；终局余额 ≤ FINAL 3 倍线不判社交功能"
+ },
+ "watering_浇灌": {
+  "per_plot_per_cycle_max": 5,
+  "per_action": "剩余生长时间 × 0.98",
+  "total_cap": "合计最多 −10%",
+  "yield_effect": "不加产量",
+  "source": "第 32 批命令（Claude 第 34 条消息）H1；第 33 批定稿（第 38 条消息）",
+  "v03_confirm": false
+ },
+ "discussion_论道": {
+  "per_friend": "当天吐纳 +0.2%",
+  "max_friends": 5,
+  "total_cap": "当天吐纳 +1%",
+  "intimacy": "同时增加亲密度；高亲密度允许更多交易（第 33 批只计吐纳增益，不计亲密度交易数）",
+  "caliber_history": "旧口径（第 32 批）：每人每天 5 次论道，每次加灵气 = 2% 当前灵气上限，实测加 0（灵气池每日自动回满）；新口径（第 33 批命令，第 36 条消息）：改加吐纳 +0.2%/位",
+  "source": "第 33 批命令（Claude 第 36 条消息）H1 新口径；第 33 批定稿（第 38 条消息）",
+  "v03_confirm": false
+ },
+ "exchange_置换": {
+  "value_diff_cap": "每笔价值差 ≤20%（按给出价值计：收到 = 给出 × 1.2；差价 = 收到/6）",
+  "daily_received_cap": "每日收到价值 ≤ 近 7 日日均历练毛收入 50%",
+  "daily_trades_max": 3,
+  "fee": "收到方付 5%（按收到价值计）",
+  "spirit_stone_direct_transfer": "灵石不可直转",
+  "net_gain": "净得 = 收到 × 0.11667 ≈ 日收入 5.83%（第 33 批实测；9.5% shorthand 作废，以命令字面规则为准）",
+  "alt_rule": "小号数不进公式：上限按大号每日收到价值计，多开小号不增加输送（第 33 批 EE4 ≡ EE2 即为规则有效的证明）",
+  "caliber_history": "第 32 批旧口径：当天收入 10%、价值差 30%（作废）；第 33 批新口径：价值差 ≤20%、每日收到 ≤ 近 7 日日均历练毛收入 50%、每天 ≤3 笔、收到方付 5%、灵石不可直转",
+  "source": "第 33 批命令（Claude 第 36 条消息）H2 三项硬上限；第 33 批定稿（第 38 条消息）",
+  "v03_confirm": false
+ },
+ "stealing_偷菜": {
+  "protection_after_maturity_hours": 1,
+  "max_thefts_per_plot_per_cycle": 1,
+  "max_thefts_per_person_per_day": 10,
+  "plants_per_theft": "每次 2–5 株",
+  "excluded": "万年灵草等高品不能偷",
+  "accepted_victim_loss": "被偷方周期最多慢 1 天、余额少不到 1%（第 33 批实测：周期 +0/0/+1 天，余额 −0.87%/−0.76%/−0.38%）",
+  "source": "第 32 批命令（Claude 第 34 条消息）；第 33 批定稿（第 38 条消息）",
+  "v03_confirm": false
+ },
+ "guardian_护法": {
+  "effect": "硬冲成功率 +1%/位",
+  "max_guardians": 5,
+  "hard_rush_success_range": "5% → 10%",
+  "baseline": "不进单人模拟基线（社交功能）；上线可选",
+  "measured_effect": "第 34 批实测：卡关中位缩短量 0（6 门 × 3 画像全部 0.0 天），p90 缩短 0 或 ±1 天；硬冲占比 2–8%，影响很小",
+  "source": "第 34 批命令 G3（Claude 第 38 条消息）；第 34 批结论（第 40 条消息）",
+  "v03_confirm": false
+ },
+ "anti_alt_measures_防小号_模拟之外": {
+  "account_age_days_min": 7,
+  "realm_min": "筑基以上才能置换",
+  "same_device_or_real_name": "同一设备或同一实名的账号之间不能互相置换",
+  "note": "模拟之外，写进聊天需求文档（聊天需求文档尚未建立，本条只记录于此与第 33 批收尾记录）",
+  "source": "Claude 第 36 条消息",
+  "v03_confirm": false
+ },
+ "judgment_caliber_判读口径_定稿": {
+  "social_relative_line": "社交功能只按相对线判：不超过不开时的 1.10 倍",
+  "balance_3x_line": "终局余额 ≤ FINAL 3 倍线不再用来判社交功能（防系统性通胀；玩家间置换与偷菜在全服是零和的，手续费还是净回收）；3 倍线继续管单人系统的改动",
+  "alt_line": "小号线只判 EE2（仅 H2）：周期差 0/0/0、余额 1.056 倍，干净通过；含互助的合并臂按“合计周期最多快 5 天”判（EE3 快 4/2/1 天，通过）",
+  "stealing_judgment": "偷菜按零和处理，只判被偷方损失",
+  "source": "第 33 批定稿（Claude 第 38 条消息）",
+  "v03_confirm": false
+ },
+ "related_market_rule_关联坊市规则": {
+  "breakthrough_pill_listing_price_range": "[1×, 2×] 系统市场价",
+  "market_price": "系统市场价 = 500 × P_KILL[新段]",
+  "note": "由第 34 批 GG2（价格 ×3）得出：标价 ×3 时轻度玩家第 10 天到元婴门买不起；挂价上限防炒价卡死后来玩家；本条已写入正式配置 W-01 realm_gates（第 35 批 C1），此处仅作交叉引用",
+  "source": "Claude 第 40 条消息",
+  "v03_confirm": false
+ },
+ "version": "v3.8-106-final"
+}

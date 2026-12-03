@@ -1,3 +1,7 @@
+import {accelFurnace, accelField, accelView} from './stone-accel.mjs';
+import {codexBonus, codexView, registerHerb, registerPill, registerGear, registerMonster, registerAll} from './codex6.mjs';
+const codexCult = s => codexBonus(s).cult;
+import {setSkillQi, skillQiPrefs, skillQiCost} from './skill-qi.mjs';
 import {loadManualRules,synthesizeManual,trainManuals,manualBonus} from './manual-service.mjs';
 import {estateView,upgradeEstate,dispatch,claimDispatch,recruit, estatePanel } from './estate.mjs';
 import { loadAdventure, startAdventure, queueAdventure, finishAdventure, settleAdventures, adventureView, adventureQueueView, mapForecast } from './adventure-service.mjs';
@@ -67,7 +71,7 @@ export function settle(s, now, manualRules) {
     const onlineBoost=Math.max(0,Math.min(boostedUntil,onlineUntil)-s.since);
     const offlineBoost=counted.reduce((t,[a,b])=>t+Math.max(0,Math.min(b,boostedUntil)-a),0);
     trainManuals(s,manualRules,online+offline*offlineRate+.5*(onlineBoost+offlineBoost*offlineRate),now);
-    s.xp += cultivationRate(s.realm, s.vein) * (online + offline * offlineRate) / 1000;
+    s.xp += cultivationRate(s.realm, s.vein) * codexCult(s) * (online + offline * offlineRate) / 1000;   // 万法录修速加成（w11）
   }
   s.since = now;
 }
@@ -112,12 +116,15 @@ export function upgradeVein(state) {
 const present = ({furnace, furnaceQueue, adventure, adventureQueue, ...state}, revision, now) => ({
   ...state, manualBonus:manualBonus(state), estate:estateView(state), adventure:adventureView({adventure},now), adventureQueue:adventureQueueView({...state,adventureQueue},now), alchemy:furnaceView({...state,furnace,furnaceQueue}), revision, now, qiMax: qiCapacity(state.vein), target: goal(state),
   estatePanel:estatePanel(state,now),
+  // 技能耗灵气（FINAL8）：筑基起每放一次耗多少、两个开关
+  accel:accelView(state, now),   // 灵石加速：今日剩余额度与每小时价格
+  skillQi:{...skillQiPrefs(state), cost:state.realm >= 1 ? skillQiCost(state.realm) : 0},
   veinPanel:{level:state.vein, maxLevel:Math.min(10,state.realm+2), qiMax:qiCapacity(state.vein),
     nextQiMax:state.vein < Math.min(10,state.realm+2) ? qiCapacity(state.vein+1) : null,
     upgradeCost:state.vein < veinCap(state.realm) ? veinUpgradeCost(state.vein) : null},
   realmName: realmNames[state.realm], realmAttributes:realmAttributes(state.realm,state.layer),
   // 修炼页要的实时数字：吐纳每秒修为、离线倍率、灵气每小时恢复、下一次突破的成功率与消耗（全部来自 W-01 配置）
-  cultivation:{xpRate:cultivationRate(state.realm, state.vein), xpRateMax:cultivationRate(state.realm), offlineRate, qiPerHour:qiRegenPerHour(state.vein),
+  cultivation:{xpRate:cultivationRate(state.realm, state.vein) * codexCult(state), xpRateMax:cultivationRate(state.realm) * codexCult(state), offlineRate, qiPerHour:qiRegenPerHour(state.vein),
     next:{major:state.layer===layersPerRealm, ...(state.layer===layersPerRealm && state.realm < realmNames.length - 1 ? majorRules(state.realm + 1, state.failures, 0) : breakthroughRules(state.layer===layersPerRealm, state.failures, 0)),
       pillBonus:breakthroughPillBonus, pillMax:breakthroughPillMax, failures:state.failures,
       withPills:state.layer===layersPerRealm && !isGate(state.realm + 1) ? Array.from({length:breakthroughPillMax},(_,i)=>breakthroughRules(true,state.failures,i+1).chance) : [],
@@ -521,7 +528,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         if (resumed && !await db.swap(id,row.revision,row.data)) throw fail('状态已更新，请重试',409);
         if (resumed) await announce(state, trophies(before, state, catalog), now);
         if (path==='offline') return response({summary:state.offlineSummary??null});
-        return response({...present(state, row.revision+Number(resumed), now),adventureMaps:mapForecast(state,catalog),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),news:await recentNews(now)});
+        return response({...present(state, row.revision+Number(resumed), now),adventureMaps:mapForecast(state,catalog),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),codex6:codexView(state,catalog),news:await recentNews(now)});
       }
       if (path === 'logout' && method === 'POST') {
         await readJson(request,[]);
@@ -537,7 +544,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
       if (typeof requestId !== 'string' || !/^[\w-]{1,64}$/.test(requestId) || (!Number.isSafeInteger(revision) || revision < 0)) throw fail('无效请求');
       const signature = JSON.stringify([revision, action, index, kind, tier, equipmentId, slot, recipeId, year, pillId, pillCount, herb, quality, quantity, offerId, mapId, discipleId,
         ...(years === undefined ? [] : [years]), ...(zoneId === undefined ? [] : ['zone', zoneId]), ...(herbId === undefined ? [] : ['herb', herbId]),
-        ...(action==='setReminders' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : []), ...(trips === undefined ? [] : ['trips', trips]), ...(mailId === undefined ? [] : ['mail', mailId]), ...(realmPillId === undefined ? [] : ['rp', realmPillId]), ...(questId === undefined ? [] : ['q', questId]), ...(petId === undefined ? [] : ['pet', petId])]);
+        ...(action==='setReminders' || action==='setSkillQi' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : []), ...(trips === undefined ? [] : ['trips', trips]), ...(mailId === undefined ? [] : ['mail', mailId]), ...(realmPillId === undefined ? [] : ['rp', realmPillId]), ...(questId === undefined ? [] : ['q', questId]), ...(petId === undefined ? [] : ['pet', petId])]);
       const previous = receipts.find(entry => entry.id === requestId);
       if (previous) {
         if (previous.signature !== signature) throw fail('请求编号冲突', 409);
@@ -572,6 +579,12 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           const out = shown(() => claimQuest(state, catalog, questId, now, manualRules?.pageId)); message = out.message;
           if (out.urgent) questNews = {verb:'完成急报', what:out.urgent.title, kind:'悬赏', q:4};
           break; }
+        case 'codexReg': message = shown(() => kind === 'herb' ? registerHerb(state, catalog, catalog.herbs.get(herbId)?.name ?? herbId) :
+          kind === 'pill' ? registerPill(state, catalog, pillId) : kind === 'gear' ? registerGear(state, catalog, equipmentId) :
+          kind === 'mon' ? registerMonster(state, tier) : kind === 'all' ? registerAll(state, catalog) : (() => { throw fail('登记类型无效'); })()); break;
+        case 'accelFurnace': message = shown(() => accelFurnace(state, now, Number.isInteger(quantity) && quantity > 0 ? quantity * 60000 : Infinity)); break;
+        case 'accelField': if (!Number.isInteger(index)) throw fail('地块无效'); message = shown(() => accelField(state, now, index, Number.isInteger(quantity) && quantity > 0 ? quantity * 60000 : Infinity)); break;
+        case 'setSkillQi': message = shown(() => setSkillQi(state, kind, enabled)); break;
         case 'setPet': if (petId !== null && typeof petId !== 'string') throw fail('没有这只神宠'); message = shown(() => setPet(state, petId)); break;
         case 'refreshQuest': if (typeof questId !== 'string') throw fail('没有这张悬赏'); message = shown(() => refreshQuest(state, catalog, questId, now)); break;
         case 'questShop': if (typeof offerId !== 'string') throw fail('没有这件货'); message = shown(() => buyQuestShop(state, catalog, offerId, manualRules?.pageId)); break;
@@ -739,7 +752,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         if (action === 'sellHerbs' && hb > ha) qbump(state, 'sell', hb - ha); }
       trackRank(before, state, now);
       codexSync(state);
-      const result = {state:{...present(structuredClone(state), row.revision + 1, now),adventureMaps:mapForecast(state,catalog),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId)}, message};
+      const result = {state:{...present(structuredClone(state), row.revision + 1, now),adventureMaps:mapForecast(state,catalog),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),codex6:codexView(state,catalog)}, message};
       if (action === 'breakthrough') breakthroughRequestIds.push(requestId);
       if (breakthroughRequestIds.length) row.data.breakthroughRequestIds = breakthroughRequestIds;
       row.data.receipts = [...receipts.slice(-15), {id:requestId, signature, result}];

@@ -1,3 +1,4 @@
+import {codexBonus, codexChapter} from './codex6.mjs';
 import { recipeTerms, furnaceLevel, pillBreathingMs, herbYears, herbQualities, alchemyConfig } from './alchemy-rules.mjs';
 import { cultivationRate, BREAKTHROUGH_PILLS } from './rules.mjs';
 import species from './species.json' with {type:'json'};
@@ -125,8 +126,8 @@ export function alchemyPreview(state, catalog, recipeId, requested) {
     ingredients: draft.lines.map(({herbId, name, quantity, options, year, enough}) => ({herbId, name, quantity, year, enough,
       years: options.map(option => ({...option, disabled: !option.enough}))})),
     ready: draft.ok, minimumYear: draft.minimumYear, minimumQuality: draft.ok ? draft.minimumQuality : null,
-    successPercent: terms?.successPercent ?? null, expectedYield: terms?.yieldCount ?? null,
-    durationMs: terms ? (firstFurnace(state, queue) ? alchemyConfig.firstFurnaceMinutes * 60000 : terms.durationMs) : null,
+    successPercent: terms ? Math.min(98, terms.successPercent + codexBonus(state, catalog).succPp) : null, expectedYield: terms?.yieldCount ?? null,
+    durationMs: terms ? (firstFurnace(state, queue) ? alchemyConfig.firstFurnaceMinutes * 60000 : Math.round(terms.durationMs * codexBonus(state, catalog).furnTime)) : null,
     furnaceLevel: level, queueLength: queue.length, queueMax: alchemyConfig.queueMax,
     note: '预计出丹与成功率按实际配置药材计算',
   };
@@ -147,16 +148,19 @@ export function openFurnace(state, catalog, recipeId, requested, now, random) {
   const pill = catalog.pills.get(recipe.pillId);
   const terms = recipeTerms(recipe, {minimumYear: draft.minimumYear, minimumQuality: draft.minimumQuality,
     level: queuedLevel(state, queue)});
-  let durationMs = terms.durationMs;
+  // 百丹录（w11）：炉时 × furnTime、成功率 + succPp（封顶 98%）、炼丹经验（炉时累计）× alchExp
+  const cb = codexBonus(state, catalog);
+  let durationMs = Math.round(terms.durationMs * cb.furnTime);
   if (firstFurnace(state, queue)) durationMs = alchemyConfig.firstFurnaceMinutes * 60000;
+  terms.successPercent = Math.min(98, terms.successPercent + cb.succPp);
   const startedAt = Math.max(now, queue.at(-1)?.readyAt ?? now);
   const successful = random() * 100 < terms.successPercent;
   state.herbs = draft.herbs;
   state.spiritStones -= recipe.fireCost;   // 火耗在开炉／排队时预扣
   state.firstFurnaceDone = true;
   queue.push({recipeId, pillId: pill.id, startedAt, readyAt: startedAt + durationMs, durationMs,
-    successPercent: terms.successPercent, quantity: successful ? terms.yieldCount : 0,
-    dose: pill.kind === 'cultivation' ? cultivationRate(state.realm, state.vein) * pillBreathingMs(pill.grade) / 1000 : null});
+    successPercent: terms.successPercent, quantity: successful ? terms.yieldCount : 0, exp: cb.alchExp, grade: pill.grade,
+    dose: pill.kind === 'cultivation' ? cultivationRate(state.realm, state.vein) * codexBonus(state, catalog).cult * pillBreathingMs(pill.grade) / 1000 : null});
 }
 
 function deliver(state, batch) {
@@ -173,7 +177,8 @@ function deliver(state, batch) {
     }
   }
   state.pills = inventory;
-  state.furnaceMs = (state.furnaceMs ?? 0) + batch.durationMs;   // 成功、失败都累计炉时
+  state.furnaceMs = (state.furnaceMs ?? 0) + batch.durationMs * (batch.exp ?? 1);   // 成功、失败都累计炉时（百丹录加炼丹经验）
+  if (batch.quantity && batch.grade === '极品') codexChapter(state, 2);   // 天机录第 2 章：炼丹极品
 }
 
 // 领取所有已完成的炉（含离线期间完成的排队炉），按排队顺序结算。
@@ -195,6 +200,8 @@ export function debitPill(state, catalog, pillId, kind, quantity = 1) {
   return pill;
 }
 
+export const qiPillRestore=(grade,realm)=>[1600,3200,6400][grades.indexOf(grade)]*Math.max(1,Math.min(10,(realm??0)+2)/5);
+
 export function usePill(state,catalog,pillId,now) {
   const pill = catalog.pills.get(pillId);
   if (pill?.kind==='cultivation') {
@@ -211,7 +218,8 @@ export function usePill(state,catalog,pillId,now) {
   if (pill?.kind==='recovery') {
     if (state.qi>=2000*state.vein) reject('灵气已满');
     debitPill(state,catalog,pillId,'recovery');
-    state.qi=Math.min(2000*state.vein,state.qi+[1600,3200,6400][grades.indexOf(pill.grade)]);
+    // FINAL8：回复 = 基础值（下 1600 / 中 3200 / 极 6400）× max(1, 灵脉等级上限 ÷ 5)，灵脉等级上限 = min(10, 大境 + 2)；不给修为
+    state.qi=Math.min(2000*state.vein,state.qi+qiPillRestore(pill.grade,state.realm));
     return '已服用回气丹';
   }
   if (pill?.kind==='insight') {
