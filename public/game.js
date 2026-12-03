@@ -1234,7 +1234,9 @@ function noticeBtn() {
 }
 function noticePaint() {
   const b = NOTICE.el; if (!b) return;
-  b.replaceChildren(el('div', 'chatbtn-in mailbtn-in t', {fontSize: '46px'}, '告'));
+  // 翠玉圆框（和「聊」同款）里放卷轴图标，下面一行「公告」小字
+  const ring = el('div', 'chatbtn-in', {fontSize: 0}); ring.append(img('icon_manual_page', 14, 12, 64, 69, {objectFit: 'contain'}));
+  b.replaceChildren(ring, text('公告', -20, 112, NOTICE_BTN.s + 40, 30, {color: '#f3e2b0', textShadow: '0 1px 3px #000, 0 0 6px #000'}));
   if (NOTICE.list?.[0] && NOTICE.list[0].id !== noticeSeen()) b.append(el('div', 'chatbtn-n t', null, '新'));
 }
 function openNotices() {
