@@ -859,12 +859,19 @@ SCREENS.cultivate = {
     const place = () => { wrap.style.top = (FOOTY - (body.offsetHeight || pw * .6) - lift) + 'px'; wrap.style.transform = `scaleX(${face})`; if (lift) { sh.style.opacity = '.45'; sh.style.transform = 'scale(.7)'; } };
     body.onload = place; place();
     const hop = () => body.animate([{transform: 'translateY(0)'}, {transform: 'translateY(-34px) scaleY(1.03)'}, {transform: 'translateY(0) scaleY(.96)'}, {transform: 'translateY(0)'}], {duration: 620, easing: 'ease-out'});
-    wrap.onclick = e => { e.stopPropagation(); hop(); toast(`${p.n}蹭了蹭你`); };
+    // 睡觉 / 专属动作（有图的神宠）：夜里睡；点它或偶尔自己做一次专属动作，1.8 秒后回到原姿势
+    const pose = k => ART['pet_' + p.id + '_' + k], restK = sit && tod === 'night' && pose('sleep') ? 'sleep' : 'sit';
+    if (restK === 'sleep') { body.src = ART['pet_' + p.id + '_sleep'].src; body.style.animation = ''; }
+    const act = () => { if (!pose('act')) return hop(); body.src = ART['pet_' + p.id + '_act'].src; clearTimeout(this.petA);
+      this.petA = setTimeout(() => { body.src = ART['pet_' + p.id + '_' + restK].src; }, 1800); };
+    wrap.onclick = e => { e.stopPropagation(); act(); toast(restK === 'sleep' ? `${p.n}被你吵醒，伸了个懒腰` : `${p.n}蹭了蹭你`); };
     const idle = () => {
       if (!wrap.isConnected) return;
       const r = Math.random();
       if (r < .35) { face = -face; wrap.style.transform = `scaleX(${face})`; this.petT = setTimeout(() => { face = home; wrap.style.transform = `scaleX(${face})`; this.petT = setTimeout(idle, 6000 + Math.random() * 6000); }, 2500 + Math.random() * 2500); return; }
-      if (r < .6) hop();
+      if (restK === 'sleep') { this.petT = setTimeout(idle, 8000); return; }   // 睡着就不动
+      if (r < .45 && pose('act')) act();
+      else if (r < .6) hop();
       else body.animate([{transform: 'rotate(0)'}, {transform: 'rotate(-2deg)'}, {transform: 'rotate(2deg)'}, {transform: 'rotate(0)'}], {duration: 700});
       this.petT = setTimeout(idle, 6000 + Math.random() * 6000);
     };
@@ -2123,7 +2130,7 @@ const rawImg = (src, x, y, w, h, extra) => { const i = img('', x, y, w, h, extra
 const MON_NAMES = [['青狼', '獠牙野猪', '赤尾狐', '山野毒蜂群', '黑风熊王'], ['影豹', '铁甲蜥', '青鳞蛇', '尸蝠群', '碧眼蟒王'],
   ['骨狼', '石傀儡', '游魂', '蚀金蚁群', '遗迹守护者'], ['雷翼鹰', '玄龟', '云中鹤妖', '幻蝶群', '雷鹏王'], ['炎狮', '熔岩巨人', '冰魄狐', '火鸦群', '赤炎麒麟'],
   ['魔将', '天兵傀儡', '虚空鳐', '天魔虫群', '堕天魔君'], ['噬星蛟', '混沌兽', '虚无之影', '太古凶虫群', '饕餮']];
-const MON_ART = new Set('m11 m12 m13 m14 m21 m22 m23 m24 m31 m32 m33 m34 m41 m42 m43 m44 m45 m51 m52 m53 m54 m55 m61 m62 m63 m64 m65 m71 m72 m73 m74 m75'.split(' '));
+const MON_ART = new Set('m11 m12 m13 m14 m15 m21 m22 m23 m24 m25 m31 m32 m33 m34 m35 m41 m42 m43 m44 m45 m51 m52 m53 m54 m55 m61 m62 m63 m64 m65 m71 m72 m73 m74 m75'.split(' '));
 const SEG = ['一', '二', '三', '四', '五', '六', '七'];
 // 每一类：条目列表 { id, name, art(图), raw(是不是直接给地址), got, q(颜色档), lines(详情文字) }
 const CODEX = {tab: 0, sheet: null};
