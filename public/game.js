@@ -1229,7 +1229,7 @@ const noticeSeen = () => { try { return localStorage.getItem('yimai-notice-seen'
 function noticeBtn() {
   const b = tap(NOTICE_BTN.x, NOTICE_BTN.y, NOTICE_BTN.s, NOTICE_BTN.s, () => openNotices(), {zIndex: 16});
   b.className = 'tap chatbtn'; NOTICE.el = b; noticePaint();
-  if (!NOTICE.list) req('notices').then(r => { NOTICE.list = r.list ?? []; noticePaint(); if (NOTICE.list[0] && NOTICE.list[0].id !== noticeSeen()) setTimeout(openNotices, 800);   // 有新公告：上线自动弹一次 }).catch(() => {});
+  if (!NOTICE.list) req('notices').then(r => { NOTICE.list = r.list ?? []; noticePaint(); if (NOTICE.list[0] && NOTICE.list[0].id !== noticeSeen()) setTimeout(openNotices, 800); }).catch(() => {});   // 有新公告：上线自动弹一次
   return b;
 }
 function noticePaint() {
