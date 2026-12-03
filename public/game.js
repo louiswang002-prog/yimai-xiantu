@@ -1382,8 +1382,10 @@ SCREENS.ring = {
     if (this.cat === 0) {
       const own = (S.storage?.equipment ?? []).filter(e => !e.worn && e.slot).map(e => ({key: e.id, n: 1, name: e.name, icon: gearIcon(e.slot, e.tier), grade: e.grade, q: e.grade,
         title: e.name, sub: `${e.tier}阶 · ${GRADE_NAME[e.grade] ?? ''} · ${STAT_NAME[MAIN_KEY[e.slot]]} ${fmtStat(MAIN_KEY[e.slot], e.stats?.[MAIN_KEY[e.slot]] ?? 0)}`,
-        desc: (e.affixCap ? `词条 +${(e.affix * 100).toFixed(1)}%；` : '') + '点开和身上的比一比，可直接换上或回收',
-        gear: e, go: ['对 比', () => gearCompare(e, () => { this.key = ''; this.update(); })]}));
+        desc: (e.affixCap ? `词条 +${(e.affix * 100).toFixed(1)}%，` : '') + `穿上加${STAT_NAME[MAIN_KEY[e.slot]]}；用不上可以回收换洗练石`,
+        need: !e.wearable ? `境界达到「${REALMS[(e.tier - 1) * 3] ?? ''}」才能穿` : e.downgrade ? '比身上的低阶，不能换下去' : e.swapDebt ? `换上要补差价 ${fmtNum(e.swapDebt)} 灵石（记账）` : '',
+        better: (() => { const w = (S.storage?.equipment ?? []).find(x => x.worn && x.slot === e.slot), k = MAIN_KEY[e.slot]; return e.wearable && !e.downgrade && (e.stats?.[k] ?? 0) > (w?.stats?.[k] ?? 0); })(),
+        gear: e, go: ['对比 / 换上', () => gearCompare(e, () => { this.key = ''; this.update(); })]}));
       const pend = {}; for (const g of L.gear ?? []) { const k = `${g.slot}-${g.tier}-${g.grade}`; pend[k] = (pend[k] ?? 0) + 1; }
       return [...own, ...Object.entries(pend).map(([k, n]) => { const [slot, tier, grade] = k.split('-'); return {key: 'p' + k, n, icon: gearIcon(slot, +tier), grade: +grade, q: +grade,
         name: `${tier}阶${SLOT_NAME[slot]}`, title: `${tier}阶${GRADE_NAME[grade]}${SLOT_NAME[slot]}`, sub: '历练掉落 · 已记录', desc: '装备配置导入后自动转为可穿戴装备'}; })];
@@ -1402,12 +1404,13 @@ SCREENS.ring = {
       const [name, year, quality] = JSON.parse(k), h = CAT.herbs.find(x => x.name === name);
       return {key: k, n, name, icon: herbKeyOf(h?.herb_id ?? h?.id), tag: YEAR_NAME[year] ?? year + '年', tagColor: YEAR_COLOR[year], year, q: qOfHerb(quality),
         title: `${YEAR_NAME[year] ?? year + '年'}${name}`, sub: `${quality}品 · ${h?.element ?? ''} · ${h ? h.band + 1 + '段' : ''}`,
-        desc: h?.main_use ?? '', go: ['去丹房', () => show('alchemy')]}; })
+        desc: h?.main_use ?? '', need: (() => { const rs = CAT.recipes.filter(r => (r.ingredients ?? []).some(x => (x.herb_name ?? x.name) === name)).map(r => r.name); return rs.length ? '可炼：' + rs.slice(0, 6).join('、') + (rs.length > 6 ? ` 等 ${rs.length} 种` : '') : ''; })(),
+        go: ['去丹房', () => show('alchemy')]}; })
       .sort((a, b) => a.name.localeCompare(b.name, 'zh') || b.year - a.year);
     if (this.cat === 3) return Object.entries(S.pills ?? {}).filter(([, n]) => n > 0).map(([id, n]) => {
       const p = pillOf(id), use = ['cultivation', 'recovery', 'insight'].includes(p?.kind);
       return {key: id, n, name: p?.name ?? id, icon: iconOfPill(id), q: qOfPill(p?.grade), title: p?.name ?? id, sub: `${p?.grade ?? ''} · ${PILL_USE[p?.kind] ?? '仅供收藏'}`,
-        desc: shortEffect(p?.pill_effect),
+        desc: shortEffect(p?.pill_effect), need: ['breakthrough', 'realm'].includes(p?.kind) ? '在修炼页点「突破」时选择服用' : p?.kind === 'recovery' && S.qi >= S.qiMax ? '灵气已满时不能服' : '',
         go: use ? ['服 用', () => run(async () => { toast(await act('usePill', {pillId: id})); })] : ['breakthrough', 'realm'].includes(p?.kind) ? ['去修炼', () => show('cultivate')] : null}; });
     if (this.cat === 5) { const own = new Set(S.unlockedRecipes ?? []);
       return Object.entries(S.recipeScrolls ?? {}).filter(([, n]) => n > 0).map(([id, n]) => ({id, n, r: recipeOf(id)})).filter(x => x.r)
@@ -1430,50 +1433,62 @@ SCREENS.ring = {
         ...(n > named ? [{key: t + ':?', n: n - named, name: `${t}段种子`, icon: 'stage_seed', title: `${t}段灵草种子（未开袋）`, sub: '下次操作时开袋，随机是哪种灵草', desc: `可种出${t}段灵草`, go: ['去灵田', () => show('field')]}] : [])];
     });
   },
+  // Louis 12-02：去掉底部大详情框；格子一行 5 个铺满；点任何物品弹一个小玉简窗：介绍、用途、需求、按钮
   build() {
     try { localStorage.setItem('yimai-ring-seen', String(ringCount())); } catch {}
-    stage.append(img('bg_sky', 0, 0, W, H), img('bg_ring', 0, 480, W, null, {maskImage: 'linear-gradient(transparent, #000 220px)', WebkitMaskImage: 'linear-gradient(transparent, #000 220px)'}));
-    const tw = 1080 / this.CATS.length; this.tabs = this.CATS.map((n, i) => { const t = tap(45 + i * tw, 630, tw, 110, () => { this.cat = i; this.sel = null; this.update(); }); stage.append(t); return t; });
-    stage.append(img('bag_panel', 45, 740, 1080));
-    this.grid = el('div', 'scroll', {left: '135px', top: '885px', width: '900px', height: '880px'});
-    this.detail = div(105, 1800, 960, 300);
-    stage.append(this.grid, this.detail);
+    stage.append(img('bg_sky', 0, 0, W, H), img('bg_ring', 0, 480, W, null, {maskImage: 'linear-gradient(transparent, #000 220px)', WebkitMaskImage: 'linear-gradient(transparent, #000 220px)'}),
+      div(30, 740, W - 60, 1400, {borderRadius: '28px', background: 'linear-gradient(rgba(6,20,26,.78),rgba(6,20,26,.62))', border: '2px solid rgba(214,180,108,.55)'}));
+    this.tabRow = div(30, 640, W - 60, 90); stage.append(this.tabRow);
+    this.grid = el('div', 'scroll', {left: '55px', top: '765px', width: (W - 110) + 'px', height: '1360px'});
+    stage.append(this.grid);
   },
+  counts() { const c = this.cat, out = this.CATS.map((_, i) => { this.cat = i; try { return this.items().length; } catch { return 0; } }); this.cat = c; return out; },
   update() {
     if (!this.grid) return;
-    const tw = 1080 / this.CATS.length; this.tabs.forEach((t, i) => { const on = i === this.cat, w = on ? tw : tw - 16, h = w * ASP[on ? 'tab_on' : 'tab_off'];
-      t.replaceChildren(img(on ? 'tab_on' : 'tab_off', (tw - w) / 2, 110 - h, w, h), text(this.CATS[i], 0, 110 - h / 2 - 20, tw, 34, {height: '40px', lineHeight: '40px', color: on ? '#ffe7a8' : '#b9c7c0'}, on ? 't gold' : 't')); });
-    const items = this.items(), key = items.map(x => x.key + x.n).join() + this.cat + this.sel;
+    const items = this.items(), cnt = this.counts(), key = items.map(x => x.key + x.n).join() + this.cat + cnt.join();
     if (key === this.key) return; this.key = key;
-    const cs = 200, gap = 33, rh = 250;
-    this.grid.replaceChildren(div(0, 0, 10, Math.max(4, Math.ceil(items.length / 4)) * rh));
-    if (!this.sel || !items.some(x => x.key === this.sel)) this.sel = items[0]?.key ?? null;
-    for (let i = 0; i < Math.max(16, Math.ceil(items.length / 4) * 4); i++) {
-      const it = items[i], x = (i % 4) * (cs + gap), y = Math.floor(i / 4) * rh, sh = cs * ASP.item_slot;
-      const c = tap(x, y, cs, sh, () => { if (it) { this.sel = it.key; if (it.open) it.open(); if (it.gongfa) { markGfSeen([it.gongfa]); this.key = ''; } this.update(); if (it.gear) gearCompare(it.gear, () => { this.key = ''; this.update(); }); } });
-      c.append(img('item_slot', 0, 0, cs, sh));
-      if (it) {
-        if (it.grade != null) c.append(img('frame_g' + (it.grade + 1), -6, -4, cs + 12, (cs + 12) * ASP['frame_g' + (it.grade + 1)]));
-        else if (it.q >= 1) c.append(div(14, 12, cs - 28, sh - 26, {borderRadius: '22px', pointerEvents: 'none', boxShadow: `inset 0 0 18px ${QCOLOR[it.q]}, 0 0 ${it.q >= 3 ? 14 : 6}px ${QCOLOR[it.q]}`, border: `2px solid ${QCOLOR[it.q]}`, opacity: .85}));
-        if (it.key === this.sel) c.append(img('item_slot_sel', -24, -12, cs + 48, (cs + 48) * ASP.item_slot_sel, {animation: 'pulse 2.4s ease-in-out infinite'}));
-        c.append(img(it.icon, cs * .16, sh * .14, cs * .68, sh * .66, {objectFit: 'contain'}),
-          it.gongfa || (it.recipe && it.n < 2) ? '' : text('×' + fmtNum(it.n), cs * .3, sh - 58, cs * .6, 28, {textAlign: 'right'}));
-        if (it.tag === '新') c.append(text('新', cs - 66, 6, 54, 54, {height: '54px', lineHeight: '54px', fontSize: '30px', fontWeight: 800, color: '#fff', borderRadius: '50%',
-          background: 'radial-gradient(circle at 35% 30%, #ff8a6a, #c81e1e)', boxShadow: '0 0 14px #ff4a3a', animation: 'pulse 1.6s ease-in-out infinite'}));
-        else if (it.tag) c.append(text(it.tag, 18, 20, 80, 24, {textAlign: 'left', color: it.tagColor}));
-      }
-      this.grid.append(c);
-    }
-    const it = items.find(x => x.key === this.sel);
-    this.detail.replaceChildren(img('stat_frame', 0, 0, 960));
-    if (!it) return this.detail.append(text(`还没有${this.CATS[this.cat]}`, 0, 120, 960, 36, {color: '#a9c0d6'}));
-    this.detail.append(img(it.icon, 80, 80, 160, 160, {objectFit: 'contain'}),
-      text(it.gongfa ? it.title : `${it.title} ×${fmtNum(it.n)}`, 270, 82, 640, 42, {textAlign: 'left', ...(it.q != null ? {color: QCOLOR[it.q], fontWeight: 700} : {})}, it.q != null ? 't' : 't gold'),
-      text(it.sub, 270, 138, 640, 28, {textAlign: 'left', color: '#cfe0d0'}),
-      text(it.desc, 270, 176, it.go ? 400 : 620, 26, {textAlign: 'left', color: '#a9c0d6', whiteSpace: 'normal', lineHeight: '34px', height: '70px', overflow: 'hidden'}));
-    if (it.go) this.detail.append(smallBtn(it.go[0], 690, 150, 220, it.go[1]));
+    // 页签：玉牌按钮 + 数量
+    const tw = (W - 60) / this.CATS.length;
+    this.tabRow.replaceChildren(...this.CATS.map((n, i) => { const on = i === this.cat, t = tap(i * tw + 4, 0, tw - 8, 80, () => { this.cat = i; this.update(); });
+      t.append(div(0, 0, tw - 8, 80, {borderRadius: '16px', background: on ? 'linear-gradient(#f6dc94,#c08c3a)' : 'linear-gradient(#1e4a46,#0e2a2c)', border: `2px solid ${on ? '#fff0b8' : '#8a7340'}`}),
+        text(n, 0, 8, tw - 8, 34, {fontSize: '30px', color: on ? '#3a2208' : '#e6efe2', fontWeight: on ? 700 : 400}),
+        text(String(cnt[i]), 0, 44, tw - 8, 26, {fontSize: '22px', color: on ? '#5a3a10' : '#9fb8b0'}));
+      return t; }));
+    const cols = 5, cs = 192, gap = (W - 110 - cols * cs) / (cols - 1), rh = cs + 64;
+    this.grid.replaceChildren();
+    if (!items.length) { this.grid.append(text({0: '历练会掉落装备', 1: '历练会掉落强化石、残页、妖材', 2: '灵田收获的灵草放在这里', 3: '丹房炼出的丹药放在这里', 4: '历练、坊市、门庭派遣可得种子', 5: '历练会掉落丹方', 6: '残页合成功法后在这里'}[this.cat] ?? '', 0, 300, W - 110, 36, {color: '#a9c0d6'}),
+      text(`还没有${this.CATS[this.cat]}`, 0, 230, W - 110, 44, {}, 't gold')); return; }
+    this.grid.append(div(0, 0, 10, Math.ceil(items.length / cols) * rh + 20));
+    items.forEach((it, i) => { const x = (i % cols) * (cs + gap), y = Math.floor(i / cols) * rh, q = Math.max(0, Math.min(4, it.grade ?? it.q ?? 0));
+      const c = tap(x, y, cs, rh - 8, () => { if (it.gongfa) { markGfSeen([it.gongfa]); this.key = ''; } this.info(it); });
+      const slot = ART['slot_q' + q] ? 'slot_q' + q : 'item_slot';
+      c.append(img(slot, 0, 0, cs, cs * (ASP[slot] ?? 1)), img(it.icon, cs * .17, cs * .15, cs * .66, cs * .66, {objectFit: 'contain'}));
+      if (!(it.gongfa || (it.recipe && it.n < 2))) c.append(text('×' + fmtNum(it.n), cs * .3, cs - 50, cs * .58, 26, {textAlign: 'right', textShadow: '0 1px 3px #000'}));
+      if (it.tag === '新') c.append(text('新', cs - 56, 0, 50, 50, {height: '50px', lineHeight: '50px', fontSize: '28px', fontWeight: 800, color: '#fff', borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%, #ff8a6a, #c81e1e)'}));
+      else if (it.tag) c.append(text(it.tag, 16, 14, 90, 24, {textAlign: 'left', color: it.tagColor, textShadow: '0 1px 3px #000'}));
+      if (it.better) c.append(img('arrow_up', cs - 44, 8, 34, null));
+      c.append(text(it.name ?? it.title, -10, cs + 6, cs + 20, 26, {fontSize: '24px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: it.q != null ? QCOLOR[it.q] ?? '#e6efe2' : '#e6efe2'}));
+      this.grid.append(c); });
+  },
+  // 物品小窗：介绍 / 用途 / 需求 + 操作按钮
+  info(it) {
+    const lines = [['介绍', it.sub], ['用途', it.desc || it.use], ...(it.need ? [['需求', it.need]] : [])].filter(([, v]) => v);
+    const h = 360 + lines.length * 92 + 130, sh = sheet(Math.max(400, 1700 - h), h, it.gongfa ? it.title : `${it.title}`, '');
+    const B = sh.body, q = Math.max(0, Math.min(4, it.grade ?? it.q ?? 0)), slot = ART['slot_q' + q] ? 'slot_q' + q : 'item_slot';
+    B.append(img(slot, 20, 0, 170, 170 * (ASP[slot] ?? 1)), img(it.icon, 48, 26, 114, 114, {objectFit: 'contain'}),
+      text(it.title, 220, 20, 720, 42, {textAlign: 'left', color: it.q != null ? QCOLOR[it.q] ?? '#ffe7a8' : '#ffe7a8', fontWeight: 700, textShadow: '0 1px 3px #000'}),
+      text(it.gongfa ? '' : `持有 ×${fmtNum(it.n)}`, 220, 84, 720, 30, {textAlign: 'left', color: '#d6ece4'}));
+    lines.forEach(([k, v], i) => { const y = 200 + i * 92;
+      B.append(text(k, 20, y, 100, 30, {textAlign: 'left', color: '#ffd27a', fontWeight: 700}),
+        text(v, 130, y, 810, 28, {textAlign: 'left', color: '#eef6f2', whiteSpace: 'normal', lineHeight: '38px', textShadow: '0 1px 3px #000'})); });
+    const by = 200 + lines.length * 92 + 10, btns = [];
+    if (it.go) btns.push([it.go[0], () => { sh.close(); it.go[1](); }]);
+    if (it.open && !it.go) btns.push(['详 情', () => { sh.close(); it.open(); }]);
     const share = it.gear ? {kind: 'gear', id: it.gear.id} : it.recipe ? {kind: 'recipe', id: it.recipe} : it.gongfa ? {kind: 'gongfa', id: it.gongfa} : null;
-    if (share && CHAT.on && ((S.realm ?? 0) > 0 || (S.layer ?? 1) >= 2)) this.detail.append(smallBtn('炫 耀', 690, it.go ? 232 : 150, 220, () => run(async () => { await req('chat-send', {text: '', share}); toast('已发到世界频道'); chatPoll(); })));
+    if (share && CHAT.on && ((S.realm ?? 0) > 0 || (S.layer ?? 1) >= 2)) btns.push(['炫 耀', () => run(async () => { await req('chat-send', {text: '', share}); toast('已发到世界频道'); chatPoll(); sh.close(); })]);
+    const bw = 280, gx = (960 - btns.length * bw - (btns.length - 1) * 30) / 2;
+    btns.forEach(([l, f], i) => B.append(jadeBtn(l, gx + i * (bw + 30), by, bw, f)));
+    if (!btns.length) B.append(text('点空白处关闭', 0, by + 20, 960, 28, {color: '#9fb8b0'}));
   },
 };
 
