@@ -292,7 +292,7 @@ function sheet(top, h, title, sub, opt = {}) {
   const body = el('div', 'scroll', {left: '60px', top: '230px', width: '960px', height: h - 300 + 'px'});
   panel.append(body);
   // 右上角关闭按钮（Louis 2026-12-01：聊天窗盖满屏幕时点外面关不掉，"回不去"）
-  const x = ART.jade_close ? Object.assign(img('jade_close', 968, 18, 96, 96), {className: 'sheetx'}) : el('div', 'sheetx t', {position: 'absolute', left: '948px', top: '36px', width: '92px', height: '92px', lineHeight: '86px', textAlign: 'center', fontSize: '56px',
+  const x = ART.jade_close ? (() => { const d = el('div', 'sheetx', {position: 'absolute', left: '950px', top: '0px', width: '130px', height: '130px'}); d.append(img('jade_close', 18, 18, 96, 96)); return d; })() : el('div', 'sheetx t', {position: 'absolute', left: '948px', top: '36px', width: '92px', height: '92px', lineHeight: '86px', textAlign: 'center', fontSize: '56px',
     color: '#ffe7a8', borderRadius: '50%', border: '3px solid #c9a55a', background: 'radial-gradient(circle at 40% 35%,#2b4a52,#0d1c22 75%)', boxShadow: '0 4px 12px rgba(0,0,0,.6)', cursor: 'pointer', zIndex: 2}, '×');
   Object.assign(x.style, {cursor: 'pointer', zIndex: 2, position: 'absolute'});
   x.onclick = e => { e.stopPropagation(); res.close(); }; panel.append(x);
