@@ -2155,7 +2155,7 @@ const codexTabs = () => {
       lines: [`${SEG[t]}段${s === 4 ? '首领' : '妖兽'} · 已点亮 ${lit}/4 形态（${FORM_CN.filter((_, f) => forms[f]).join('、') || '无'}）`,
         `本段累计击杀 ${fmtNum(kills[t + 1] ?? 0)} / ${fmtNum(need)} · ${SEG[t]}段妖材 ${mats[t + 1] ?? 0} 份`,
         `击杀满 ${fmtNum(need)} 后每交 5 份本段妖材点亮一格，按 常见 → 精英 → 凶厉 → 异种 依次点亮`]}; }));
-  const chaps = (X.chapters ?? []).map((n, i) => ({id: 'ch' + i, name: n, art: 'ui_star', got: (X.chap ?? []).includes(i),
+  const chaps = (X.chapters ?? []).map((n, i) => ({id: 'ch' + i, name: n, art: ART['fate_' + i] ? 'fate_' + i : 'ui_star', got: (X.chap ?? []).includes(i),
     lines: [`第 ${i + 1} 章 · ${n}`, '机缘事件发生时自动登记，不用交东西', ['修炼时顿悟', '灵田收获出现变异', '炼成极品丹药', '历练中遇到机缘', '派遣弟子带回稀有种子'][i] ?? '']}));
   const maps = (FAC?.maps ?? []).map(m => ({id: m.id, name: m.name, art: 'zone_' + m.zoneId, got: (S?.mapsSeen ?? []).includes(m.id),
     lines: [`${m.tier}段第 ${m.layer} 张 · ${m.zoneName ?? ''}`, '历练图鉴加成（灵石 +2%／6 张，最多 +14%）随历练改版一起上线']}));
@@ -2186,7 +2186,10 @@ function openCodex(tab) {
     const tabs = codexTabs(), B = sh.body; B.replaceChildren();
     tabs.forEach(([n, list], i) => { const on = i === CODEX.tab, c = tap(i * 107.5, 0, 100, 72, () => { CODEX.tab = i; render(); }), dot = list?.some(e => e.can);
       c.append(div(0, 0, 100, 72, {borderRadius: '14px', background: on ? 'linear-gradient(#f6dc94,#c08c3a)' : 'linear-gradient(#1e4a46,#0e2a2c)', border: `2px solid ${on ? '#fff0b8' : '#8a7340'}`,
-        boxShadow: on ? '0 0 18px rgba(255,214,120,.55)' : 'none'}), text(n, 0, 18, 100, 36, {fontSize: '30px', color: on ? '#3a2208' : '#d6e6dc', fontWeight: on ? 700 : 400}));
+        boxShadow: on ? '0 0 18px rgba(255,214,120,.55)' : 'none'}));
+      const tk = 'tab_' + ['herb', 'pill', 'gear', 'gf', 'mon', 'fate', 'map', 'pet', 'dojo'][i];
+      if (ART[tk]) c.append(img(tk, 4, 14, 44, 44), text(n, 44, 22, 54, 28, {fontSize: '24px', color: on ? '#3a2208' : '#d6e6dc', fontWeight: on ? 700 : 400, whiteSpace: 'nowrap'}));
+      else c.append(text(n, 0, 18, 100, 36, {fontSize: '30px', color: on ? '#3a2208' : '#d6e6dc', fontWeight: on ? 700 : 400}));
       if (dot) c.append(div(82, -4, 20, 20, {borderRadius: '50%', background: '#e8453c', border: '2px solid #fff3c4'}));
       B.append(c); });
     const [name, list, cols, now1, next1] = tabs[CODEX.tab];
