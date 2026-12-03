@@ -245,6 +245,7 @@ function close(state, catalog, at, exit, pageId) {
   const result = {mapId:run.mapId ?? run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, tier:run.tier, layer:run.layer ?? 1, startedAt:run.startedAt,
     endedAt:Math.min(at, run.endsAt), kills, earned:earned + (drops.stones ?? 0) + (firstClear?.stones ?? 0), junk:Math.round(kills * (run.junkPerKill ?? 0)), fee:run.fee, drops, firstClear, mode:run.mode ?? null, modeName:run.modeName ?? null, shown:run.show ? smallOf(run, kills) : kills, outcome:exit && at < run.endsAt ? 'exit' : run.outcome};
   if (result.outcome === 'limit' && kills >= run.kills && !run.low) qbump(state, `clear:${result.mapId}`);   // 打满本场上限＝清场
+  if (run.mode && result.outcome !== 'exit') travelCardAfterRun(state, run, result, kills);
   state.lastAdventure = result;
   state.adventureLog = [...(state.adventureLog ?? []), result].slice(-LOG_MAX);
   state.adventure = null;
@@ -266,7 +267,7 @@ export function finishAdventure(state, now, exit, catalog, pageId) {
   const run = state.adventure;
   if (!run || (!exit && now < run.endsAt)) reject('历练未完成或已结算');
   const result = close(state, catalog, now, exit, pageId);
-  return '历练结算，击杀 ' + result.shown + '，获得灵石 ' + result.earned + (result.firstClear ? '（含首通奖励）' : '') + (result.drops?.chest ? '，开出清场宝箱' : '') + (result.outcome === 'defeat' ? '（力竭倒下，已得奖励保留）' : '');
+  return '历练结算，击杀 ' + result.shown + '，获得灵石 ' + result.earned + (result.firstClear ? '（含首通奖励）' : '') + (result.drops?.chest ? '，开出清场宝箱' : '') + (result.cards ? '，获得历练卡' + [result.cards.h1 && '1 小时 ×' + result.cards.h1, result.cards.h2 && '2 小时 ×' + result.cards.h2].filter(Boolean).join('、') : '') + (result.outcome === 'defeat' ? '（力竭倒下，已得奖励保留）' : '');
 }
 
 export function adventureView(state, now) {
@@ -297,4 +298,45 @@ export function adventureQueueView(state, now) {
   const day = state.adventureDay?.day === serverDay(now) ? state.adventureDay : {runs:0, secret:0};
   return {queue:(state.adventureQueue ?? []).map(({zoneId,zoneName,tier,layer,fee}) => ({zoneId,zoneName,tier,layer,fee})),
     queueMax:config.queue.max, todayRuns:day.runs, queueOpen:Math.max(0, (config.queue.dailyRunCap ?? config.queue.dailyTopUp) - day.runs)};
+}
+
+// ===== 历练卡（w04 travel_card，FINAL10）=====
+// 每场 FINAL9 历练结束判一次：1 小时卡 3%、2 小时卡 1%，地狱翻倍；合计最多存 10 张（先截 1 小时卡）；绑定。
+// 用卡：立即结算该"图 + 模式"最近一次完整场（q = 1）的灵石（击杀灵石 + 杂物 / 内丹灵石，不含宝箱、首通）× 1 / × 2；
+// 不给掉落物品和修为，不算首通、不开宝箱、不点图鉴、不触发奇遇和遇敌；每天最多用 2 张。
+export const TRAVEL_CARD = {p1:.03, p2:.01, hellMult:2, cap:10, perDay:2};
+const cardRoll = (seed, n) => { let h = (seed ^ n * 2654435761) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+function travelCardAfterRun(state, run, result, kills) {
+  const key = 'R' + run.mapRealm + ':' + run.mode;
+  if (result.outcome !== 'defeat' && kills >= run.kills) {   // 完整场：记下本场灵石（不含宝箱、首通）
+    const chest = (run.events ?? []).filter(e => e.chest && e.k < kills).reduce((a, e) => a + (e.stones ?? 0), 0);
+    const stones = Math.max(0, result.earned - (result.firstClear?.stones ?? 0) - chest);
+    state.cardRuns = {...(state.cardRuns ?? {}), [key]: {stones, at:result.endedAt}};
+  }
+  const c = state.travelCards ??= {h1:0, h2:0}, m = run.mode === 'hell' ? TRAVEL_CARD.hellMult : 1, seed = Math.floor(run.startedAt / 1000) ^ (state.adventureStarts ?? 0);
+  let g1 = cardRoll(seed, 1) < TRAVEL_CARD.p1 * m ? 1 : 0, g2 = cardRoll(seed, 2) < TRAVEL_CARD.p2 * m ? 1 : 0;
+  let room = Math.max(0, TRAVEL_CARD.cap - c.h1 - c.h2);
+  if (g1 + g2 > room) { const cut = g1 + g2 - room; const c1 = Math.min(g1, cut); g1 -= c1; g2 -= cut - c1; }
+  c.h1 += g1; c.h2 += g2;
+  if (g1 || g2) result.cards = {h1:g1, h2:g2};
+}
+export function useTravelCard(state, hours, mapId, now) {
+  const fail = m => Object.assign(new Error(m), {status:400});
+  if (hours !== 1 && hours !== 2) throw fail('没有这种历练卡');
+  const c = state.travelCards ?? {h1:0, h2:0}, k = hours === 1 ? 'h1' : 'h2';
+  if (!(c[k] > 0)) throw fail(`没有${hours}小时历练卡`);
+  const rec = state.cardRuns?.[mapId];
+  if (!rec) throw fail('这张图还没有打完过一整场，不能用卡');
+  const day = serverDay(now);
+  if (state.cardDay?.day !== day) state.cardDay = {day, used:0};
+  if (state.cardDay.used >= TRAVEL_CARD.perDay) throw fail(`每天最多用 ${TRAVEL_CARD.perDay} 张历练卡`);
+  const got = rec.stones * hours;
+  c[k]--; state.travelCards = c; state.cardDay.used++;
+  creditIncome(state, got, now);
+  return `使用${hours}小时历练卡：获得灵石 ${got}`;
+}
+export function travelCardView(state, now) {
+  const day = serverDay(now), used = state.cardDay?.day === day ? state.cardDay.used : 0;
+  return {h1:state.travelCards?.h1 ?? 0, h2:state.travelCards?.h2 ?? 0, usedToday:used, perDay:TRAVEL_CARD.perDay, cap:TRAVEL_CARD.cap,
+    runs:Object.entries(state.cardRuns ?? {}).map(([id, r]) => ({id, stones:r.stones})).sort((a, b) => b.stones - a.stones)};
 }

@@ -4,7 +4,7 @@ const codexCult = s => codexBonus(s).cult;
 import {setSkillQi, skillQiPrefs, skillQiCost} from './skill-qi.mjs';
 import {loadManualRules,synthesizeManual,trainManuals,manualBonus} from './manual-service.mjs';
 import {estateView,upgradeEstate,dispatch,claimDispatch,recruit, estatePanel } from './estate.mjs';
-import { loadAdventure, startAdventure, queueAdventure, finishAdventure, settleAdventures, adventureView, adventureQueueView, mapForecast } from './adventure-service.mjs';
+import { loadAdventure, startAdventure, queueAdventure, finishAdventure, settleAdventures, adventureView, adventureQueueView, mapForecast , useTravelCard, travelCardView} from './adventure-service.mjs';
 import { sellHerbs, loadSeedOffers, buySeeds, herbPrices } from './market.mjs';
 import { validateAlchemy, openFurnace, claimFurnace, usePill, debitPill, furnaceView, alchemyPreview, starterRecipes } from './alchemy-service.mjs';
 import { loadCatalog, ring, ringView, wear, remove, addStack, enhance, recycle, refine, migrateLoot, equipmentBonuses } from './inventory.mjs';
@@ -589,7 +589,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         if (resumed && !await db.swap(id,row.revision,row.data)) throw fail('状态已更新，请重试',409);
         if (resumed) await announce(state, trophies(before, state, catalog), now);
         if (path==='offline') return response({summary:state.offlineSummary??null});
-        return response({...present(state, row.revision+Number(resumed), now),adventureMaps:mapForecast(state,catalog),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),codex6:codexView(state,catalog),news:await recentNews(now)});
+        return response({...present(state, row.revision+Number(resumed), now),adventureMaps:mapForecast(state,catalog),travelCards:travelCardView(state,now),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),codex6:codexView(state,catalog),news:await recentNews(now)});
       }
       if (path === 'logout' && method === 'POST') {
         await readJson(request,[]);
@@ -649,6 +649,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         case 'setPet': if (petId !== null && typeof petId !== 'string') throw fail('没有这只神宠'); message = shown(() => setPet(state, petId)); break;
         case 'refreshQuest': if (typeof questId !== 'string') throw fail('没有这张悬赏'); message = shown(() => refreshQuest(state, catalog, questId, now)); break;
         case 'questShop': if (typeof offerId !== 'string') throw fail('没有这件货'); message = shown(() => buyQuestShop(state, catalog, offerId, manualRules?.pageId, now)); break;
+        case 'useCard': message = shown(() => useTravelCard(state, quantity, mapId, now)); break;
         case 'questTitle': message = shown(() => setQuestTitle(state, typeof title === 'string' ? title : null)); break;
         case 'claimMail':
           if (typeof mailId !== 'string') throw fail('没有这封邮件');
@@ -814,7 +815,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         if (action === 'sellHerbs' && hb > ha) qbump(state, 'sell', hb - ha); }
       trackRank(before, state, now);
       codexSync(state);
-      const result = {state:{...present(structuredClone(state), row.revision + 1, now),adventureMaps:mapForecast(state,catalog),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),codex6:codexView(state,catalog)}, message};
+      const result = {state:{...present(structuredClone(state), row.revision + 1, now),adventureMaps:mapForecast(state,catalog),travelCards:travelCardView(state,now),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),codex6:codexView(state,catalog)}, message};
       if (action === 'breakthrough') breakthroughRequestIds.push(requestId);
       if (breakthroughRequestIds.length) row.data.breakthroughRequestIds = breakthroughRequestIds;
       row.data.receipts = [...receipts.slice(-15), {id:requestId, signature, result}];

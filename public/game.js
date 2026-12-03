@@ -1999,6 +1999,7 @@ SCREENS.adventure = {
     const free = Math.max(0, (FAC?.freeRuns ?? 0) - (S.adventureStarts ?? 0));
     P.append(text(queue ? '排队下一场' : '选择历练之地', 0, 96, 1080, 48, {}, 't gold'),
       text((free ? `新手前 ${free} 场免入场费 · ` : '') + '普通稳妥 · 困难装备好些才打得穿 · 地狱好东西多，也容易倒下', 0, 156, 1080, 26, {color: '#c4d4dc', fontSize: '26px'}));
+    const TC = S.travelCards; if (TC && TC.h1 + TC.h2 > 0) P.append(text(`历练卡：1 小时 ×${TC.h1} · 2 小时 ×${TC.h2} · 今日已用 ${TC.usedToday}/${TC.perDay}（打完过整场的图可用）`, 0, 128, 1080, 24, {color: '#ffe08a', fontSize: '22px'}));
     for (let i = 1; i <= top; i++) { const on = i === tier, c = tap(540 - top * 59 + (i - 1) * 118, 204, 104, 58, () => { this.tier = i; this.key = ''; this.update(); });
       c.append(div(0, 0, 104, 58, {borderRadius: '29px', background: on ? 'linear-gradient(#f3d58a,#b8873a)' : 'rgba(10,30,40,.6)', border: '2px solid #c9a55a'}),
         text(i + '段', 0, 11, 104, 32, {color: on ? '#3a2208' : '#e6efe2'})); P.append(c); }
@@ -2028,6 +2029,8 @@ SCREENS.adventure = {
           text({normal: '普通', hard: '困难', hell: '地狱'}[f.mode], 24, ry + 18, 90, 36, {color: MODE_C[f.mode], fontWeight: 700, textAlign: 'left'}),
           text(!f.gate ? '妖兽太强，打不动' : `预计灵石 +${fmtNum(f.stones)}`, 120, ry + 8, 420, 30, {textAlign: 'left', color: '#e6efe2'}),
           text(`${tag[0]} · 入场 ${fee ? fmtNum(fee) : '免费'}`, 120, ry + 42, 460, 26, {textAlign: 'left', color: tag[1], fontSize: '24px'}));
+        const TC = S.travelCards, rec = TC?.runs?.find(x => x.id === f.id);
+        if (!queue && rec && (TC.h1 + TC.h2) > 0) card.append(smallBtn('用 卡', 520, ry + 6, 150, () => useCardSheet(f, rec), TC.usedToday >= TC.perDay));
         if (f.gate) card.append(smallBtn(queue ? '排 队' : '出 发', 690, ry + 6, 170, () => run(async () => {
           toast(await act(queue ? 'queueAdventure' : 'startAdventure', {mapId: f.id})); this.mode = 'start'; this.tier = null; this.key = ''; })));
       });
@@ -2042,6 +2045,14 @@ SCREENS.adventure = {
   },
 };
 
+// 历练卡：选 1 小时 / 2 小时，按这张图这一档最近一次完整场的灵石结算
+function useCardSheet(f, rec) {
+  const TC = S.travelCards, sh = sheet(560, 620, '使用历练卡', '');
+  sh.body.append(text(`${REALMS[f.realm]} · ${{normal: '普通', hard: '困难', hell: '地狱'}[f.mode]}：最近一次完整场灵石 ${fmtNum(rec.stones)}`, 0, 10, 960, 34, {color: '#e6efe2'}),
+    text('只给灵石，不给掉落和修为；每天最多用 2 张', 0, 60, 960, 28, {color: '#a9c0d6'}));
+  [[1, TC.h1], [2, TC.h2]].forEach(([h, n], i) => sh.body.append(smallBtn(`${h} 小时卡（${n} 张）→ +${fmtNum(rec.stones * h)}`, 130, 140 + i * 130, 700, () => run(async () => {
+    toast(await act('useCard', {quantity: h, mapId: f.id})); sh.close(); fxBurst('fx_upgrade'); }), !n)));
+}
 // 一次性特效：屏幕中间放一张特效图，放大淡出后移除（强化成功/失败、升级）
 function fxBurst(key) {
   if (!ART[key]) return;
