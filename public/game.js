@@ -1243,14 +1243,17 @@ function openNotices() {
   const list = NOTICE.list ?? [];
   try { if (list[0]) localStorage.setItem('yimai-notice-seen', list[0].id); } catch {}
   noticePaint();
-  const sh = sheet(300, 1800, '公 告', '更新内容与通知'), B = sh.body;
+  // 窗口高度按内容估算（每行约 26 个字），不留一大片空白
+  const est = list.reduce((h, n) => h + 150 + String(n.body).split('\n').reduce((k, l) => k + Math.max(1, Math.ceil(l.length / 26)), 0) * 50, 0);
+  const hh = Math.min(1800, Math.max(700, est + 380)), sh = sheet(Math.max(300, (H - hh) / 2 - 60), hh, '公 告', '更新内容与通知'), B = sh.body;
   if (!list.length) { B.append(text('暂无公告', 0, 60, 960, 34, {color: '#9aa4ac'})); return; }
   const box = el('div', 'abs', {left: 0, top: 0, width: '960px', position: 'relative'});
   for (const n of list) {
     const d = new Date(n.at), date = `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
-    const card = el('div', 't', {position: 'relative', margin: '0 0 28px', padding: '28px 36px', borderRadius: '22px', background: 'rgba(250,244,226,.94)', border: '3px solid #c9a55a', color: '#3a3020', textAlign: 'left'});
+    // 浅底深字：不用 .t（它带深色描边阴影，浅底上会糊成一团）
+    const card = el('div', null, {position: 'relative', margin: '0 0 28px', padding: '28px 36px', borderRadius: '22px', background: '#f7f0dc', border: '3px solid #c9a55a', color: '#2a2216', textAlign: 'left', textShadow: 'none', fontFamily: 'XianSerif,serif', whiteSpace: 'normal'});
     card.append(el('div', null, {fontSize: '38px', fontWeight: 700, color: '#6a3e0a'}, n.title), el('div', null, {fontSize: '24px', color: '#8a7a5a', margin: '4px 0 14px'}, date),
-      el('div', null, {fontSize: '30px', lineHeight: '50px', whiteSpace: 'pre-wrap'}, n.body));
+      el('div', null, {fontSize: '31px', lineHeight: '52px', whiteSpace: 'pre-wrap', color: '#2a2216'}, n.body));
     box.append(card);
   }
   B.append(box);
