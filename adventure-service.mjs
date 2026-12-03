@@ -55,7 +55,7 @@ export function mapForecast(state, catalog) {
     for (const mode of Object.keys(MODES)) {
       const {tier, layer} = modeTarget(r, mode), f = combatOutcome(tier, stats, layer, {cutoff:false}), t = adventureTerms(tier, layer), low = tier < band + 1;
       const q = deathQ(tier, layer, stats, f.kills), kSet = Math.round(f.kills * q), zone = mapZone(tier, layer), mul = low ? config.lowBandMult : 1;
-      out.push({id:rm.id + ':' + mode, realm:r, mode, name:rm.name, tier, layer, zoneId:zone.id, kOld:f.kills, q, kills:kSet, cap:f.cap, hits:Math.ceil(f.combatSeconds), low,
+      out.push({id:rm.id + ':' + mode, realm:r, mode, name:rm.name, tier, layer, zoneId:zone.id, kOld:f.kills, gate:f.kills > 0 && ((tier === 1 && layer === 1) || f.kills >= f.cap / 2), q, kills:kSet, cap:f.cap, hits:Math.ceil(f.combatSeconds), low,
         shown:shownCount(r), stones:Math.round(kSet * (t.stonesPerKill + t.junkPerKill) * mul), stonesPerKill:t.stonesPerKill * mul, junkPerKill:t.junkPerKill * mul,
         fee:runFee(tier, zone.id)});
     }
@@ -122,6 +122,8 @@ function planRun(state, catalog, request, now, random) {
   const stats = playerStats(state, catalog), terms = adventureTerms(tier, layer);
   // 技能耗灵气（FINAL8）：先按满放技能算出本场战斗秒数 → 应放次数，开场一次性扣灵气，再按触发比例折算技能倍率
   const cut = {cutoff:mode == null}, sk = activeSkill(state, catalog), full = combatOutcome(tier, stats, layer, cut);
+  // w04 modes_final9.entry_gate：映射层的预期击杀 K_old 须 ≥ 本层上限一半才能进（一段第 1 层按 maps.unlock 兜底，始终可进）
+  if (mode != null && !(tier === 1 && layer === 1) && full.kills < full.cap / 2) reject('这一档还打不动：预计击杀不到上限的一半，先提升修为或换装备');
   const casts = sk && serial > 0 ? Math.floor(full.kills * full.combatSeconds / SKILL_QI.interval) : 0;
   const skillQi = settleSkillQi(state, catalog, casts);
   if (sk) stats.dmgMult = 1 + skillQi.ratio * sk.v;

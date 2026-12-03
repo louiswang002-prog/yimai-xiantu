@@ -84,7 +84,7 @@ export function deathQ(tier, layer, {defense, evasion = 0, takenMult = 1}, K) {
   const t = adventureTerms(tier, layer), dodge = Math.min(1, Math.max(0, evasion));
   let hp = 1;
   for (let i = 1; i <= K; i++) {
-    const a = t.attack * 2 ** (i / K);
+    const a = t.attack * 2 ** ((i - 1) / K);   // w04 death_judgment：第 i 只（0 起）× G^(i/K)
     hp -= config.damageShare * a / (a + defense) * (1 - dodge) * (takenMult > 0 ? takenMult : 1);
     if (hp <= 0) return i / K;
     hp = Math.min(1, hp + config.regenPerKill);

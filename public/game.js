@@ -1991,7 +1991,7 @@ SCREENS.adventure = {
   // 选图（FINAL5 / 02 规格）：每段 6 张图；卡片写预计每只几下、每场几只；低于当前段的标"碾压"，打不动的标"太危险"；
   // 默认选"打得动的最高图"（预计每场击杀 ≥ 本图上限一半）
   // FINAL9 选图：每个大境界一张图，每张分普通 / 困难 / 地狱。推荐"能全程打完（不会倒下）的最难一档"
-  bestMap() { const MO = {normal: 0, hard: 1, hell: 2}, ok = (S.adventureMaps ?? []).filter(f => f.kOld > 0 && f.q >= 1);
+  bestMap() { const MO = {normal: 0, hard: 1, hell: 2}, ok = (S.adventureMaps ?? []).filter(f => f.gate && f.q >= 1);
     return ok.length ? ok.reduce((a, b) => (b.realm * 3 + MO[b.mode] > a.realm * 3 + MO[a.mode] ? b : a)) : (S.adventureMaps ?? [])[0] ?? null; },
   showPicker(P) {
     const queue = this.mode === 'queue', zones = FAC?.zones ?? [], fc = S.adventureMaps ?? [], best = this.bestMap();
@@ -2023,12 +2023,12 @@ SCREENS.adventure = {
         text(`越往后妖兽越强，倒下就结束，已得奖励保留`, 230, 100, 640, 24, {textAlign: 'left', color: '#a9c0d6', fontSize: '23px'}));
       rows.forEach((f, k) => {
         const ry = 146 + k * 86, fee = (S.adventureStarts ?? 0) < (FAC?.freeRuns ?? 0) ? 0 : f.fee, on = best?.id === f.id;
-        const tag = f.kOld === 0 ? ['打不动', '#ff7a6a'] : f.q < 1 ? [`约打到 ${Math.round(f.q * 100)}% 倒下`, '#ffb46a'] : f.realm < S.realm ? ['稳', '#8fe0a0'] : ['能打完', '#8fe0a0'];
+        const tag = !f.gate ? ['打不动', '#ff7a6a'] : f.q < 1 ? [`约打到 ${Math.round(f.q * 100)}% 倒下`, '#ffb46a'] : f.realm < S.realm ? ['稳', '#8fe0a0'] : ['能打完', '#8fe0a0'];
         card.append(div(10, ry, 870, 76, {borderRadius: '12px', background: on ? 'rgba(60,110,100,.55)' : 'rgba(0,0,0,.22)', border: on ? '2px solid #f3d58a' : '1px solid rgba(255,255,255,.08)'}),
           text({normal: '普通', hard: '困难', hell: '地狱'}[f.mode], 24, ry + 18, 90, 36, {color: MODE_C[f.mode], fontWeight: 700, textAlign: 'left'}),
-          text(f.kOld === 0 ? '妖兽太强，打不动' : `预计灵石 +${fmtNum(f.stones)}`, 120, ry + 8, 420, 30, {textAlign: 'left', color: '#e6efe2'}),
+          text(!f.gate ? '妖兽太强，打不动' : `预计灵石 +${fmtNum(f.stones)}`, 120, ry + 8, 420, 30, {textAlign: 'left', color: '#e6efe2'}),
           text(`${tag[0]} · 入场 ${fee ? fmtNum(fee) : '免费'}`, 120, ry + 42, 460, 26, {textAlign: 'left', color: tag[1], fontSize: '24px'}));
-        if (f.kOld > 0) card.append(smallBtn(queue ? '排 队' : '出 发', 690, ry + 6, 170, () => run(async () => {
+        if (f.gate) card.append(smallBtn(queue ? '排 队' : '出 发', 690, ry + 6, 170, () => run(async () => {
           toast(await act(queue ? 'queueAdventure' : 'startAdventure', {mapId: f.id})); this.mode = 'start'; this.tier = null; this.key = ''; })));
       });
       list.append(card);
