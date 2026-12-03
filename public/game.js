@@ -1868,7 +1868,8 @@ async function playKill(L, sc, alive, fightStart, adv, k) {
   // 这只倒下：拿带掉落的完整剧本
   await sleep(Math.max(0, fightStart + sc.fightMs - now()) + 300); if (!alive()) return;
   let fin = sc; for (let i = 0; i < 3 && !fin.finished; i++) { try { const r = await req('adventure-script?from=' + k); fin = r.scripts?.find(x => x.k === k) ?? fin; } catch {} if (!fin.finished) await sleep(1000); }
-  A.pushLog([{t: `击败 ${m.name}`, c: '#e6d6a8'}, {t: ' 战利品 ', c: '#9fb3bd'}, {t: `灵石 +${fin.stones - (fin.junk ?? 0)}`, c: '#bfe8ff'}, ...(fin.junk ? [{t: ` · 杂物 ${fin.junk}`, c: '#9fb3bd'}] : []),
+  if (!fin.stones && !fin.drops.length) A.pushLog([{t: `击败 ${m.name}`, c: '#e6d6a8'}]);   // FINAL9：一个单位里前面几只小怪不掉东西
+  else A.pushLog([{t: `击败 ${m.name}`, c: '#e6d6a8'}, {t: ' 战利品 ', c: '#9fb3bd'}, {t: `灵石 +${fin.stones - (fin.junk ?? 0)}`, c: '#bfe8ff'}, ...(fin.junk ? [{t: ` · 杂物 ${fin.junk}`, c: '#9fb3bd'}] : []),
     ...fin.drops.map(d => ({t: ' · ' + d.name, c: LQ[d.quality] ?? '#fff', rare: d.quality >= 2}))]);
   if (fin.dropsRaw?.recipes?.length) recipeDrop(fin.dropsRaw.recipes);
   // 悬赏进度：这只妖兽 / 这张图正好是悬赏目标时，战斗记录里报一声

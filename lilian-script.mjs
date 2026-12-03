@@ -94,7 +94,7 @@ export function fightScript(state, catalog, run, view, k, finished = true) {
     const K = run.show.kOld, N = run.show.N, u1 = Math.floor((k + 1) * K / N), u0 = Math.floor(k * K / N), last = u1 > u0;
     e = finished && last ? (run.events ?? []).filter(x => x.k === u1 - 1) : null;
     if (e && e.length > 1) e = e.reduce((a, x) => ({...a, ...x, gear:a.gear ?? x.gear, materials:(a.materials ?? 0) + (x.materials ?? 0), pages:(a.pages ?? 0) + (x.pages ?? 0)}), {}); else e = e?.[0] ?? null;
-    stones = last ? Math.round(u1 * run.stonesPerKill) - Math.round(u0 * run.stonesPerKill) : 0;
+    const pu = run.stonesPerKill + (run.junkPerKill ?? 0); stones = last ? Math.round(u1 * pu) - Math.round(u0 * pu) : 0;   // 含杂物（画面再拆开显示）
     junkOut = last ? Math.round(u1 * (run.junkPerKill ?? 0)) - Math.round(u0 * (run.junkPerKill ?? 0)) : 0;
   } else {
     e = finished ? (run.events ?? []).find(x => x.k === k) : null;
