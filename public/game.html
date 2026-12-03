@@ -17,6 +17,8 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden}html{background:#05101c}body{background:transparent;position:relative;z-index:0}
 body::before{content:"";position:fixed;inset:-40px;background:var(--bd,none) center/cover no-repeat;filter:blur(18px) brightness(.55) saturate(1.1);z-index:-1}
+/* 手机上背后的模糊大图只露出一点边，模糊滤镜很吃内存（苹果内置浏览器容易崩），手机改成直接变暗 */
+@media (max-width:820px){body::before{filter:none;opacity:.4;inset:0}}
 body{display:flex;align-items:center;justify-content:center;font:15px/1.5 XianSerif,serif;color:#f3e6c4}
 .phone{position:relative;height:100dvh;max-width:100vw;aspect-ratio:1170/2532;overflow:hidden;background:#000;box-shadow:0 0 60px 20px rgba(0,0,0,.55)}
 /* 添加到桌面后（全屏）：iOS 会把状态栏后面的画面做模糊处理，所以画面从状态栏下方开始，状态栏那一条只露背景 */

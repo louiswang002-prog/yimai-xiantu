@@ -112,7 +112,11 @@ createServer(async (req, res) => {
     let info; try { info = await stat(file); } catch { res.writeHead(404).end('not found'); return; }
     if (!info.isFile()) { res.writeHead(404).end(); return; }
     const etag = `"${info.size.toString(36)}-${Math.floor(info.mtimeMs).toString(36)}"`;
-    const head = {'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', ETag: etag, 'Cache-Control': 'public, max-age=0, must-revalidate'};
+    // 缓存：带 ?v=（manifest 里按内容算的版本号）的图永久缓存；其它图片/字体缓存 1 小时、过期后先用旧的后台再更新；页面和脚本每次都问一下有没有新版
+    const media = /\.(webp|png|jpe?g|gif|svg|woff2?|ttf|otf|mp3|ogg|m4a|wav)$/i.test(file);
+    const cache = media && url.searchParams.has('v') ? 'public, max-age=31536000, immutable'
+      : media ? 'public, max-age=3600, stale-while-revalidate=604800' : 'public, max-age=0, must-revalidate';
+    const head = {'Content-Type': MIME[extname(file)] ?? 'application/octet-stream', ETag: etag, 'Cache-Control': cache};
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, head).end(); return; }
     res.writeHead(200, head);
     res.end(req.method === 'HEAD' ? undefined : await readFile(file));
