@@ -262,6 +262,9 @@ function openInstall() {
 }
 // 新弹窗框（ChatGPT 第 8 批 UI）：墨色半透明底 + 细金线双边框（九宫格）+ 顶边莲花；没有素材时退回旧翡翠框
 function xFrame(x, y, w, h) {
+  // 玉简窗口（ChatGPT 12-02）：上 120 / 下 90 / 左右 110 九宫格；窗口宽固定 1080，只竖着拉伸，顶上自带标题槽
+  if (ART.jade_frame) return div(x, y, w, h, {boxSizing: 'border-box', borderStyle: 'solid', borderWidth: '120px 110px 90px',
+    borderImage: `url(${ART.jade_frame.src}) 120 110 90 fill / 120px 110px 90px stretch`, filter: 'drop-shadow(0 18px 40px rgba(0,0,0,.6))'});
   if (!ART.ui_frame) return div(x, y, w, h, {boxSizing: 'border-box', borderStyle: 'solid', borderWidth: '140px 170px',
     borderImage: `url(${ART.sheet_panel.src}) 140 170 fill / 140px 170px stretch`});
   const s = .8, box = div(x, y, w, h);
@@ -281,18 +284,28 @@ function sheet(top, h, title, sub, opt = {}) {
   const box = xFrame(45, top, 1080, h);
   box.onclick = e => e.stopPropagation();
   const panel = div(45, top, 1080, h); panel.onclick = e => e.stopPropagation();
-  if (ART.ui_plaque) panel.append(img('ui_plaque', 200, 76, 680, 680 * ASP.ui_plaque));
-  panel.append(text(title, 0, ART.ui_plaque ? 86 : 104, 1080, ART.ui_plaque ? 44 : 50, {}, 't gold'));
-  if (sub) panel.append(text(sub, 60, 172, 960, 30, {color: '#c4d4dc', whiteSpace: 'normal'}));
+  const jade = !!ART.jade_frame;
+  if (jade) panel.append(text(title, 300, 18, 480, 46, {height: '56px', lineHeight: '56px', whiteSpace: 'nowrap', overflow: 'hidden'}, 't gold'));   // 标题写在框顶自带的玉槽里
+  else { if (ART.ui_plaque) panel.append(img('ui_plaque', 200, 76, 680, 680 * ASP.ui_plaque));
+    panel.append(text(title, 0, ART.ui_plaque ? 86 : 104, 1080, ART.ui_plaque ? 44 : 50, {}, 't gold')); }
+  if (sub) panel.append(text(sub, 60, jade ? 150 : 172, 960, 30, {color: '#d6ece4', whiteSpace: 'normal', textShadow: '0 1px 3px rgba(0,0,0,.8)'}));
   const body = el('div', 'scroll', {left: '60px', top: '230px', width: '960px', height: h - 300 + 'px'});
   panel.append(body);
   // 右上角关闭按钮（Louis 2026-12-01：聊天窗盖满屏幕时点外面关不掉，"回不去"）
-  const x = el('div', 'sheetx t', {position: 'absolute', left: '948px', top: '36px', width: '92px', height: '92px', lineHeight: '86px', textAlign: 'center', fontSize: '56px',
+  const x = ART.jade_close ? Object.assign(img('jade_close', 968, 18, 96, 96), {className: 'sheetx'}) : el('div', 'sheetx t', {position: 'absolute', left: '948px', top: '36px', width: '92px', height: '92px', lineHeight: '86px', textAlign: 'center', fontSize: '56px',
     color: '#ffe7a8', borderRadius: '50%', border: '3px solid #c9a55a', background: 'radial-gradient(circle at 40% 35%,#2b4a52,#0d1c22 75%)', boxShadow: '0 4px 12px rgba(0,0,0,.6)', cursor: 'pointer', zIndex: 2}, '×');
+  Object.assign(x.style, {cursor: 'pointer', zIndex: 2, position: 'absolute'});
   x.onclick = e => { e.stopPropagation(); res.close(); }; panel.append(x);
   mask.append(box, panel); stage.append(mask);
   const res = {mask, body, close: () => mask.remove()};
   return res;
+}
+// 玉简按钮（ChatGPT 12-02）：off = 灰色不可点版；没有素材时退回旧按钮
+function jadeBtn(label, x, y, w, fn, off) {
+  if (!ART.jade_btn) return smallBtn(label, x, y, w, fn, off);
+  const h = w * ASP.jade_btn, b = tap(x, y, w, h, fn);
+  b.append(img(off ? 'jade_btn_off' : 'jade_btn', 0, 0, w, h), text(label, 0, h / 2 - 20, w, 30, {height: '40px', lineHeight: '40px', fontWeight: 700, color: off ? '#b8c0c0' : '#fff3d0', textShadow: '0 1px 3px rgba(0,0,0,.8)'}));
+  return b;
 }
 // 确认框：花灵石这类操作先问一句
 function confirmBox(msg, ok) {
@@ -1049,15 +1062,18 @@ SCREENS.alchemy = {
       if (!list.length) sh.body.append(text('还没有丹药，开炉炼一炉吧', 0, 40, 960, 34, {color: '#a9c0d6'}));
       list.forEach(([id, n], i) => { const p = pillOf(id), y = i * RH, kind = p?.kind, q = qOfPill(p?.grade), c = QCOLOR[q] ?? '#fff';
         // 一行：品级色物品格 + 名字数量 + 效果 + 右侧按钮（不能服的灰按钮写原因）
-        sh.body.append(div(0, y, 960, RH - 16, {borderRadius: '18px', background: 'linear-gradient(90deg,rgba(40,90,84,.55),rgba(14,40,44,.35))', border: '1px solid rgba(214,180,108,.45)'}),
+        if (ART.jade_row) sh.body.append(img('jade_row', 0, y, 960, 960 * ASP.jade_row), img('slot_q' + Math.min(4, q), 62, y + 12, 122, 122 * ASP['slot_q' + Math.min(4, q)]),
+            img(iconOfPill(id), 80, y + 26, 86, 90, {objectFit: 'contain'}));
+        else sh.body.append(div(0, y, 960, RH - 16, {borderRadius: '18px', background: 'linear-gradient(90deg,rgba(40,90,84,.55),rgba(14,40,44,.35))', border: '1px solid rgba(214,180,108,.45)'}),
           div(14, y + 10, 114, 114, {borderRadius: '16px', background: 'radial-gradient(circle,rgba(0,0,0,.25),rgba(0,0,0,.55))', border: `3px solid ${c}`, boxShadow: `inset 0 0 14px ${c}55`}),
-          img(iconOfPill(id), 22, y + 18, 98, 98, {objectFit: 'contain'}),
-          text(`${p?.name ?? id}`, 150, y + 18, 440, 38, {textAlign: 'left', color: c, fontWeight: 700}),
-          text('×' + n, 150, y + 18, 440, 34, {textAlign: 'right', color: '#ffe7a8'}),
-          text(PILL_USE[kind] ?? '仅供收藏', 150, y + 74, 520, 26, {textAlign: 'left', color: '#bcd0d6'}));
+          img(iconOfPill(id), 22, y + 18, 98, 98, {objectFit: 'contain'}));
+        const tx = ART.jade_row ? 210 : 150;
+        sh.body.append(text(`${p?.name ?? id}`, tx, y + 26, 360, 38, {textAlign: 'left', color: c, fontWeight: 700, textShadow: '0 1px 3px #000'}),
+          text('×' + n, tx, y + 26, 440, 34, {textAlign: 'right', color: '#ffe7a8', textShadow: '0 1px 3px #000'}),
+          text(PILL_USE[kind] ?? '仅供收藏', tx, y + 78, 460, 26, {textAlign: 'left', color: '#d6ece4', textShadow: '0 1px 3px #000'}));
         const can = ['cultivation', 'recovery', 'insight'].includes(kind), full = kind === 'recovery' && S.qi >= S.qiMax;
-        if (can && !full) sh.body.append(smallBtn('服 用', 700, y + 32, 240, () => run(async () => { toast(await act('usePill', {pillId: id})); draw(); })));
-        else sh.body.append(smallBtn(full ? '灵气已满' : kind === 'breakthrough' || kind === 'realm' ? '突破时用' : '收藏', 700, y + 32, 240, () => toast(full ? '灵气已满，用掉一些再服' : '在突破时选择服用'), true));
+        if (can && !full) sh.body.append(jadeBtn('服 用', 690, y + 36, 230, () => run(async () => { toast(await act('usePill', {pillId: id})); draw(); })));
+        else sh.body.append(jadeBtn(full ? '灵气已满' : kind === 'breakthrough' || kind === 'realm' ? '突破时用' : '收藏', 690, y + 36, 230, () => toast(full ? '灵气已满，用掉一些再服' : '在突破时选择服用'), true));
       }); };
     draw();
   },
