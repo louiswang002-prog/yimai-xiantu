@@ -54,8 +54,9 @@ export function dropsOf(e, catalog, recipeName = id => catalog.recipes.get(id)?.
 export function fightScript(state, catalog, run, view, k, finished = true) {
   const tier = run.tier ?? 1, slot = k % 5, seed = (run.serial ?? 0) * 100003 + (run.startedAt % 1e9);
   const r = (i, j) => rnd(seed, k * 7919 + i, j);
-  const name = MONSTER_NAMES[tier - 1]?.[slot] ?? '妖兽', hp = Math.round(view.monsterHp ?? 1000);
-  const fightMs = Math.max(500, run.fightMs ?? (run.killMs - (view.travelMs ?? 0))), fightS = fightMs / 1000;
+  const grow = run.show ? 2 ** (k / run.show.N) : 1;   // FINAL9：从第 1 只到第 N 只逐渐涨到 2 倍
+  const name = MONSTER_NAMES[tier - 1]?.[slot] ?? '妖兽', hp = Math.max(1, Math.round((view.monsterHp ?? 1000) * grow));
+  const fightMs = Math.max(500, run.show ? view.fightMs : run.fightMs ?? (run.killMs - (view.travelMs ?? 0))), fightS = fightMs / 1000;
   const sk = heroSkill(state, catalog), crit = critOf(state, catalog);
   const N = Math.max(1, Math.min(300, Math.ceil(fightS - 1e-9)));
   const W = sk ? Math.max(1, 5 * sk.dmgMult - 4) : 1;
@@ -76,7 +77,7 @@ export function fightScript(state, catalog, run, view, k, finished = true) {
   });
   attacks.at(-1).monHp = 0;
   // 妖兽回击：每 2 秒一下，次数 = max(1, ⌈交手秒数 ÷ 2⌉)；闪避演成"未命中"，期望总承伤 = 本只承伤
-  const H = run.hero ?? {hp:1000, gross:0, regen:0, evasion:0}, max = Math.max(1, H.hp || 1000), ev = H.evasion ?? 0;
+  const H = (run.show ? view.hero : run.hero) ?? {hp:1000, gross:0, regen:0, evasion:0}, max = Math.max(1, H.hp || 1000), ev = H.evasion ?? 0;
   let frac = 1; for (let j = 0; j < Math.min(k, 400); j++) frac = Math.min(1, frac - (H.gross ?? 0) + (H.regen ?? 0));
   const heroStart = Math.round(Math.max(0, frac) * max);
   const C = Math.max(1, Math.ceil(fightS / 2)), per = (H.gross ?? 0) / Math.max(.05, 1 - ev) / C;
@@ -87,21 +88,32 @@ export function fightScript(state, catalog, run, view, k, finished = true) {
     const dmg = Math.round(per * max); heroHp = Math.max(0, heroHp - dmg); return {type:'hurt', at, dmg, crit:false, hp:heroHp};
   });
   const steps = [...attacks, ...counters].sort((a, b) => a.at - b.at || (a.type === 'attack' ? 1 : -1));
-  const e = finished ? (run.events ?? []).find(x => x.k === k) : null;
-  const per1 = run.stonesPerKill + (run.junkPerKill ?? 0);
-  const stones = Math.round((k + 1) * per1) - Math.round(k * per1);
+  // FINAL9：k 是画面上的第几只小怪；只在每个单位的最后一只小怪弹一次战利品（一个单位的全部收益）
+  let e = null, stones, junkOut;
+  if (run.show?.kOld > 0) {
+    const K = run.show.kOld, N = run.show.N, u1 = Math.floor((k + 1) * K / N), u0 = Math.floor(k * K / N), last = u1 > u0;
+    e = finished && last ? (run.events ?? []).filter(x => x.k === u1 - 1) : null;
+    if (e && e.length > 1) e = e.reduce((a, x) => ({...a, ...x, gear:a.gear ?? x.gear, materials:(a.materials ?? 0) + (x.materials ?? 0), pages:(a.pages ?? 0) + (x.pages ?? 0)}), {}); else e = e?.[0] ?? null;
+    stones = last ? Math.round(u1 * run.stonesPerKill) - Math.round(u0 * run.stonesPerKill) : 0;
+    junkOut = last ? Math.round(u1 * (run.junkPerKill ?? 0)) - Math.round(u0 * (run.junkPerKill ?? 0)) : 0;
+  } else {
+    e = finished ? (run.events ?? []).find(x => x.k === k) : null;
+    const per1 = run.stonesPerKill + (run.junkPerKill ?? 0);
+    stones = Math.round((k + 1) * per1) - Math.round(k * per1);
+    junkOut = Math.round((k + 1) * (run.junkPerKill ?? 0)) - Math.round(k * (run.junkPerKill ?? 0));
+  }
   // monster.kind：怪物图 lilian/mon/m<段><第几只>_*.webp，没图时画面用狼
   return {k, finished, monster:{name, lv:(tier - 1) * 9 + slot * 2 + 1, hp, maxHp:hp, kind:`m${tier}${slot + 1}`, tier}, hero:{hp:heroStart, maxHp:max},
-    travelMs:view.travelMs ?? 0, fightMs, steps, drops:dropsOf(e, catalog), stones, junk:Math.round((k + 1) * (run.junkPerKill ?? 0)) - Math.round(k * (run.junkPerKill ?? 0)), dropsRaw:e ?? null};
+    travelMs:view.travelMs ?? 0, fightMs, steps, drops:dropsOf(e, catalog), stones, junk:junkOut, dropsRaw:e ?? null};
 }
 
 // GET adventure-script?from=k：从第 k 只起最多 2 只——已经打完的给全（含掉落），正在打的那只也给（不含掉落），画面按真实时间播
 export function adventureScript(state, catalog, now, from = 0) {
   const run = state.adventure, view = adventureView(state, now);
   if (!run || !view) return {active:false};
-  const inProgress = now < run.endsAt ? Math.min(run.kills, view.kills + 1) : view.kills;
+  const inProgress = now < run.endsAt ? Math.min(view.plannedKills, view.kills + 1) : view.kills;
   const start = Math.max(0, Math.floor(from) || 0), end = Math.min(inProgress, start + 2);
   const scripts = []; for (let k = start; k < end; k++) scripts.push(fightScript(state, catalog, run, view, k, k < view.kills));
-  return {active:true, startedAt:run.startedAt, endsAt:run.endsAt, killMs:run.killMs, travelMs:view.travelMs, kills:view.kills, plannedKills:run.kills,
-    outcome:view.outcome, zoneName:run.zoneName, tier:run.tier, layer:run.layer ?? 1, stonesPerKill:run.stonesPerKill, junkPerKill:run.junkPerKill ?? 0, scripts};
+  return {active:true, startedAt:run.startedAt, endsAt:run.endsAt, killMs:view.killMs, travelMs:view.travelMs, kills:view.kills, plannedKills:view.plannedKills, shown:view.shown ?? null, modeName:view.modeName ?? null,
+    outcome:view.outcome, zoneName:run.zoneName, tier:run.tier, layer:run.layer ?? 1, stonesPerKill:view.stonesPerKill, junkPerKill:view.junkPerKill ?? 0, scripts};
 }

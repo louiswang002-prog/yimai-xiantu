@@ -1800,7 +1800,7 @@ async function lilianStart(canvas) {
   try {
     await loadLilian(); if (!alive()) return;
     const L = Lilian.create(canvas, {base: 'lilian/img/', auto: false, vehicle: 'cloud', hero: {name: S?.name ?? '修士', title: `${S?.realmName ?? ''}${LAYER[(S?.layer ?? 1) - 1] ?? ''}层`, hp: 1000, maxHp: 1000},
-      stage: S?.adventure ? `${S.adventure.tier}段 · ${S.adventure.zoneName}` : '洞府外 · 待命',
+      stage: S?.adventure ? `${S.adventure.zoneName}${S.adventure.modeName ? ' · ' + S.adventure.modeName : ''}` : '洞府外 · 待命',
       onLoot: () => { try { LIL.L?.setStats({ring: ringCount()}); } catch {} } });   // 只更新画面里储物戒的数字；真正入库在服务器
     LIL.L = L; LIL.canvas = canvas; canvas.style.visibility = 'hidden';
     await L.ready; { const p = petOf(petActive()); if (p) await L.setMount(p.id, p.n, p.sky); } canvas.style.visibility = 'visible'; if (!alive()) return;   // 中途离开又回来：由回来那次的 resume 接管 L.setStats({ring: ringCount()});
@@ -1829,7 +1829,7 @@ async function lilianLoop(L, alive) {
     const adv = S?.adventure;
     if (!adv) { L.setCruise(false); if (run) { run = null; L.setStage('洞府外 · 待命'); } L.setScene(sceneDir(Math.floor((S?.realm ?? 0) / 3) + 1)); await sleep(1000); continue; }
     if (run !== adv.startedAt) { run = adv.startedAt; cache.clear(); done = -1; explored = -1;
-      L.setStage(`${adv.tier}段 · ${adv.zoneName}`); L.setScene(sceneDir(adv.tier, adv.layer)); }
+      L.setStage(`${adv.zoneName}${adv.modeName ? " · " + adv.modeName : ""}`); L.setScene(sceneDir(adv.tier, adv.layer)); }
     const t = now(), k = Math.floor((t - adv.startedAt) / adv.killMs);
     if (k >= adv.plannedKills || t >= adv.endsAt) { L.setCruise(false); await sleep(1000); continue; }
     if (k <= done) { await sleep(500); continue; }
@@ -1944,7 +1944,7 @@ SCREENS.adventure = {
     this.idle.style.display = 'none';
     const kills = run ? (t >= run.endsAt ? run.plannedKills : Math.min(run.plannedKills, Math.floor(Math.max(0, t - run.startedAt) / run.killMs))) : 0;
     // 每秒只改数字，不重建面板（重建会让记录框和按钮一闪一闪）
-    if (this.dynT) this.dynT.textContent = run ? `击杀 ${kills} / ${run.plannedKills} · 灵石 +${fmtNum(Math.round(kills * (run.stonesPerKill + (run.junkPerKill ?? 0))))}` + (t >= run.endsAt ? '' : ` · 剩余 ${fmtTime(run.endsAt - t)}`) : '';
+    if (this.dynT) this.dynT.textContent = run ? `击杀 ${kills} / ${run.shown ?? run.plannedKills} · 灵石 +${fmtNum(Math.round(kills * (run.stonesPerKill + (run.junkPerKill ?? 0))))}` + (t >= run.endsAt ? '' : ` · 剩余 ${fmtTime(run.endsAt - t)}`) : '';
     const key = [run?.startedAt, run && t >= run.endsAt, this.mode, this.tier, this.zone, this.exitArm, S.revision, JSON.stringify(S.adventureQueue?.queue ?? [])].join();
     if (key === this.key) return; this.key = key; this.dynT = null;
     if (run && t >= run.endsAt && !this.pulled) { this.pulled = true; refresh(); }
@@ -1963,8 +1963,8 @@ SCREENS.adventure = {
   },
   showRun(P, adv, kills, t) {
     const done = t >= adv.endsAt, q = S.adventureQueue ?? {queue: []};
-    P.append(text(`${adv.tier}段 · ${adv.zoneName}`, 0, 96, 1080, 48, {}, 't gold'),
-      this.dynT = text(`击杀 ${kills} / ${adv.plannedKills} · 灵石 +${fmtNum(Math.round(kills * (adv.stonesPerKill + (adv.junkPerKill ?? 0))))}` + (done ? '' : ` · 剩余 ${fmtTime(adv.endsAt - t)}`), 0, 156, 1080, 32, {color: '#e6efe2'}));
+    P.append(text(`${adv.zoneName}${adv.modeName ? " · " + adv.modeName : ""}`, 0, 96, 1080, 48, {}, 't gold'),
+      this.dynT = text(`击杀 ${kills} / ${adv.shown ?? adv.plannedKills} · 灵石 +${fmtNum(Math.round(kills * (adv.stonesPerKill + (adv.junkPerKill ?? 0))))}` + (done ? '' : ` · 剩余 ${fmtTime(adv.endsAt - t)}`), 0, 156, 1080, 32, {color: '#e6efe2'}));
     // 战斗记录：施展了什么功法、打出多少、掉了什么（按品质着色）
     if (!this.logFrame) {
       this.logFrame = div(110, 206, 860, 336, {borderRadius: '14px', background: 'rgba(2,10,14,.55)', boxShadow: 'inset 0 0 0 1px rgba(201,165,90,.45),inset 0 4px 14px rgba(0,0,0,.6)', overflow: 'hidden'});
@@ -1984,17 +1984,15 @@ SCREENS.adventure = {
   },
   // 选图（FINAL5 / 02 规格）：每段 6 张图；卡片写预计每只几下、每场几只；低于当前段的标"碾压"，打不动的标"太危险"；
   // 默认选"打得动的最高图"（预计每场击杀 ≥ 本图上限一半）
-  bestMap() { const ok = (S.adventureMaps ?? []).filter(f => f.kills > 0 && f.kills >= f.cap / 2);
-    return ok.length ? ok.reduce((a, b) => (b.tier * 10 + b.layer > a.tier * 10 + a.layer ? b : a)) : (S.adventureMaps ?? [])[0] ?? null; },
+  // FINAL9 选图：每个大境界一张图，每张分普通 / 困难 / 地狱。推荐"能全程打完（不会倒下）的最难一档"
+  bestMap() { const MO = {normal: 0, hard: 1, hell: 2}, ok = (S.adventureMaps ?? []).filter(f => f.kOld > 0 && f.q >= 1);
+    return ok.length ? ok.reduce((a, b) => (b.realm * 3 + MO[b.mode] > a.realm * 3 + MO[a.mode] ? b : a)) : (S.adventureMaps ?? [])[0] ?? null; },
   showPicker(P) {
-    const queue = this.mode === 'queue', maps = FAC?.maps ?? [], zones = FAC?.zones ?? [], fc = S.adventureMaps ?? [];
-    const myTier = Math.floor(S.realm / 3) + 1, best = this.bestMap();
-    const top = Math.max(1, ...maps.filter(m => S.realm >= m.minRealm).map(m => m.tier));
-    const tier = Math.min(this.tier ?? best?.tier ?? top, top);
-    if (!this.zone && best) this.zone = maps.find(m => m.id === best.id)?.zoneId;
+    const queue = this.mode === 'queue', zones = FAC?.zones ?? [], fc = S.adventureMaps ?? [], best = this.bestMap();
+    const top = Math.floor(S.realm / 3) + 1, tier = Math.min(this.tier ?? (best ? Math.floor(best.realm / 3) + 1 : top), top);
     const free = Math.max(0, (FAC?.freeRuns ?? 0) - (S.adventureStarts ?? 0));
     P.append(text(queue ? '排队下一场' : '选择历练之地', 0, 96, 1080, 48, {}, 't gold'),
-      text((free ? `新手前 ${free} 场免入场费 · ` : '') + '图越往后妖兽越强，每场能打的只数也越多', 0, 156, 1080, 28, {color: '#c4d4dc'}));
+      text((free ? `新手前 ${free} 场免入场费 · ` : '') + '普通稳妥 · 困难装备好些才打得穿 · 地狱好东西多，也容易倒下', 0, 156, 1080, 26, {color: '#c4d4dc', fontSize: '26px'}));
     for (let i = 1; i <= top; i++) { const on = i === tier, c = tap(540 - top * 59 + (i - 1) * 118, 204, 104, 58, () => { this.tier = i; this.key = ''; this.update(); });
       c.append(div(0, 0, 104, 58, {borderRadius: '29px', background: on ? 'linear-gradient(#f3d58a,#b8873a)' : 'rgba(10,30,40,.6)', border: '2px solid #c9a55a'}),
         text(i + '段', 0, 11, 104, 32, {color: on ? '#3a2208' : '#e6efe2'})); P.append(c); }
@@ -2006,32 +2004,34 @@ SCREENS.adventure = {
       P.append(text(`技能每放一次耗灵气 ${SQ.cost}，开场一次扣好；灵气不够技能就少放`, 0, 236, 1080, 26, {color: '#9fd8ff', fontSize: '24px'}),
         chip('保留突破灵气', 'reserve', 100), chip('灵气不够自动服回气丹', 'autoPill', 560)); }
     const list = el('div', 'scroll', {left: '95px', top: (sq ? 340 : 282) + 'px', width: '890px', height: (queue ? 480 : 520) - (sq ? 58 : 0) + 'px'}); P.append(list);
-    const CH = 206, rows = maps.filter(m => m.tier === tier).sort((a, b) => a.layer - b.layer);
-    list.append(div(0, 0, 10, rows.length * CH));
-    rows.forEach((m, i) => {
-      const z = zones.find(x => x.id === m.zoneId) ?? {}, f = fc.find(x => x.id === m.id), y = i * CH, locked = S.realm < m.minRealm || !f;
-      const fee = (S.adventureStarts ?? 0) < (FAC?.freeRuns ?? 0) ? 0 : m.fee, on = best?.id === m.id;
-      const tag = locked ? null : m.tier < myTier ? ['碾压', '#8fe0a0'] : f.kills === 0 ? ['太危险', '#ff7a6a'] : f.kills < f.cap / 2 ? ['吃力', '#ffb46a'] : on ? ['推荐', '#ffe08a'] : null;
-      const card = tap(0, y, 890, CH - 16, () => { this.zone = m.zoneId; this.key = ''; this.update(); }, {borderRadius: '16px', overflow: 'hidden',
-        background: on ? 'linear-gradient(90deg, rgba(60,110,100,.75), rgba(20,50,60,.6))' : 'rgba(12,36,46,.62)', border: on ? '2px solid #f3d58a' : '1px solid rgba(201,165,90,.55)',
-        filter: locked ? 'grayscale(.75) brightness(.7)' : 'none'});
-      card.append(img('zone_' + m.zoneId, 10, 10, 250, 170, {borderRadius: '10px', objectFit: 'cover', boxShadow: '0 2px 8px rgba(0,0,0,.6)'}),
-        text(`${m.layer}. ${m.name}`, 280, 12, 400, 42, {textAlign: 'left'}, 't gold'),
-        text(`主掉：${z.name ?? ''} · ${zoneDrops(z, zones)}`, 280, 62, 590, 26, {textAlign: 'left', color: '#ffe08a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}),
-        text(locked ? `${REALMS[m.minRealm]}开放` : f.kills === 0 ? `每只要打 ${fmtNum(f.hits)} 下以上，打不动` : `每只约 ${fmtNum(f.hits)} 下 · 每场约 ${f.kills} / ${f.cap} 只`,
-          280, 100, 590, 26, {textAlign: 'left', color: locked ? '#a9c0d6' : f.kills === 0 ? '#ff9a8a' : '#e6efe2'}),
-        text(locked ? '' : `每杀 ${fmtNum(f.stonesPerKill)} 灵石${f.junkPerKill ? ` + 杂物 ${fmtNum(f.junkPerKill)}` : ''} · 入场 ${fee ? fmtNum(fee) : '免费'}${z.dailyLimit ? ` · 每日 ${z.dailyLimit} 次` : ''}`,
-          280, 136, 590, 24, {textAlign: 'left', color: '#a9c0d6'}));
-      if (tag) card.append(div(800 - (tag[0].length - 2) * 30, 14, 76 + (tag[0].length - 2) * 30, 40, {borderRadius: '20px', border: `2px solid ${tag[1]}`, background: 'rgba(0,0,0,.35)'}),
-        text(tag[0], 800 - (tag[0].length - 2) * 30, 18, 76 + (tag[0].length - 2) * 30, 30, {color: tag[1], fontWeight: 700}));
-      if (!locked && f.kills > 0) card.append(smallBtn(queue ? '排 队' : '出 发', 690, 118, 180, () => run(async () => {
-        toast(await act(queue ? 'queueAdventure' : 'startAdventure', {mapId: m.id})); this.mode = 'start'; this.tier = null; this.key = ''; })));
+    const realms = [...new Set(fc.map(f => f.realm))].filter(r => Math.floor(r / 3) + 1 === tier).sort((a, b) => a - b);
+    const CH = 420, MODE_C = {normal: '#8fe0a0', hard: '#ffb46a', hell: '#ff7a6a'};
+    list.append(div(0, 0, 10, realms.length * CH));
+    realms.forEach((r, i) => {
+      const rows = ['normal', 'hard', 'hell'].map(m => fc.find(f => f.realm === r && f.mode === m)).filter(Boolean), y = i * CH, f0 = rows[0];
+      const z = zones.find(x => x.id === f0.zoneId) ?? {};
+      const card = div(0, y, 890, CH - 16, {borderRadius: '16px', overflow: 'hidden', background: 'rgba(12,36,46,.62)', border: '1px solid rgba(201,165,90,.55)'});
+      card.append(img('zone_' + f0.zoneId, 10, 10, 200, 120, {borderRadius: '10px', objectFit: 'cover'}),
+        text(`${REALMS[r]} · ${f0.name}`, 230, 14, 640, 42, {textAlign: 'left'}, 't gold'),
+        text(`画面上一场约 ${f0.shown} 只妖兽 · 主掉：${z.name ?? ''}`, 230, 66, 640, 26, {textAlign: 'left', color: '#ffe08a', fontSize: '25px'}),
+        text(`越往后妖兽越强，倒下就结束，已得奖励保留`, 230, 100, 640, 24, {textAlign: 'left', color: '#a9c0d6', fontSize: '23px'}));
+      rows.forEach((f, k) => {
+        const ry = 146 + k * 86, fee = (S.adventureStarts ?? 0) < (FAC?.freeRuns ?? 0) ? 0 : f.fee, on = best?.id === f.id;
+        const tag = f.kOld === 0 ? ['打不动', '#ff7a6a'] : f.q < 1 ? [`约打到 ${Math.round(f.q * 100)}% 倒下`, '#ffb46a'] : f.realm < S.realm ? ['稳', '#8fe0a0'] : ['能打完', '#8fe0a0'];
+        card.append(div(10, ry, 870, 76, {borderRadius: '12px', background: on ? 'rgba(60,110,100,.55)' : 'rgba(0,0,0,.22)', border: on ? '2px solid #f3d58a' : '1px solid rgba(255,255,255,.08)'}),
+          text({normal: '普通', hard: '困难', hell: '地狱'}[f.mode], 24, ry + 18, 90, 36, {color: MODE_C[f.mode], fontWeight: 700, textAlign: 'left'}),
+          text(f.kOld === 0 ? '妖兽太强，打不动' : `预计灵石 +${fmtNum(f.stones)}`, 120, ry + 8, 420, 30, {textAlign: 'left', color: '#e6efe2'}),
+          text(`${tag[0]} · 入场 ${fee ? fmtNum(fee) : '免费'}`, 120, ry + 42, 460, 26, {textAlign: 'left', color: tag[1], fontSize: '24px'}));
+        if (f.kOld > 0) card.append(smallBtn(queue ? '排 队' : '出 发', 690, ry + 6, 170, () => run(async () => {
+          toast(await act(queue ? 'queueAdventure' : 'startAdventure', {mapId: f.id})); this.mode = 'start'; this.tier = null; this.key = ''; })));
+      });
       list.append(card);
     });
+    const rows = realms;
     // 打开时滚到推荐图
-    const bi = rows.findIndex(m => m.id === best?.id); if (bi > 1 && !this.scrolled) { this.scrolled = true; requestAnimationFrame(() => { list.scrollTop = (bi - 1) * CH; }); }
+    const bi = rows.indexOf(best?.realm); if (bi > 0 && !this.scrolled) { this.scrolled = true; requestAnimationFrame(() => { list.scrollTop = bi * CH; }); }
     if (queue) P.append(smallBtn('返 回', 400, 780, 280, () => { this.mode = 'start'; this.key = ''; this.update(); }));
-    else if (S.lastAdventure) P.append(text('上一场：击杀 ' + S.lastAdventure.kills + ` · 灵石 +${fmtNum(S.lastAdventure.earned)}` + (DROP_TEXT(S.lastAdventure.drops ?? {}) ? ' · ' + DROP_TEXT(S.lastAdventure.drops ?? {}) : ''),
+    else if (S.lastAdventure) P.append(text('上一场：击杀 ' + (S.lastAdventure.shown ?? S.lastAdventure.kills) + ` · 灵石 +${fmtNum(S.lastAdventure.earned)}` + (DROP_TEXT(S.lastAdventure.drops ?? {}) ? ' · ' + DROP_TEXT(S.lastAdventure.drops ?? {}) : ''),
       110, 812, 860, 24, {color: '#a9c0d6', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}));
   },
 };

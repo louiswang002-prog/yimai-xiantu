@@ -2,7 +2,7 @@
 import {manualBonus} from './manual-service.mjs';
 import {rollLoot,grantLoot} from './adventure-drops.mjs';
 import {creditIncome} from './income.mjs';
-import {adventureConfig as config, zones, tierCount, layerCount, bandOfRealm, runFee, adventureTerms, combatOutcome, serverDay} from './adventure-rules.mjs';
+import {adventureConfig as config, zones, tierCount, layerCount, bandOfRealm, runFee, adventureTerms, combatOutcome, serverDay, MODES, modeTarget, shownCount, deathQ} from './adventure-rules.mjs';
 import {equipmentBonuses} from './inventory.mjs';
 import {realmAttributes} from './w01-rules.mjs';
 import {qcountKills, qbump} from './quest-stat.mjs';
@@ -11,6 +11,7 @@ import {codexBonus} from './codex6.mjs';
 
 const reject = message => { throw Object.assign(new Error(message), {status:400}); };
 const LOG_MAX = 20;
+const runMs = () => config.runMinutes * 60000;
 
 // 地图 = 7 段 × 6 张（FINAL5 第五节"42 张图 = 7 段 × 6 层"）；id 形如 "2:5"（段:第几张）。
 // 每个大境界 2 张图：第 1–2 张本段第 1 个大境界开放，3–4 张第 2 个，5–6 张第 3 个。主掉（分区）按 mapZones 轮换，
@@ -36,19 +37,28 @@ export function loadAdventure() {
 function parseRequest(request) {
   if (typeof request?.mapId === 'string') {
     const [a, b] = request.mapId.split(':');
+    if (/^R\d+$/.test(a)) return {realm:Number(a.slice(1)), mode:b || 'normal'};   // FINAL9：大境界图 + 模式
     if (/^\d+$/.test(a)) return {tier:Number(a), layer:Number(b)};
     return {tier:Number(b), zoneId:a};   // 旧版 "ruins:2"
   }
   return {zoneId:request?.zoneId, tier:request?.tier, layer:request?.layer};
 }
-// 每张已开放地图的预计：每只几下、每场几只（选图界面用；"打得动" = 预计击杀 ≥ 上限一半）
+// FINAL9 选图：每个已到达的大境界一张图，每张三种模式。给出旧模型能打的单位数、死亡比例、本场结算单位、预计收入
+export function realmMap(realm) {
+  const tier = Math.floor(realm / 3) + 1, base = 2 * (realm % 3) + 1, m = mapOf(tier, base);
+  return {id:'R' + realm, realm, tier, name:m.name, zoneId:m.zoneId};
+}
 export function mapForecast(state, catalog) {
   const stats = playerStats(state, catalog), band = bandOfRealm(state.realm), out = [];
-  for (let tier = 1; tier <= Math.min(tierCount, band + 1); tier++) for (let layer = 1; layer <= layerCount; layer++) {
-    const m = mapOf(tier, layer); if (state.realm < m.minRealm) continue;
-    const f = combatOutcome(tier, stats, layer), t = adventureTerms(tier, layer), low = tier < band + 1;
-    out.push({id:m.id, tier, layer, kills:f.kills, cap:f.cap, hits:Math.ceil(f.combatSeconds), killSeconds:Math.round(f.killSeconds), low,
-      stonesPerKill:t.stonesPerKill * (low ? config.lowBandMult : 1), junkPerKill:t.junkPerKill * (low ? config.lowBandMult : 1)});
+  for (let r = 0; r <= state.realm; r++) {
+    const rm = realmMap(r);
+    for (const mode of Object.keys(MODES)) {
+      const {tier, layer} = modeTarget(r, mode), f = combatOutcome(tier, stats, layer, {cutoff:false}), t = adventureTerms(tier, layer), low = tier < band + 1;
+      const q = deathQ(tier, layer, stats, f.kills), kSet = Math.round(f.kills * q), zone = mapZone(tier, layer), mul = low ? config.lowBandMult : 1;
+      out.push({id:rm.id + ':' + mode, realm:r, mode, name:rm.name, tier, layer, zoneId:zone.id, kOld:f.kills, q, kills:kSet, cap:f.cap, hits:Math.ceil(f.combatSeconds), low,
+        shown:shownCount(r), stones:Math.round(kSet * (t.stonesPerKill + t.junkPerKill) * mul), stonesPerKill:t.stonesPerKill * mul, junkPerKill:t.junkPerKill * mul,
+        fee:runFee(tier, zone.id)});
+    }
   }
   return out;
 }
@@ -86,6 +96,12 @@ export function activeSkill(state, catalog) {
 function planRun(state, catalog, request, now, random) {
   const req = parseRequest(request);
   const band = bandOfRealm(state.realm);
+  let mode = null, mapRealm = null;
+  if (req.realm != null) {   // FINAL9：大境界图 + 模式 → 旧模型（段，层）
+    if (!Number.isInteger(req.realm) || req.realm < 0 || req.realm > state.realm) reject('境界不足，这张图还没开放');
+    if (!MODES[req.mode]) reject('历练模式无效');
+    mode = req.mode; mapRealm = req.realm; Object.assign(req, modeTarget(req.realm, req.mode));
+  }
   const tier = req.tier ?? band + 1;
   if (!Number.isInteger(tier) || tier < 1 || tier > tierCount) reject('历练段位无效');
   let layer = req.layer ?? 1;
@@ -97,7 +113,7 @@ function planRun(state, catalog, request, now, random) {
   }
   if (!Number.isInteger(layer) || layer < 1 || layer > layerCount) reject('历练地图无效');
   const map = mapOf(tier, layer), zone = zones.get(map.zoneId), zoneId = zone.id;
-  if (tier > band + 1 || state.realm < map.minRealm) reject('境界不足，' + map.name + '尚未开放');
+  if (mode == null && (tier > band + 1 || state.realm < map.minRealm)) reject('境界不足，' + map.name + '尚未开放');
   const day = today(state, now);
   if (zone.dailyLimit !== null && day.secret >= zone.dailyLimit) reject(zone.name + '今日已进入 ' + zone.dailyLimit + ' 次');
   const serial = state.adventureStarts ?? 0;
@@ -105,14 +121,28 @@ function planRun(state, catalog, request, now, random) {
   if (!Number.isSafeInteger(state.spiritStones) || state.spiritStones < fee) reject('灵石不足');
   const stats = playerStats(state, catalog), terms = adventureTerms(tier, layer);
   // 技能耗灵气（FINAL8）：先按满放技能算出本场战斗秒数 → 应放次数，开场一次性扣灵气，再按触发比例折算技能倍率
-  const sk = activeSkill(state, catalog), full = combatOutcome(tier, stats, layer);
+  const cut = {cutoff:mode == null}, sk = activeSkill(state, catalog), full = combatOutcome(tier, stats, layer, cut);
   const casts = sk && serial > 0 ? Math.floor(full.kills * full.combatSeconds / SKILL_QI.interval) : 0;
   const skillQi = settleSkillQi(state, catalog, casts);
   if (sk) stats.dmgMult = 1 + skillQi.ratio * sk.v;
-  const fight = skillQi.ratio < 1 ? combatOutcome(tier, stats, layer) : full;
+  const fight = skillQi.ratio < 1 ? combatOutcome(tier, stats, layer, cut) : full;
   let {kills, durationMs, outcome} = fight;
   let killMs = fight.killSeconds * 1000, fightMs = Math.round(fight.combatSeconds * 1000);
   let travelMs = fight.travelSeconds * 1000;
+  // FINAL9：K_old = 旧模型单位数；死亡比例 q；结算 K_set = round(K_old × q)。单位均摊在一小时里；画面另演 N 只小怪
+  let show = null;
+  if (mode != null) {
+    const kOld = kills, q = deathQ(tier, layer, stats, kOld), kSet = Math.round(kOld * q), N = shownCount(mapRealm);
+    if (kOld > 0) {
+      killMs = runMs() / kOld; travelMs = 0; fightMs = killMs;
+      const smallMs = runMs() / N, deathAt = q < 1 ? Math.max(1, Math.floor(q * N)) : null;
+      kills = kSet; durationMs = q < 1 ? Math.round(Math.max(kSet * killMs, deathAt * smallMs)) : runMs();
+      outcome = q < 1 ? 'defeat' : kOld >= fight.cap ? 'limit' : 'complete';
+      show = {N, kOld, q, smallMs, deathAt, unitHp:terms.health};
+    } else {
+      kills = 0; durationMs = 120000; outcome = 'defeat'; show = {N, kOld:0, q:0, smallMs:durationMs, deathAt:1, unitHp:terms.health};
+    }
+  }
   if (serial === 0 && kills > 0) {
     // V3.8 A7 首场教学：3 分钟，掉落按 10 杀结算。
     kills = config.tutorial.kills;
@@ -120,6 +150,7 @@ function planRun(state, catalog, request, now, random) {
     killMs = durationMs / kills;
     travelMs = Math.round(killMs * .3); fightMs = killMs - travelMs;
     outcome = 'complete';
+    if (show) show = {...show, N:kills * 3, kOld:kills, q:1, smallMs:durationMs / (kills * 3), deathAt:null};
   }
   const low = tier < band + 1;
   // 画面用：修士气血与每杀承伤（同 combatOutcome 的承伤式），让妖兽也"打回来"
@@ -127,8 +158,23 @@ function planRun(state, catalog, request, now, random) {
   const hero = {hp:Math.round(stats.health), gross:config.damageShare * mAtk / (mAtk + stats.defense) * (1 - dodge) * stats.takenMult, regen:config.regenPerKill, evasion:dodge};
   const plan = {serial, zoneId, zoneName:map.name, zoneKind:zone.name, mapId:map.id, tier, layer, d:terms.d, low, fee, kills, durationMs, killMs, travelMs, fightMs, outcome, hero,
     monsterHp:terms.health, strike:fight.strike, skillQi:sk ? {...skillQi, skill:sk.name} : null,
-    stonesPerKill:terms.stonesPerKill * (low ? config.lowBandMult : 1), junkPerKill:terms.junkPerKill * (low ? config.lowBandMult : 1)};
-  plan.events = rollLoot(state, catalog, {...plan, zone}, random);
+    stonesPerKill:terms.stonesPerKill * (low ? config.lowBandMult : 1), junkPerKill:terms.junkPerKill * (low ? config.lowBandMult : 1),
+    ...(mode != null ? {mode, modeName:MODES[mode].name, mapRealm, show, zoneName:realmMap(mapRealm).name} : {})};
+  plan.events = rollLoot(state, catalog, {...plan, zone, gradeWeights:mode != null ? MODES[mode].grade : null}, random);
+  // 清场宝箱：q ≥ 0.7 且旧模型打满上限，每天每图每模式第一次（固定灵石 0.5 × P × 上限 × d，再按 G2 表抽一项）
+  if (mode != null && show.q >= .7 && show.kOld >= fight.cap && plan.kills > 0 && serial > 0) {
+    const key = 'R' + mapRealm + ':' + mode, taken = (state.chestDay?.day === day.day ? state.chestDay.keys : []);
+    const queued = [state.adventure, ...(state.adventureQueue ?? [])].some(r => r?.chestKey === key);
+    if (!taken.includes(key) && !queued) {
+      plan.chestKey = key; plan.chestDayNo = day.day;
+      const ev = {k:plan.kills - 1, chest:true, stones:Math.round(.5 * config.killStones[tier - 1] * fight.cap * terms.d * (low ? config.lowBandMult : 1))};
+      const roll = random() * 100, g = MODES[mode].grade, cdf = g.reduce((l, w) => [...l, (l.at(-1) ?? 0) + w], []), gr = random();
+      if (roll < 45) ev.gear = {tier, slot:config.gear.slots[Math.floor(random() * config.gear.slots.length)], grade:Math.max(0, cdf.findIndex(x => gr < x))};
+      else if (roll < 83) ev.materials = 10;
+      else ev.pages = 1;   // 残页 15 + 丹方 2（丹方池暂按残页给，见待确认）
+      plan.events.push(ev);
+    }
+  }
   state.spiritStones -= fee;
   state.adventureStarts = serial + 1;
   day.runs++;
@@ -156,6 +202,8 @@ export function queueAdventure(state, catalog, request, now, random) {
   return '已排队，第 ' + queue.length + ' 场' + skillQiNote(queue.at(-1).skillQi);
 }
 
+// FINAL9：单位 → 画面只数（第 k 个单位打完时画面打到第几只）
+const smallOf = (run, k) => run.show?.kOld > 0 ? Math.min(run.show.deathAt ?? run.show.N, Math.round(k * run.show.N / run.show.kOld)) : k;
 const killsAt = (run, at) => at >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(Math.max(0, Math.min(at, run.endsAt) - run.startedAt) / run.killMs));
 const mergeDrops = (a, b) => { const o = {...a}; for (const [k, v] of Object.entries(b)) o[k] = Array.isArray(v) ? [...(a[k] ?? []), ...v] : typeof v === 'number' ? (a[k] ?? 0) + v : v ?? a[k]; return o; };
 // 边打边发（Louis 2026-12-01：掉落直接进储物戒、显示在战斗记录里）：每杀倒下即发这一杀的掉落和灵石；结算时只补剩下的和极品保底
@@ -164,7 +212,8 @@ export function trickleAdventure(state, catalog, at, pageId) {
   const kills = killsAt(run, at), from = run.grantedK ?? 0;
   if (kills <= from) return;
   const drops = grantLoot(state, catalog, run, kills, pageId, {from, pity:false});
-  qcountKills(state, run, from, kills);   // 悬赏阁：斩妖计数
+  if (drops.stones) creditIncome(state, drops.stones, Math.min(at, run.endsAt));
+  qcountKills(state, run, smallOf(run, from), smallOf(run, kills));   // 悬赏阁：斩妖计数（FINAL9 按画面只数）
   const per = run.stonesPerKill + (run.junkPerKill ?? 0);   // 杂物直接卖给系统入灵石（FINAL5）
   const paid = Math.round(kills * per) - Math.round(from * per);
   if (paid > 0) creditIncome(state, paid, Math.min(at, run.endsAt));
@@ -179,12 +228,20 @@ function close(state, catalog, at, exit, pageId) {
   const earned = Math.round(kills * per);   // 每杀灵石可能是小数（按层打折后），按整场取整；含杂物
   if (!Number.isSafeInteger(earned) || !Number.isSafeInteger(state.spiritStones + earned)) throw new Error('历练余额异常');
   const from = run.grantedK ?? 0;
-  const drops = mergeDrops(run.dropsSoFar ?? {}, grantLoot(state, catalog, run, kills, pageId, {from}));
-  qcountKills(state, run, from, kills);
+  const fresh = grantLoot(state, catalog, run, kills, pageId, {from});
+  if (fresh.stones) creditIncome(state, fresh.stones, at);
+  const drops = mergeDrops(run.dropsSoFar ?? {}, fresh);
+  qcountKills(state, run, smallOf(run, from), smallOf(run, kills));
+  // 首通（w04 first_clear）：每张旧模型图（段:层）第一次完整打完一场，灵石 10 × 入场费 + 种子 ×3
+  let firstClear = null;
+  if (run.mode && kills > 0 && kills >= run.kills && run.outcome !== 'defeat' && !(exit && at < run.endsAt)) {
+    const fc = state.firstClears ??= [], key = run.tier + ':' + run.layer;
+    if (!fc.includes(key)) { fc.push(key); const st = 10 * runFee(run.tier, run.zoneId); creditIncome(state, st, at); state.seeds[run.tier] = (state.seeds[run.tier] ?? 0) + 3; firstClear = {stones:st, seeds:3}; }
+  }
   const rest = earned - Math.round(from * per);
   if (rest > 0) creditIncome(state, rest, at);
   const result = {mapId:run.mapId ?? run.zoneId + ':' + run.tier, zoneId:run.zoneId, zoneName:run.zoneName, tier:run.tier, layer:run.layer ?? 1, startedAt:run.startedAt,
-    endedAt:Math.min(at, run.endsAt), kills, earned, junk:Math.round(kills * (run.junkPerKill ?? 0)), fee:run.fee, drops, outcome:exit && at < run.endsAt ? 'exit' : run.outcome};
+    endedAt:Math.min(at, run.endsAt), kills, earned:earned + (drops.stones ?? 0) + (firstClear?.stones ?? 0), junk:Math.round(kills * (run.junkPerKill ?? 0)), fee:run.fee, drops, firstClear, mode:run.mode ?? null, modeName:run.modeName ?? null, shown:run.show ? smallOf(run, kills) : kills, outcome:exit && at < run.endsAt ? 'exit' : run.outcome};
   if (result.outcome === 'limit' && kills >= run.kills && !run.low) qbump(state, `clear:${result.mapId}`);   // 打满本场上限＝清场
   state.lastAdventure = result;
   state.adventureLog = [...(state.adventureLog ?? []), result].slice(-LOG_MAX);
@@ -207,12 +264,21 @@ export function finishAdventure(state, now, exit, catalog, pageId) {
   const run = state.adventure;
   if (!run || (!exit && now < run.endsAt)) reject('历练未完成或已结算');
   const result = close(state, catalog, now, exit, pageId);
-  return '历练结算，击杀 ' + result.kills + '，获得灵石 ' + result.earned + (result.outcome === 'defeat' ? '（战败，已获奖励保留）' : '');
+  return '历练结算，击杀 ' + result.shown + '，获得灵石 ' + result.earned + (result.firstClear ? '（含首通奖励）' : '') + (result.drops?.chest ? '，开出清场宝箱' : '') + (result.outcome === 'defeat' ? '（力竭倒下，已得奖励保留）' : '');
 }
 
 export function adventureView(state, now) {
   const run = state.adventure;
   if (!run) return null;
+  if (run.show) {   // FINAL9：画面按小怪演（N 只，每只用时 smallMs）；灵石按单位均摊到每只小怪，总数一致
+    const sh = run.show, elapsed = Math.max(0, Math.min(now, run.endsAt) - run.startedAt), planned = sh.deathAt ?? sh.N;
+    const small = now >= run.endsAt ? planned : Math.min(planned, Math.floor(elapsed / sh.smallMs)), units = killsAt(run, now), per = sh.kOld > 0 ? sh.kOld / sh.N : 0;
+    return {done:(run.events ?? []).filter(e => e.k < units), mapId:run.mapId, zoneId:run.zoneId, zoneName:run.zoneName, zoneKind:run.zoneKind ?? null, tier:run.tier, layer:run.layer ?? 1, low:!!run.low,
+      mode:run.mode, modeName:run.modeName, shown:sh.N, deathAt:sh.deathAt, units, plannedUnits:run.kills,
+      startedAt:run.startedAt, endsAt:run.endsAt, fee:run.fee, monsterHp:sh.unitHp * per, hero:run.hero ? {...run.hero, gross:run.hero.gross * per, regen:run.hero.regen * per} : null,
+      killMs:sh.smallMs, fightMs:Math.round(sh.smallMs * .75), travelMs:Math.round(sh.smallMs * .25), plannedKills:planned,
+      stonesPerKill:run.stonesPerKill * per, junkPerKill:(run.junkPerKill ?? 0) * per, kills:small, outcome:now >= run.endsAt ? run.outcome : null};
+  }
   const elapsed = Math.max(0, Math.min(now, run.endsAt) - run.startedAt);
   const kills = now >= run.endsAt ? run.kills : Math.min(run.kills, Math.floor(elapsed / run.killMs));
   return {done:(run.events ?? []).filter(e => e.k < kills),   // 已打完的击杀里掉了什么（还没打到的不给，免得剧透）

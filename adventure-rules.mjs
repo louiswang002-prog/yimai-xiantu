@@ -39,7 +39,7 @@ export function runFee(tier, zoneId) {
 // 单只战斗 > 300 秒判"打不动"（整场 0 杀）；承伤 g = 0.5 × 怪攻/(怪攻+玩家防) × (1 − 闪避)，每杀回血 15%。
 // dmgMult：主修技能期望倍率 1 + rate × (mult − 1)（只取最高一门）
 // codexMult：图鉴对妖伤害 × 暴击加成；takenMult：图鉴承伤系数（w11 万妖录 / 百兵录）
-export function combatOutcome(tier, {attack, defense, evasion = 0, dmgMult = 1, codexMult = 1, takenMult = 1}, layer = 1) {
+export function combatOutcome(tier, {attack, defense, evasion = 0, dmgMult = 1, codexMult = 1, takenMult = 1}, layer = 1, {cutoff = true} = {}) {
   const terms = adventureTerms(tier, layer);
   if (!Number.isFinite(attack) || attack <= 0 || !Number.isFinite(defense) || defense < 0) throw new RangeError('玩家属性无效');
   const dodge = Math.min(1, Math.max(0, evasion));
@@ -48,7 +48,7 @@ export function combatOutcome(tier, {attack, defense, evasion = 0, dmgMult = 1, 
   const combatSeconds = terms.health / strike;
   const killSeconds = terms.travelSeconds + combatSeconds;
   const base = {combatSeconds, killSeconds, strike, travelSeconds:terms.travelSeconds, cap:terms.cap};
-  if (combatSeconds > config.defeatCombatSeconds) {
+  if (cutoff && combatSeconds > config.defeatCombatSeconds) {   // FINAL9 新历练不用 300 秒规则（cutoff:false）
     return {...base, kills:0, outcome:'defeat', durationMs:(terms.travelSeconds + config.defeatCombatSeconds) * SECOND};
   }
   const timeKills = Math.min(terms.cap, Math.floor(runMs / SECOND / killSeconds));
@@ -63,3 +63,31 @@ export function combatOutcome(tier, {attack, defense, evasion = 0, dmgMult = 1, 
 // 服务器日（按 dayOffsetHours 换算，默认东八区 0 点）。
 export const serverDay = now => Math.floor((now + config.dayOffsetHours * 3600 * SECOND) / 86400000);
 export const dayStartMs = day => day * 86400000 - config.dayOffsetHours * 3600 * SECOND;
+
+// ===== FINAL9 历练改版（07 今日补丁第一节）=====
+// 玩家看到的是"每个大境界一张图 × 普通 / 困难 / 地狱"；服务器把它对应到旧模型的（段，层）结算。
+// 映射暂按 07：普通 = 本境，困难高 1 层，地狱高 3 层；本境 = 本段第 2×(境内序号)+1 层（炼气 = 一段第 1 层）。
+// 等 Muse 导出 w04 FINAL9（modes_final9.mapping_L3）后改成读表。
+export const MODES = {normal:{name:'普通', up:0, grade:[.70, .30, 0, 0, 0]}, hard:{name:'困难', up:1, grade:[.05, .15, .60, .18, .02]}, hell:{name:'地狱', up:3, grade:[0, .05, .25, .45, .25]}};
+export function modeTarget(realm, mode) {
+  const m = MODES[mode]; if (!m || !Number.isInteger(realm) || realm < 0) throw new RangeError('历练模式无效');
+  let tier = Math.floor(realm / 3) + 1, layer = 2 * (realm % 3) + 1 + m.up;
+  while (layer > layerCount) { layer -= layerCount; tier++; }
+  if (tier > tierCount) { tier = tierCount; layer = layerCount; }
+  return {tier, layer};
+}
+// 画面上一场演 N = 120 + 25 × 大境序号 只
+export const shownCount = realm => 120 + 25 * realm;
+// 死亡判定：依次打 K 只单位怪，第 i 只攻（防血同涨）× 2^(i/K)，每只承伤同 combatOutcome、每杀回 15%；血打空即死。返回 q（全程不死 = 1）
+export function deathQ(tier, layer, {defense, evasion = 0, takenMult = 1}, K) {
+  if (!(K > 0)) return 0;
+  const t = adventureTerms(tier, layer), dodge = Math.min(1, Math.max(0, evasion));
+  let hp = 1;
+  for (let i = 1; i <= K; i++) {
+    const a = t.attack * 2 ** (i / K);
+    hp -= config.damageShare * a / (a + defense) * (1 - dodge) * (takenMult > 0 ? takenMult : 1);
+    if (hp <= 0) return i / K;
+    hp = Math.min(1, hp + config.regenPerKill);
+  }
+  return 1;
+}

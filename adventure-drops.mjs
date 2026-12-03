@@ -54,8 +54,10 @@ export function rollLoot(state,catalog,plan,random) {
     }
     if (hit(zone.equipment * low * sd,random)) {
       const roll = random();
+      // FINAL9：装备品质按模式（普通 / 困难 / 地狱各一张表）；旧图仍按 gear.gradeWeights
+      const cdf = plan.gradeWeights ? plan.gradeWeights.reduce((list,w)=>[...list,(list.at(-1) ?? 0)+w],[]) : gradeCdf;
       event.gear = {tier: random() < config.gear.sameTierChance ? band + 1 : Math.max(band,1),
-        slot: pick(config.gear.slots,random), grade: gradeCdf.findIndex(limit => roll < limit)};
+        slot: pick(config.gear.slots,random), grade: Math.max(0, cdf.findIndex(limit => roll < limit))};
     }
     const recipes = [take(pools.normal,zone.recipe * low * d,pools.allNormal),take(pools.epic,zone.epicRecipe * low * d,pools.allEpic)].filter(Boolean);
     if (recipes.length) event.recipes = recipes;
@@ -68,13 +70,15 @@ export function rollLoot(state,catalog,plan,random) {
 
 // from：从第几杀开始发（之前的已在战斗中即时发过）；pity：是否做本场结束时的极品保底（只有结算时做）
 export function grantLoot(state,catalog,run,kills,pageId,{from = 0, pity: doPity = true} = {}) {
-  const result = {seeds:0,manualPages:0,enhanceStones:0,materials:0,fragments:[],recipes:[],equipment:[],pills:[]};
+  const result = {stones:0,chest:false,seeds:0,manualPages:0,enhanceStones:0,materials:0,fragments:[],recipes:[],equipment:[],pills:[]};
   const loot = state.loot ??= {};
   const scrolls = state.recipeScrolls ??= {};
   const stone = catalog.equipmentMaterials?.enhancementStone;
   for (const event of run.events ?? []) {
     if (event.k < from) continue;
     if (event.k >= kills) break;
+    if (event.chest) { result.chest = true; result.stones += event.stones ?? 0;
+      if (run.chestKey) { const day = run.chestDayNo ?? null; state.chestDay ??= {day, keys:[]}; if (state.chestDay.day !== day) state.chestDay = {day, keys:[]}; if (!state.chestDay.keys.includes(run.chestKey)) state.chestDay.keys.push(run.chestKey); } }
     result.seeds += event.seeds ?? 0;
     result.manualPages += event.pages ?? 0;
     result.enhanceStones += event.enhanceStones ?? 0;
@@ -99,7 +103,7 @@ export function grantLoot(state,catalog,run,kills,pageId,{from = 0, pity: doPity
       const definition = [...(catalog.equipment?.values() ?? [])].find(row => row.slot === slot && row.tier === tier);
       if (definition) {
         const gear = ring(state).gear;
-        const id = 'adventure-' + run.serial + '-' + event.k;
+        const id = 'adventure-' + run.serial + '-' + event.k + (event.chest ? 'c' : '');
         if (Object.hasOwn(gear,id)) throw new Error('历练装备奖励编号重复');
         // 词条按模拟口径：上限 × [50%,100%]；用奖励编号推一个固定值，不额外消耗随机数（保证同一场历练结果可复现）
         const u = ((run.serial ?? 0) * 0.7548776662 + event.k * 0.5698402910) % 1;
