@@ -215,7 +215,8 @@ function renderPlayers() {
   let list = P.filter(p => (f === 'all' || p.online) && (!q || [p.name, p.username, p.invite, p.inviteFor].some(x => String(x).toLowerCase().includes(q))));
   const key = {seen: p => p.seenAt, realm: p => p.realmIndex * 100 + p.layer, stones: p => p.stones, created: p => p.createdAt ?? 0, logins: p => p.loginCount}[by];
   list = list.sort((a, b) => Number(b.online) - Number(a.online) || key(b) - key(a));
-  $('list').innerHTML = list.length ? list.map(p => `<div class="card${p.online ? ' on' : ''}" data-id="${esc(p.id)}">
+  if (document.activeElement?.closest?.('#list select')) return;   // 正在选调号的下拉框时不重刷
+  $('list').innerHTML = list.length ? list.map(p => `<div class="card${p.online ? ' on' : ''}${OPEN.has(p.id) ? ' open' : ''}" data-id="${esc(p.id)}">
     <div class="row"><span class="dot"></span><span class="name">${esc(p.name)}</span><span class="sub grow">${p.username ? '@' + esc(p.username) : '老测试号'}${p.inviteFor ? ` · 邀请给 <b style="color:var(--text)">${esc(p.inviteFor)}</b>` : ''}</span>
       <span class="sub ${p.online ? 'ok' : ''}">${p.online ? '在线' : ago(p.seenAt)}</span></div>
     <div class="sub" style="margin-top:2px">${esc(p.realm)}${LAYER[p.layer - 1] ?? p.layer}层 · 等级 ${p.level} · 历练 ${p.tier} 段${p.adventure ? ' · <span class="blue">历练中</span>' : ''}</div>
@@ -246,7 +247,8 @@ $('list').onclick = async e => {
   if (b) { const row = b.parentNode, realm = Number(row.querySelector('[data-realm]').value), layer = Number(row.querySelector('[data-layer]').value), pets = row.querySelector('[data-pets]').checked;
     if (!confirm(`把这个号调到 ${REALMS[realm]} ${layer} 层${pets ? '，并送齐全部神宠' : ''}？`)) return;
     try { const r = await api('admin-boost', {id: b.dataset.boost, realm, layer, pets}); toast(`已调到 ${r.realmName} ${r.layer} 层 · 神宠 ${r.pets} 只`); loadPlayers(); } catch (err) { toast(err.message); } return; }
-  const c = e.target.closest('.card'); if (c) c.classList.toggle('open'); };
+  const c = e.target.closest('.card'); if (c) { c.classList.toggle('open'); OPEN[c.classList.contains('open') ? 'add' : 'delete'](c.dataset.id); } };
+var OPEN = new Set();   // 自动刷新时保持已展开的卡片
 ['q', 'filter', 'sort'].forEach(id => $(id).addEventListener('input', renderPlayers));
 
 const link = code => location.origin + '/game?invite=' + encodeURIComponent(code);
