@@ -1472,8 +1472,8 @@ SCREENS.ring = {
   },
   // 物品小窗：介绍 / 用途 / 需求 + 操作按钮
   info(it) {
-    const lines = [['介绍', it.sub], ['用途', it.desc || it.use], ...(it.need ? [['需求', it.need]] : [])].filter(([, v]) => v);
-    const h = 360 + lines.length * 92 + 130, sh = sheet(Math.max(400, 1700 - h), h, it.gongfa ? it.title : `${it.title}`, '');
+    const lines = [['介绍', it.sub], ['用途', String(it.desc || it.use || '').replace(/^用途：/, '')], ...(it.need ? [['需求', it.need]] : [])].filter(([, v]) => v);
+    const h = 360 + lines.length * 92 + 260, sh = sheet(Math.max(400, 1700 - h), h, it.gongfa ? it.title : `${it.title}`, '');
     const B = sh.body, q = Math.max(0, Math.min(4, it.grade ?? it.q ?? 0)), slot = ART['slot_q' + q] ? 'slot_q' + q : 'item_slot';
     B.append(img(slot, 20, 0, 170, 170 * (ASP[slot] ?? 1)), img(it.icon, 48, 26, 114, 114, {objectFit: 'contain'}),
       text(it.title, 220, 20, 720, 42, {textAlign: 'left', color: it.q != null ? QCOLOR[it.q] ?? '#ffe7a8' : '#ffe7a8', fontWeight: 700, textShadow: '0 1px 3px #000'}),
