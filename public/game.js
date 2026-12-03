@@ -2147,12 +2147,12 @@ function openCodex(tab) {
     list.forEach((e, i) => { const x = (i % cols) * (cw + gap), y = Math.floor(i / cols) * (ch + 20);
       const active = e.pet && petActive() === e.id;
       const b = tap(x, y, cw, ch, () => codexDetail(e, name, render)), lit = e.got || e.seen || e.can;
-      b.append(img(lit || e.raw ? 'ui_codex_card' : 'ui_codex_lock', 0, 0, cw, ch, e.got ? {} : lit ? {filter: 'grayscale(.7) brightness(.7)'} : e.raw ? {filter: 'grayscale(1) brightness(.42)'} : {}));
+      b.append(img(lit || e.raw ? 'ui_codex_card' : 'ui_codex_lock', 0, 0, cw, ch, e.got ? {} : lit ? {opacity: .55} : e.raw ? {opacity: .35} : {}));
       const pad = cw * .12, iw = cw - pad * 2, ih = ch * .62;
-      if (e.raw) b.append(rawImg(e.raw, pad, ch * .1, iw, ih, {objectFit: 'contain', filter: e.got ? 'drop-shadow(0 6px 8px rgba(0,0,0,.35))' : lit ? 'grayscale(.8) brightness(.6)' : 'brightness(0) opacity(.55)'}));
-      else if (e.art && lit) b.append(img(e.art, pad + iw * .15, ch * .14, iw * .7, ih * .8, {objectFit: 'contain', filter: e.got ? '' : 'grayscale(.8) brightness(.65)'}));
+      if (e.raw) b.append(rawImg(e.raw, pad, ch * .1, iw, ih, {objectFit: 'contain', opacity: e.got ? 1 : lit ? .5 : .18}));
+      else if (e.art && lit) b.append(img(e.art, pad + iw * .15, ch * .14, iw * .7, ih * .8, {objectFit: 'contain', opacity: e.got ? 1 : .45}));
       if (e.forms) e.forms.forEach((on, f) => b.append(div(cw / 2 - 46 + f * 24, ch * .7, 18, 18, {borderRadius: '50%', border: '2px solid #d6b46c', background: on ? ['#e8e2c8', '#7be07b', '#ff8a5a', '#c78cff'][f] : 'rgba(0,0,0,.5)'})));
-      if (e.can) b.append(div(cw - 96, 8, 88, 34, {borderRadius: '17px', background: 'linear-gradient(#ffe08a,#d99a2a)', border: '2px solid #fff3c4', boxShadow: '0 0 12px rgba(255,214,120,.8)'}),
+      if (e.can) b.append(div(cw - 96, 8, 88, 34, {borderRadius: '17px', background: 'linear-gradient(#ffe08a,#d99a2a)', border: '2px solid #fff3c4', boxShadow: 'none'}),
         text('可登记', cw - 96, 11, 88, 28, {fontSize: '20px', color: '#4a2a06', fontWeight: 700}));
       b.append(div(cw * .08, ch * .78, cw * .84, ch * .13, {borderRadius: '10px', background: e.got ? 'rgba(20,48,44,.82)' : 'rgba(20,20,22,.7)', border: '1px solid rgba(214,180,108,.6)'}),
         text(lit ? e.name : '？？？', cw * .08, ch * .78 + (ch * .13 - 30) / 2, cw * .84, 30, {fontSize: cw > 260 ? '28px' : cw < 200 ? '20px' : '24px', color: e.got ? (e.q != null ? QCOLOR[e.q] ?? '#fff' : '#f4ead0') : lit ? '#b8b0a0' : '#8a8a8a',
