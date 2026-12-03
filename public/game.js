@@ -261,7 +261,8 @@ function show(name) {
   for (const i of stage.querySelectorAll('img')) i.removeAttribute('src');
   stage.replaceChildren(); clearInterval(show.timer);
   CW.screen(name);
-  current = SCREENS[name]; current.build();
+  current = SCREENS[name]; current.key = '';   // 新建了一套空界面，update 不能因为“内容没变”就跳过
+  current.build();
   const tab = {home: 0, field: 0, alchemy: 0, market: 0, build: 0, vein: 0, gate: 0, cultivate: 1, adventure: 2, gongfa: 3, profile: 4, ring: 4}[name];
   const bgImg = stage.querySelector('img'); document.body.style.setProperty('--bd', bgImg?.src ? `url("${bgImg.src}")` : 'none');
   SH = buildShell(stage, img, el, ASP, {seal: current.seal, tab, name: S?.name ?? '凌云子', onInstall: isStandalone() ? null : openInstall,
