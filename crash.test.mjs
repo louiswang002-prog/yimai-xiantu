@@ -28,7 +28,7 @@ test('后台调号：境界层数 + 全部神宠，要后台登录', async () =>
   const id = session.split('.')[0];
   assert.equal((await call('admin-boost', {id, realm: 1, layer: 6, pets: true})).status, 401);
   const token = (await call('admin-login', {password: 'pw'})).data.token;
-  const r = await call('admin-boost', {id, realm: 1, layer: 6, pets: true}, token);
+  const r = await call('admin-boost', {id: id.slice(0, 8), realm: 1, layer: 6, pets: true}, token);
   assert.equal(r.status, 200); assert.equal(r.data.pets, 10);
   const st = (await call('state', undefined, session)).data;
   assert.equal(st.realm, 1); assert.equal(st.layer, 6); assert.equal(st.pet.owned.length, 10);

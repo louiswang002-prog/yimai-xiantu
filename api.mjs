@@ -415,12 +415,16 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         if (path === 'admin-boost' && method === 'POST') {
           const {id: pid, realm, layer, pets} = await readJson(request, ['id', 'realm', 'layer', 'pets']);
           if (typeof pid !== 'string' || !Number.isInteger(realm) || !Number.isInteger(layer) || realm < 0 || realm >= realmNames.length || layer < 1 || layer > layersPerRealm) throw fail('参数不对');
+          // 后台列表里的 id 只显示前 8 位：按前缀（或邀请码 / 账号）找到唯一的那个号
+          const hits = (await db.list()).filter(r => r.id === pid || r.id.startsWith(pid) || r.data.profile?.invite === pid || r.data.profile?.username === pid);
+          if (hits.length !== 1) throw fail(hits.length ? '对上了多个号，请换个更精确的' : '没有这个玩家', 404);
+          const fullId = hits[0].id;
           for (let k = 0; k < 5; k++) {
-            const row = await db.read(pid); if (!row) throw fail('没有这个玩家', 404);
+            const row = await db.read(fullId); if (!row) throw fail('没有这个玩家', 404);
             const st = row.data.state;
             st.realm = realm; st.layer = layer; st.failures = 0; st.xp = layerThreshold(realm, layer - 1);
             if (pets) { ensurePet(st); for (const p of PET_IDS) if (!st.pet.owned.includes(p)) st.pet.owned.push(p); }
-            if (await db.swap(pid, row.revision, row.data)) return response({ok: true, realmName: realmNames[realm], layer, pets: st.pet?.owned?.length ?? 0});
+            if (await db.swap(fullId, row.revision, row.data)) return response({ok: true, realmName: realmNames[realm], layer, pets: st.pet?.owned?.length ?? 0});
           }
           throw fail('玩家正在操作，稍后再试', 409);
         }
