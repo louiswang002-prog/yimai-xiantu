@@ -79,15 +79,17 @@ export function modeTarget(realm, mode) {
 // 画面上一场演 N = 120 + 25 × 大境序号 只
 export const shownCount = realm => 120 + 25 * realm;
 // 死亡判定：依次打 K 只单位怪，第 i 只攻（防血同涨）× 2^(i/K)，每只承伤同 combatOutcome、每杀回 15%；血打空即死。返回 q（全程不死 = 1）
-export function deathQ(tier, layer, {defense, evasion = 0, takenMult = 1}, K) {
-  if (!(K > 0)) return 0;
+export function deathQ(tier, layer, stats, K) { return deathRun(tier, layer, stats, K).q; }
+// revive = 带了替死符：第一次倒下时满血原地继续（每场最多 1 张）；返回 {q, revived}
+export function deathRun(tier, layer, {defense, evasion = 0, takenMult = 1}, K, revive = false) {
+  if (!(K > 0)) return {q:0, revived:false};
   const t = adventureTerms(tier, layer), dodge = Math.min(1, Math.max(0, evasion));
-  let hp = 1;
+  let hp = 1, revived = false;
   for (let i = 1; i <= K; i++) {
     const a = t.attack * 2 ** ((i - 1) / K);   // w04 death_judgment：第 i 只（0 起）× G^(i/K)
     hp -= config.damageShare * a / (a + defense) * (1 - dodge) * (takenMult > 0 ? takenMult : 1);
-    if (hp <= 0) return i / K;
+    if (hp <= 0) { if (revive && !revived) { revived = true; hp = 1; continue; } return {q:i / K, revived}; }
     hp = Math.min(1, hp + config.regenPerKill);
   }
-  return 1;
+  return {q:1, revived};
 }

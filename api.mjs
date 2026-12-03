@@ -29,6 +29,7 @@ import { ensurePet, setPet, PET_IDS } from './pets.mjs';
 import { codexSync } from './codex.mjs';
 import { ensureQuests, questView, claimQuest, refreshQuest, buyQuestShop, setQuestTitle } from './quest-service.mjs';
 import { qbump } from './quest-stat.mjs';
+import { drawTalisman, setTalismanUse, guardBonus, talismanView } from './talisman.mjs';
 import { adventureScript } from './lilian-script.mjs';
 import { learnRecipe, decomposeRecipe } from './recipe-scroll.mjs';
 import { alchemyConfig } from './alchemy-rules.mjs';
@@ -87,11 +88,17 @@ export function settle(s, now, manualRules) {
   s.since = now;
 }
 // realmGrade：服的大境专属丹品级（0 下 1 中 2 上 3 极，不服为 undefined）；大境突破按 majorRules（段门 / 非段门）
-export function attempt(s, random = roll, pillCount = 0, consume = () => {}, realmGrade) {
+export function attempt(s, random = roll, pillCount = 0, consume = () => {}, realmGrade, guard = null) {
   const major = s.layer === layersPerRealm;
   if (major && s.realm === realmNames.length - 1) throw fail('已达最高境界');
   if (major && isGate(s.realm + 1) && pillCount && realmGrade === undefined) throw fail('段门硬冲不能加辅助丹，请先服专属丹');
   const rules = major ? majorRules(s.realm + 1, s.failures, pillCount, realmGrade) : breakthroughRules(false, s.failures, pillCount);
+  if (guard?.count) {   // 突破护身符（w14）：只用于大境突破（段门要先服专属丹），与辅助丹合计最多 3 个，封顶 98%
+    if (!major) throw fail('突破护身符只能用于大境界突破');
+    if (isGate(s.realm + 1) && realmGrade === undefined) throw fail('段门硬冲不能用护身符，请先服专属丹');
+    if (pillCount + guard.count > realmGates.aux_max) throw fail(`辅助丹和护身符合计最多 ${realmGates.aux_max} 个`);
+    if (!rules.pity) rules.chance = Math.round(Math.min(realmGates.cap * 100, rules.chance + guard.pct) * 1e4) / 1e4;
+  }
   if (s.xp < goal(s)) throw fail('修为不足');
   if (s.qi < rules.qi) throw fail('灵气不足，等待恢复');
   consume();
@@ -589,7 +596,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         if (resumed && !await db.swap(id,row.revision,row.data)) throw fail('状态已更新，请重试',409);
         if (resumed) await announce(state, trophies(before, state, catalog), now);
         if (path==='offline') return response({summary:state.offlineSummary??null});
-        return response({...present(state, row.revision+Number(resumed), now),adventureMaps:mapForecast(state,catalog),travelCards:travelCardView(state,now),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),codex6:codexView(state,catalog),news:await recentNews(now)});
+        return response({...present(state, row.revision+Number(resumed), now),adventureMaps:mapForecast(state,catalog),travelCards:travelCardView(state,now),talismans:talismanView(state,now),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),codex6:codexView(state,catalog),news:await recentNews(now)});
       }
       if (path === 'logout' && method === 'POST') {
         await readJson(request,[]);
@@ -600,10 +607,11 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         return response({ok:true});
       }
       if (path !== 'action' || method !== 'POST') throw fail('未知接口', 404);
-      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips, mailId, realmPillId, questId, petId, title} =
-        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips','mailId','realmPillId','questId','petId','title']);
+      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips, mailId, realmPillId, questId, petId, title, guards, talKind, epic} =
+        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips','mailId','realmPillId','questId','petId','title','guards','talKind','epic']);
       if (typeof requestId !== 'string' || !/^[\w-]{1,64}$/.test(requestId) || (!Number.isSafeInteger(revision) || revision < 0)) throw fail('无效请求');
       const signature = JSON.stringify([revision, action, index, kind, tier, equipmentId, slot, recipeId, year, pillId, pillCount, herb, quality, quantity, offerId, mapId, discipleId,
+        ...(talKind === undefined && epic === undefined ? [] : ['tal', talKind, epic]), ...(guards === undefined ? [] : ['guard', guards]), ...(title === undefined ? [] : ['title', title]), ...(action === 'useTalisman' ? [enabled] : []),
         ...(years === undefined ? [] : [years]), ...(zoneId === undefined ? [] : ['zone', zoneId]), ...(herbId === undefined ? [] : ['herb', herbId]),
         ...(action==='setReminders' || action==='setSkillQi' ? [enabled] : []), ...(action==='ackReminder' ? [reminderId] : []), ...(trips === undefined ? [] : ['trips', trips]), ...(mailId === undefined ? [] : ['mail', mailId]), ...(realmPillId === undefined ? [] : ['rp', realmPillId]), ...(questId === undefined ? [] : ['q', questId]), ...(petId === undefined ? [] : ['pet', petId])]);
       const previous = receipts.find(entry => entry.id === requestId);
@@ -649,6 +657,8 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         case 'setPet': if (petId !== null && typeof petId !== 'string') throw fail('没有这只神宠'); message = shown(() => setPet(state, petId)); break;
         case 'refreshQuest': if (typeof questId !== 'string') throw fail('没有这张悬赏'); message = shown(() => refreshQuest(state, catalog, questId, now)); break;
         case 'questShop': if (typeof offerId !== 'string') throw fail('没有这件货'); message = shown(() => buyQuestShop(state, catalog, offerId, manualRules?.pageId, now)); break;
+        case 'drawTalisman': message = shown(() => drawTalisman(state, talKind, quantity, now, random)); break;
+        case 'useTalisman': message = shown(() => setTalismanUse(state, talKind ?? null, epic, enabled)); break;
         case 'useCard': message = shown(() => useTravelCard(state, quantity, mapId, now)); break;
         case 'questTitle': message = shown(() => setQuestTitle(state, typeof title === 'string' ? title : null)); break;
         case 'claimMail':
@@ -669,10 +679,12 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
             throw fail('突破丹用量必须是 1 至 ' + breakthroughPillMax + ' 枚');
           }
           if (pillId === undefined && pillCount !== undefined) throw fail('请选择突破丹');
+          const guardUse = Array.isArray(guards) && (guards[0] || guards[1]) ? shown(() => guardBonus(state, guards[0] ?? 0, guards[1] ?? 0)) : null;
           message = attempt(state, random, pillCount ?? 0, () => {
             if (pillId !== undefined) debitPill(state,catalog,pillId,'breakthrough',pillCount);
             if (realmPillId !== undefined) { state.pills[realmPillId] -= 1; if (!state.pills[realmPillId]) delete state.pills[realmPillId]; }
-          }, rg);
+            guardUse?.take();
+          }, rg, guardUse);
           break;
         case 'synthesizeManual':
           message = '合成功法：' + shown(() => synthesizeManual(state,manualRules,random));
@@ -815,7 +827,7 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         if (action === 'sellHerbs' && hb > ha) qbump(state, 'sell', hb - ha); }
       trackRank(before, state, now);
       codexSync(state);
-      const result = {state:{...present(structuredClone(state), row.revision + 1, now),adventureMaps:mapForecast(state,catalog),travelCards:travelCardView(state,now),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),codex6:codexView(state,catalog)}, message};
+      const result = {state:{...present(structuredClone(state), row.revision + 1, now),adventureMaps:mapForecast(state,catalog),travelCards:travelCardView(state,now),talismans:talismanView(state,now),questView:questView(state,catalog,now),storage:ringView(state,catalog),checkinView:checkinView(state,catalog,now,manualRules?.pageId),codex6:codexView(state,catalog)}, message};
       if (action === 'breakthrough') breakthroughRequestIds.push(requestId);
       if (breakthroughRequestIds.length) row.data.breakthroughRequestIds = breakthroughRequestIds;
       row.data.receipts = [...receipts.slice(-15), {id:requestId, signature, result}];

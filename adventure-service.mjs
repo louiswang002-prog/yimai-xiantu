@@ -2,7 +2,8 @@
 import {manualBonus} from './manual-service.mjs';
 import {rollLoot,grantLoot} from './adventure-drops.mjs';
 import {creditIncome} from './income.mjs';
-import {adventureConfig as config, zones, tierCount, layerCount, bandOfRealm, runFee, adventureTerms, combatOutcome, serverDay, MODES, modeTarget, shownCount, deathQ} from './adventure-rules.mjs';
+import {adventureConfig as config, zones, tierCount, layerCount, bandOfRealm, runFee, adventureTerms, combatOutcome, serverDay, MODES, modeTarget, shownCount, deathQ, deathRun} from './adventure-rules.mjs';
+import {takeRunTalisman, applyTalisman, consumeDeath} from './talisman.mjs';
 import {equipmentBonuses} from './inventory.mjs';
 import {realmAttributes} from './w01-rules.mjs';
 import {qcountKills, qbump} from './quest-stat.mjs';
@@ -119,7 +120,9 @@ function planRun(state, catalog, request, now, random) {
   const serial = state.adventureStarts ?? 0;
   const fee = serial < config.freeRuns ? 0 : runFee(tier, zoneId);
   if (!Number.isSafeInteger(state.spiritStones) || state.spiritStones < fee) reject('灵石不足');
-  const stats = playerStats(state, catalog), terms = adventureTerms(tier, layer);
+  let stats = playerStats(state, catalog); const terms = adventureTerms(tier, layer);
+  const tal = mode != null ? takeRunTalisman(state) : {mods:null, used:null, revive:false};   // 符箓：每场最多 1 张历练符（开场扣）+ 替死符
+  stats = applyTalisman(stats, tal.mods);
   // 技能耗灵气（FINAL8）：先按满放技能算出本场战斗秒数 → 应放次数，开场一次性扣灵气，再按触发比例折算技能倍率
   const cut = {cutoff:mode == null}, sk = activeSkill(state, catalog), full = combatOutcome(tier, stats, layer, cut);
   // w04 modes_final9.entry_gate：映射层的预期击杀 K_old 须 ≥ 本层上限一半才能进（一段第 1 层按 maps.unlock 兜底，始终可进）
@@ -132,15 +135,16 @@ function planRun(state, catalog, request, now, random) {
   let killMs = fight.killSeconds * 1000, fightMs = Math.round(fight.combatSeconds * 1000);
   let travelMs = fight.travelSeconds * 1000;
   // FINAL9：K_old = 旧模型单位数；死亡比例 q；结算 K_set = round(K_old × q)。单位均摊在一小时里；画面另演 N 只小怪
-  let show = null;
+  let show = null, revived = false;
   if (mode != null) {
-    const kOld = kills, q = deathQ(tier, layer, stats, kOld), kSet = Math.round(kOld * q), N = shownCount(mapRealm);
+    const dr = deathRun(tier, layer, stats, kills, tal.revive); if (dr.revived) { consumeDeath(state); revived = true; }
+    const kOld = kills, q = dr.q, kSet = Math.round(kOld * q), N = shownCount(mapRealm);
     if (kOld > 0) {
       killMs = runMs() / kOld; travelMs = 0; fightMs = killMs;
       const smallMs = runMs() / N, deathAt = q < 1 ? Math.max(1, Math.floor(q * N)) : null;
       kills = kSet; durationMs = q < 1 ? Math.round(Math.max(kSet * killMs, deathAt * smallMs)) : runMs();
       outcome = q < 1 ? 'defeat' : kOld >= fight.cap ? 'limit' : 'complete';
-      show = {N, kOld, q, smallMs, deathAt, unitHp:terms.health};
+      show = {N, kOld, q, smallMs, deathAt, unitHp:terms.health, revivedAt:dr.revived ? 1 : null};
     } else {
       kills = 0; durationMs = 120000; outcome = 'defeat'; show = {N, kOld:0, q:0, smallMs:durationMs, deathAt:1, unitHp:terms.health};
     }
@@ -158,7 +162,7 @@ function planRun(state, catalog, request, now, random) {
   // 画面用：修士气血与每杀承伤（同 combatOutcome 的承伤式），让妖兽也"打回来"
   const mAtk = terms.attack, dodge = Math.min(1, Math.max(0, stats.evasion ?? 0));
   const hero = {hp:Math.round(stats.health), gross:config.damageShare * mAtk / (mAtk + stats.defense) * (1 - dodge) * stats.takenMult, regen:config.regenPerKill, evasion:dodge};
-  const plan = {serial, zoneId, zoneName:map.name, zoneKind:zone.name, mapId:map.id, tier, layer, d:terms.d, low, fee, kills, durationMs, killMs, travelMs, fightMs, outcome, hero,
+  const plan = {talisman:tal.used, revived, serial, zoneId, zoneName:map.name, zoneKind:zone.name, mapId:map.id, tier, layer, d:terms.d, low, fee, kills, durationMs, killMs, travelMs, fightMs, outcome, hero,
     monsterHp:terms.health, strike:fight.strike, skillQi:sk ? {...skillQi, skill:sk.name} : null,
     stonesPerKill:terms.stonesPerKill * (low ? config.lowBandMult : 1), junkPerKill:terms.junkPerKill * (low ? config.lowBandMult : 1),
     ...(mode != null ? {mode, modeName:MODES[mode].name, mapRealm, show, zoneName:realmMap(mapRealm).name} : {})};
@@ -267,7 +271,7 @@ export function finishAdventure(state, now, exit, catalog, pageId) {
   const run = state.adventure;
   if (!run || (!exit && now < run.endsAt)) reject('历练未完成或已结算');
   const result = close(state, catalog, now, exit, pageId);
-  return '历练结算，击杀 ' + result.shown + '，获得灵石 ' + result.earned + (result.firstClear ? '（含首通奖励）' : '') + (result.drops?.chest ? '，开出清场宝箱' : '') + (result.cards ? '，获得历练卡' + [result.cards.h1 && '1 小时 ×' + result.cards.h1, result.cards.h2 && '2 小时 ×' + result.cards.h2].filter(Boolean).join('、') : '') + (result.outcome === 'defeat' ? '（力竭倒下，已得奖励保留）' : '');
+  return '历练结算，击杀 ' + result.shown + '，获得灵石 ' + result.earned + (result.firstClear ? '（含首通奖励）' : '') + (result.drops?.chest ? '，开出清场宝箱' : '') + (result.cards ? '，获得历练卡' + [result.cards.h1 && '1 小时 ×' + result.cards.h1, result.cards.h2 && '2 小时 ×' + result.cards.h2].filter(Boolean).join('、') : '') + (run.talisman ? `，用了${run.talisman.epic ? '极品' : ''}${{atk:'攻击符', def:'护体符', blood:'噬血符', shield:'减伤符'}[run.talisman.kind]}` : '') + (run.revived ? '，替死符救了你一命' : '') + (result.outcome === 'defeat' ? '（力竭倒下，已得奖励保留）' : '');
 }
 
 export function adventureView(state, now) {

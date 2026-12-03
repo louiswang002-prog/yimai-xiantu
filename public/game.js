@@ -849,6 +849,10 @@ SCREENS.cultivate = {
     const myRp = [3, 2, 1, 0].map(g => [g, `RP-${String(toR).padStart(2, '0')}-${g}`]).filter(([, id]) => (S.pills?.[id] ?? 0) > 0), bestRp = myRp[0];
     const aux = Object.entries(S.pills ?? {}).filter(([id, n]) => n > 0 && pillOf(id)?.kind === 'breakthrough'), auxBest = aux[0];
     const na = auxBest ? Math.min(nx.pillMax, auxBest[1]) : 0, GR = ['下品', '中品', '上品', '极品'];
+    // 突破护身符（w14）：辅助丹不足 3 个时用护身符补足，极品优先；每张 +10%（极品 +15%），封顶 98%
+    const TG = S.talismans?.kinds?.find(k => k.id === 'guard') ?? {n: 0, e: 0}, gFree = Math.max(0, (nx.pillMax ?? 3) - na);
+    const ge = Math.min(gFree, TG.e), gn = Math.min(gFree - ge, TG.n), gPct = ge * 15 + gn * 10, gTxt = ge + gn ? ` + ${ge + gn} 张护身符` : '';
+    const gx = ge + gn ? {guards: [gn, ge]} : {}, withG = c => Math.min(98, c + gPct);
     const rows = (bestRp ? 1 : 0) + 3, sh = sheet(2060 - (330 + rows * 170), 330 + rows * 170, (gate ? '段门 · 突破至' : '突破至') + REALMS[toR],
       gate ? `踏入新洞天「${DOJO[bandOf(toR)].n}」· 还差 ${rp?.pityLeft ?? '?'} 次失败必成` : '大境界突破');
     const opt = (y, title, sub, fn) => { const b = tap(20, y, 920, 150, fn); if (!fn) b.classList.add('dim');
@@ -856,13 +860,13 @@ SCREENS.cultivate = {
         text(title, 40, 30, 860, 40, {textAlign: 'left', color: '#ffe7a8'}, 't'), text(sub, 40, 90, 860, 28, {textAlign: 'left', color: '#a9c0d6'})); sh.body.append(b); };
     let y = 10;
     if (bestRp) { const [g, id] = bestRp, c = rp?.chances?.[g]?.[na] ?? 0;
-      opt(y, `服${GR[g]}${rp?.name ?? '专属丹'}` + (na ? ` + ${na} 颗${pillOf(auxBest[0])?.name ?? '辅助丹'}` : ''),
-        `成功率 ${Math.round(c)}% · 成败都消耗 · 失败扣修为 ${Math.round(gate ? rp.lossPercent : nx.lossPercent)}%`,
-        () => { sh.close(); this.attempt({realmPillId: id, ...(na ? {pillId: auxBest[0], pillCount: na} : {})}); }); y += 170; }
+      opt(y, `服${GR[g]}${rp?.name ?? '专属丹'}` + (na ? ` + ${na} 颗${pillOf(auxBest[0])?.name ?? '辅助丹'}` : '') + gTxt,
+        `成功率 ${Math.round(withG(c))}% · 成败都消耗 · 失败扣修为 ${Math.round(gate ? rp.lossPercent : nx.lossPercent)}%`,
+        () => { sh.close(); this.attempt({realmPillId: id, ...(na ? {pillId: auxBest[0], pillCount: na} : {}), ...gx}); }); y += 170; }
     if (gate) opt(y, '硬冲段门', `成功率 ${Math.round(nx.chance)}% · 失败扣修为 ${Math.round(nx.lossPercent)}% · 不能加辅助丹`, () => { sh.close(); this.attempt(); });
-    else opt(y, na ? `服 ${na} 颗${pillOf(auxBest[0])?.name ?? '辅助丹'}突破` : '直接突破',
-      `成功率 ${Math.round(na ? nx.withPills[na - 1] : nx.chance)}% · 已连败 ${nx.failures} 次，每败一次成功率提高 · 失败扣修为 ${Math.round(nx.lossPercent)}%`,
-      () => { sh.close(); this.attempt(na ? {pillId: auxBest[0], pillCount: na} : undefined); });
+    else opt(y, (na ? `服 ${na} 颗${pillOf(auxBest[0])?.name ?? '辅助丹'}突破` : '直接突破') + gTxt,
+      `成功率 ${Math.round(withG(na ? nx.withPills[na - 1] : nx.chance))}% · 已连败 ${nx.failures} 次，每败一次成功率提高 · 失败扣修为 ${Math.round(nx.lossPercent)}%`,
+      () => { sh.close(); const e = {...(na ? {pillId: auxBest[0], pillCount: na} : {}), ...gx}; this.attempt(Object.keys(e).length ? e : undefined); });
     y += 170;
     opt(y, `去坊市买${rp?.name ?? '专属丹'}`, gate ? `段门服丹成功率：下 50% · 中 65% · 上 80% · 极 95%（极品只能自炼）` : `专属丹加成：下 +10% · 中 +20% · 上 +30% · 极 +45%`, () => { sh.close(); SCREENS.market.tab = 0; show('market'); });
     y += 170;
@@ -1998,8 +2002,9 @@ SCREENS.adventure = {
     const top = Math.floor(S.realm / 3) + 1, tier = Math.min(this.tier ?? (best ? Math.floor(best.realm / 3) + 1 : top), top);
     const free = Math.max(0, (FAC?.freeRuns ?? 0) - (S.adventureStarts ?? 0));
     P.append(text(queue ? '排队下一场' : '选择历练之地', 0, 96, 1080, 48, {}, 't gold'),
-      text((free ? `新手前 ${free} 场免入场费 · ` : '') + '普通稳妥 · 困难装备好些才打得穿 · 地狱好东西多，也容易倒下', 0, 156, 1080, 26, {color: '#c4d4dc', fontSize: '26px'}));
-    const TC = S.travelCards; if (TC && TC.h1 + TC.h2 > 0) P.append(text(`历练卡：1 小时 ×${TC.h1} · 2 小时 ×${TC.h2} · 今日已用 ${TC.usedToday}/${TC.perDay}（打完过整场的图可用）`, 0, 128, 1080, 24, {color: '#ffe08a', fontSize: '22px'}));
+      text((free ? `新手前 ${free} 场免入场费 · ` : '') + (S.travelCards?.h1 + S.travelCards?.h2 > 0 ? `历练卡：1 小时 ×${S.travelCards.h1} · 2 小时 ×${S.travelCards.h2} · 今日已用 ${S.travelCards.usedToday}/${S.travelCards.perDay}（打完过整场的图可用）` : '普通稳妥 · 困难装备好些才打得穿 · 地狱好东西多，也容易倒下'), 0, 156, 1080, 26, {color: S.travelCards?.h1 + S.travelCards?.h2 > 0 ? '#ffe08a' : '#c4d4dc', fontSize: '26px'}));
+    { const TU = S.talismans?.use, tk = TU && S.talismans.kinds.find(k => k.id === TU.kind);
+      P.append(smallBtn(tk ? `符：${TU.epic ? '极' : ''}${tk.name}` : '符 箓', 840, 92, 200, () => openTalismans())); }
     for (let i = 1; i <= top; i++) { const on = i === tier, c = tap(540 - top * 59 + (i - 1) * 118, 204, 104, 58, () => { this.tier = i; this.key = ''; this.update(); });
       c.append(div(0, 0, 104, 58, {borderRadius: '29px', background: on ? 'linear-gradient(#f3d58a,#b8873a)' : 'rgba(10,30,40,.6)', border: '2px solid #c9a55a'}),
         text(i + '段', 0, 11, 104, 32, {color: on ? '#3a2208' : '#e6efe2'})); P.append(c); }
@@ -2045,6 +2050,28 @@ SCREENS.adventure = {
   },
 };
 
+// 符箓（w14）：画符（符案）、历练带符、替死符开关。护身符在大境突破时自动补足
+function openTalismans() {
+  const sh = sheet(300, 1700, '符案 · 画符', '');
+  const render = () => { if (!sh.mask.isConnected) return; const V = S.talismans; sh.body.replaceChildren(); if (!V) return;
+    const B = sh.body;
+    B.append(text(`今日已画 ${V.drawnToday}/${V.dailyLimit} · 每张灵石 ${fmtNum(V.cost)} + ${V.tier}段妖兽材料 ${V.materials} 份（现有 ${V.haveMaterials}）`, 0, 20, 960, 28, {color: '#ffe7a8', fontSize: '25px'}),
+      text(`5% 出极品（效果 ×1.5），连续 50 次必出；1% 直接出替死符 · 已连续 ${V.pity} 次未出极品`, 0, 60, 960, 26, {color: '#a9c0d6', fontSize: '23px'}));
+    V.kinds.forEach((k, i) => { const y = 110 + i * 190, using = V.use?.kind === k.id;
+      B.append(div(0, y, 960, 172, {borderRadius: '16px', background: using ? 'rgba(60,110,100,.55)' : 'rgba(20,60,70,.45)', border: using ? '2px solid #f3d58a' : '1px solid rgba(201,165,90,.5)'}),
+        text(k.name, 30, y + 18, 400, 40, {textAlign: 'left'}, 't gold'), text(k.desc + (k.id === 'guard' ? '（大境突破时自动补足到 3 个）' : '（每场 1 张）'), 30, y + 70, 620, 26, {textAlign: 'left', color: '#c4d4dc', fontSize: '23px'}),
+        text(`库存 ${k.n} · 极品 ${k.e}`, 30, y + 112, 400, 28, {textAlign: 'left', color: '#ffd27a'}),
+        smallBtn('画 1 张', 640, y + 14, 140, () => run(async () => { toast(await act('drawTalisman', {talKind: k.id, quantity: 1})); render(); }), V.drawnToday >= V.dailyLimit),
+        smallBtn('画 5 张', 800, y + 14, 140, () => run(async () => { toast(await act('drawTalisman', {talKind: k.id, quantity: 5})); render(); }), V.drawnToday + 5 > V.dailyLimit));
+      if (k.id !== 'guard') { const has = k.n + k.e > 0, ep = k.e > 0;
+        B.append(smallBtn(using ? '不 带' : ep ? '带极品' : '带 上', 720, y + 96, 220, () => run(async () => { toast(await act('useTalisman', using ? {} : {talKind: k.id, epic: ep})); render(); }), !using && !has)); } });
+    const y = 110 + V.kinds.length * 190;
+    B.append(div(0, y, 960, 130, {borderRadius: '16px', background: 'rgba(60,30,40,.45)', border: '1px solid rgba(255,140,120,.5)'}),
+      text(`替死符 ×${V.death}`, 30, y + 18, 400, 40, {textAlign: 'left', color: '#ffb0a0'}, 't'), text('历练倒下时自动生效，满血原地继续；只能画符时 1% 遇到', 30, y + 74, 640, 26, {textAlign: 'left', color: '#c4d4dc', fontSize: '23px'}),
+      smallBtn(V.deathOn ? '自动带上 ✓' : '不带', 720, y + 34, 220, () => run(async () => { toast(await act('useTalisman', {enabled: !V.deathOn})); render(); })));
+  };
+  sh.render = render; render();
+}
 // 历练卡：选 1 小时 / 2 小时，按这张图这一档最近一次完整场的灵石结算
 function useCardSheet(f, rec) {
   const TC = S.travelCards, sh = sheet(560, 620, '使用历练卡', '');
