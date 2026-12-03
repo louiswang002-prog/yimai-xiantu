@@ -2134,11 +2134,12 @@ function openCodex(tab) {
     const [name, list, cols, now1, next1] = tabs[CODEX.tab];
     const box = el('div', 'scroll', {left: '0px', top: list ? '250px' : '110px', width: '960px', height: list ? '1670px' : '1810px'}); B.append(box);
     if (!list) { SCREENS.cultivate.galleryInto(box, () => sh.close()); return; }
-    const got = list.filter(e => e.got).length, cans = list.filter(e => e.can).length;
+    const cnt = name === '妖兽' ? [S?.codex6?.bonus?.counts?.monster ?? 0, 140] : [list.filter(e => e.got).length, list.length];   // 万妖录按格数（每段 20 格）
+    const got = cnt[0], cans = list.filter(e => e.can).length;
     // 顶部：已登记几个、当前加成、下一档
-    B.append(text(`已登记 ${got} / ${list.length}`, 0, 92, 300, 34, {textAlign: 'left', color: '#ffe7a8'}),
+    B.append(text(`已登记 ${got} / ${cnt[1]}`, 0, 92, 300, 34, {textAlign: 'left', color: '#ffe7a8'}),
       div(250, 104, cans ? 430 : 710, 16, {borderRadius: '8px', background: 'rgba(0,0,0,.55)', border: '2px solid #a8874a'}),
-      div(252, 106, (cans ? 426 : 706) * got / Math.max(1, list.length), 12, {borderRadius: '6px', background: 'linear-gradient(90deg,#3fc8a0,#f3d58a)'}),
+      div(252, 106, (cans ? 426 : 706) * got / Math.max(1, cnt[1]), 12, {borderRadius: '6px', background: 'linear-gradient(90deg,#3fc8a0,#f3d58a)'}),
       text('当前：' + now1, 0, 142, 960, 32, {textAlign: 'left', color: '#bff0d8', fontSize: '28px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}),
       text(next1, 0, 188, 960, 30, {textAlign: 'left', color: '#c4d4dc', fontSize: '24px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}));
     if (cans) B.append(smallBtn(`一键登记 ${cans}`, 700, 84, 260, () => run(async () => { toast(await act('codexReg', {kind: 'all'})); render(); SCREENS.cultivate.codexDot?.(); })));
