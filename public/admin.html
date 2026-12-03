@@ -233,12 +233,20 @@ function renderPlayers() {
     <div class="more">
       <div>最近登录：${when(p.lastLogin)}（${ago(p.lastLogin)}）　最后在线：${when(p.seenAt)}</div>
       <div>注册：${when(p.createdAt)}　邀请码：<span class="code">${esc(p.invite || '—')}</span></div>
+      <div class="row" style="margin:6px 0"><span class="sub">调号（测试用）：</span><select data-realm>${REALMS.map((n, i) => `<option value="${i}"${i === 1 ? ' selected' : ''}>${n}</option>`).join('')}</select><select data-layer>${[1,2,3,4,5,6,7,8,9,10].map(n => `<option${n === 6 ? ' selected' : ''}>${n}</option>`).join('')}</select><label class="sub"><input type="checkbox" data-pets checked> 送齐全部神宠</label><button class="gold" data-boost="${esc(p.id)}">调 号</button></div>
       <div>种子 ${p.seeds} · 灵草 ${p.herbs} · 累计收获 ${p.field.harvested} 株 · 装备 ${p.gear} 件 · 历练 ${p.adventureRuns} 次 · 炼丹炉队列 ${p.furnace.queue}${p.failures ? ' · 连续突破失败 ' + p.failures + ' 次' : ''}</div>
       ${p.adventure ? `<div class="blue">正在历练：${esc(p.adventure.map)}，${p.adventure.endsAt > serverNow ? '约 ' + Math.ceil((p.adventure.endsAt - serverNow) / 60000) + ' 分钟后结束' : '已结束待领取'}</div>` : ''}
       <div style="margin-top:4px">${p.pills.kinds.length ? p.pills.kinds.map(([n, c]) => `<span class="tag">${esc(n)} ×${c}</span>`).join('') : '<span class="sub">没有丹药</span>'}</div>
     </div></div>`).join('') : '<div class="empty">没有符合条件的玩家</div>';
 }
-$('list').onclick = e => { const c = e.target.closest('.card'); if (c) c.classList.toggle('open'); };
+const REALMS = ['炼气', '筑基', '金丹', '元婴', '化神', '炼虚', '合体', '大乘', '渡劫', '真仙', '玄仙', '金仙', '太乙金仙', '大罗金仙', '神人', '天神', '神王', '神皇', '神帝', '真灵', '道祖'];
+$('list').onclick = async e => {
+  if (e.target.closest('select, label, input')) return;
+  const b = e.target.closest('[data-boost]');
+  if (b) { const row = b.parentNode, realm = Number(row.querySelector('[data-realm]').value), layer = Number(row.querySelector('[data-layer]').value), pets = row.querySelector('[data-pets]').checked;
+    if (!confirm(`把这个号调到 ${REALMS[realm]} ${layer} 层${pets ? '，并送齐全部神宠' : ''}？`)) return;
+    try { const r = await api('admin-boost', {id: b.dataset.boost, realm, layer, pets}); toast(`已调到 ${r.realmName} ${r.layer} 层 · 神宠 ${r.pets} 只`); loadPlayers(); } catch (err) { toast(err.message); } return; }
+  const c = e.target.closest('.card'); if (c) c.classList.toggle('open'); };
 ['q', 'filter', 'sort'].forEach(id => $(id).addEventListener('input', renderPlayers));
 
 const link = code => location.origin + '/game?invite=' + encodeURIComponent(code);

@@ -14,7 +14,7 @@ import { chatStore, cleanText, canSpeak } from './chat-service.mjs';
 import { leaderboards, trackRank } from './leaderboard.mjs';
 import { ensureNewbieMail, claimMail } from './mail-service.mjs';
 import { buyRealmPill, realmPillShop } from './realm-pill.mjs';
-import { ensurePet, setPet } from './pets.mjs';
+import { ensurePet, setPet, PET_IDS } from './pets.mjs';
 import { codexSync } from './codex.mjs';
 import { ensureQuests, questView, claimQuest, refreshQuest, buyQuestShop } from './quest-service.mjs';
 import { qbump } from './quest-stat.mjs';
@@ -410,6 +410,19 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           if (typeof code !== 'string') throw fail('缺少邀请码');
           await sql().prepare('UPDATE core_lab_invites SET revoked = 1 WHERE code = ?').bind(code).run();
           return response({ok:true});
+        }
+        // 调号（后台测试用）：把某个玩家调到指定境界 / 层数，可选送齐全部神宠。只改境界、层数、修为、神宠，别的不动
+        if (path === 'admin-boost' && method === 'POST') {
+          const {id: pid, realm, layer, pets} = await readJson(request, ['id', 'realm', 'layer', 'pets']);
+          if (typeof pid !== 'string' || !Number.isInteger(realm) || !Number.isInteger(layer) || realm < 0 || realm >= realmNames.length || layer < 1 || layer > layersPerRealm) throw fail('参数不对');
+          for (let k = 0; k < 5; k++) {
+            const row = await db.read(pid); if (!row) throw fail('没有这个玩家', 404);
+            const st = row.data.state;
+            st.realm = realm; st.layer = layer; st.failures = 0; st.xp = layerThreshold(realm, layer - 1);
+            if (pets) { ensurePet(st); for (const p of PET_IDS) if (!st.pet.owned.includes(p)) st.pet.owned.push(p); }
+            if (await db.swap(pid, row.revision, row.data)) return response({ok: true, realmName: realmNames[realm], layer, pets: st.pet?.owned?.length ?? 0});
+          }
+          throw fail('玩家正在操作，稍后再试', 409);
         }
         if (path === 'admin-crash' && method === 'GET') {
           let list = []; try { list = JSON.parse(await chat.kv.get('crash-log')) ?? []; } catch {}
