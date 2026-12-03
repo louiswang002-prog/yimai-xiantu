@@ -36,6 +36,9 @@ const CW = (() => {
 })();
 
 // ---------- 小工具 ----------
+// 小窗叠小窗时只显示最上面那个（下面的先藏起来，关掉上面的再露出来）：两层整屏窗口同时画，苹果手机会内存超限
+new MutationObserver(() => { const ms = [...stage.querySelectorAll(':scope > .sheetmask')]; let top = true;
+  for (let i = ms.length - 1; i >= 0; i--) { ms[i].style.display = top ? '' : 'none'; if (ms[i].dataset.keep !== '1') top = false; } }).observe(stage, {childList: true});
 let ART = {}, ASP = {};
 const el = (tag, cls, style, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (style) Object.assign(e.style, style); if (text != null) e.textContent = text; return e; };
 const img = (k, x, y, w, h, extra) => { const i = new Image(); i.src = ART[k]?.src ?? ''; i.draggable = false;
@@ -295,7 +298,7 @@ function openInstall() {
 function xFrame(x, y, w, h) {
   // 玉简窗口（ChatGPT 12-02）：上 120 / 下 90 / 左右 110 九宫格；窗口宽固定 1080，只竖着拉伸，顶上自带标题槽
   if (ART.jade_frame) return div(x, y, w, h, {boxSizing: 'border-box', borderStyle: 'solid', borderWidth: '120px 110px 90px',
-    borderImage: `url(${ART.jade_frame.src}) 120 110 90 fill / 120px 110px 90px stretch`, filter: 'drop-shadow(0 18px 40px rgba(0,0,0,.6))'});
+    borderImage: `url(${ART.jade_frame.src}) 120 110 90 fill / 120px 110px 90px stretch`});   // 不加 drop-shadow：整窗大小的滤镜层苹果手机很吃内存
   if (!ART.ui_frame) return div(x, y, w, h, {boxSizing: 'border-box', borderStyle: 'solid', borderWidth: '140px 170px',
     borderImage: `url(${ART.sheet_panel.src}) 140 170 fill / 140px 170px stretch`});
   const s = .8, box = div(x, y, w, h);
@@ -312,7 +315,7 @@ function sheet(top, h, title, sub, opt = {}) {
   CW.sheet(title);
   h += 40;   // 标题整体下移，避开顶部花饰
   // opt.maskH：遮罩只盖到这个高度，下面的修为 / 灵气条不遮（服丹后马上看得到变化）
-  const mask = div(0, 0, W, opt.maskH ?? H, {background: opt.maskH ? 'linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.35) 85%,rgba(0,0,0,0))' : 'rgba(0,0,0,.45)', zIndex: 20}); mask.onclick = () => mask.remove(); mask.classList.add('sheetmask');
+  const mask = div(0, 0, W, opt.maskH ?? H, {background: opt.maskH ? 'linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.35) 85%,rgba(0,0,0,0))' : 'rgba(0,0,0,.45)', zIndex: 20}); mask.onclick = () => mask.remove(); mask.classList.add('sheetmask'); if (opt.keepBelow) mask.dataset.keep = '1';
   const box = xFrame(45, top, 1080, h);
   box.onclick = e => e.stopPropagation();
   const panel = div(45, top, 1080, h); panel.onclick = e => e.stopPropagation();
@@ -341,7 +344,7 @@ function jadeBtn(label, x, y, w, fn, off) {
 }
 // 确认框：花灵石这类操作先问一句
 function confirmBox(msg, ok) {
-  const sh = sheet(900, 560, '请确认', '');
+  const sh = sheet(900, 560, '请确认', '', {keepBelow: true});
   sh.body.append(text(msg, 20, 20, 920, 200, {whiteSpace: 'normal', lineHeight: '50px', color: '#f1ead6'}),
     smallBtn('取 消', 120, 250, 300, () => sh.close()), smallBtn('确 定', 540, 250, 300, () => { sh.close(); ok(); }));
   return sh;
@@ -884,7 +887,7 @@ SCREENS.cultivate = {
     const sh = div(cx - pw * .42, FOOTY - 22, pw * .84, 44, {borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(0,0,0,.45),rgba(0,0,0,0))', transition: 'transform 2s ease-in-out, opacity 2s'});
     const wrap = div(cx - pw / 2, 0, pw, null, {pointerEvents: 'auto', cursor: 'pointer', transition: 'transform .35s ease'});
     const body = sit ? img('pet_' + p.id + '_sit', 0, 0, pw, null) : rawImg(petSrc(p.id, 'walk'), 0, 0, pw, null);
-    Object.assign(body.style, {transformOrigin: '50% 100%', filter: tone, animation: REDUCED ? '' : floaty ? 'petfloat 4.5s ease-in-out infinite' : 'petidle 3.2s ease-in-out infinite'});
+    Object.assign(body.style, {transformOrigin: '50% 100%', animation: REDUCED ? '' : floaty ? 'petfloat 4.5s ease-in-out infinite' : 'petidle 3.2s ease-in-out infinite'});
     wrap.append(body); this.petLayer.append(sh, wrap);
     const home = sit ? 1 : -1; let face = home;   // 默认朝左，看着修士（伴坐图本身朝左，走路图朝右要翻过来）
     const place = () => { wrap.style.top = (FOOTY - (body.offsetHeight || pw * .6) - lift) + 'px'; wrap.style.transform = `scaleX(${face})`; if (lift) { sh.style.opacity = '.45'; sh.style.transform = 'scale(.7)'; } };
@@ -2285,7 +2288,7 @@ function openCodex(tab) {
 function codexDetail(e, cat, back) {
   const sh = sheet(240, 1900, cat === '神宠' ? '神宠图鉴' : cat + '图鉴', ''), B = sh.body;
   B.append(div(60, 0, 840, 760, {borderRadius: '30px', background: 'radial-gradient(60% 55% at 50% 55%,rgba(180,230,255,.35),rgba(10,30,40,.0) 70%)'}));
-  if (e.raw) B.append(rawImg(e.got || e.pet ? e.raw : '', 80, 40, 800, 660, {objectFit: 'contain', filter: e.got ? 'drop-shadow(0 18px 20px rgba(0,0,0,.45))' : 'brightness(0) opacity(.6)'}));
+  if (e.raw) B.append(rawImg(e.got || e.pet ? e.raw : '', 80, 40, 800, 660, {objectFit: 'contain', opacity: e.got ? 1 : .25}));
   else if (e.art) B.append(img(e.art, 280, 120, 400, 400, {objectFit: 'contain'}));
   B.append(div(230, 740, 500, 100, {borderRadius: '50px', background: 'linear-gradient(#24584f,#0f2e2c)', border: '3px solid #d6b46c', boxShadow: '0 0 24px rgba(214,180,108,.4)'}),
     text(e.got || e.seen || e.can ? e.name : '？？？', 230, 762, 500, 56, {fontSize: '48px', color: '#ffe7a8', letterSpacing: '6px'}, 'cal'));

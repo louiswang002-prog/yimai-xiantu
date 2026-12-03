@@ -63,6 +63,7 @@ html.ios-standalone body{padding-top:env(safe-area-inset-top)}html.ios-standalon
 .newslayer{position:absolute;left:0;top:0;width:1170px;height:700px;transform-origin:0 0;pointer-events:none;z-index:70;overflow:hidden}
 /* 弹窗打开时先藏起天降机缘滚动条，免得压住弹窗标题下的文字 */
 #stage:has(.sheetmask) ~ .newslayer{visibility:hidden}
+#stage:has(.sheetmask) > :not(.sheetmask), #stage:has(.sheetmask) > :not(.sheetmask) *{animation-play-state:paused!important}
 .newsband{position:absolute;left:0;width:1170px;height:84px;overflow:hidden;background:linear-gradient(90deg,rgba(40,20,4,0),rgba(40,22,6,.88) 12%,rgba(40,22,6,.88) 88%,rgba(40,20,4,0));
   border-top:2px solid rgba(255,214,140,.75);border-bottom:2px solid rgba(255,214,140,.75);box-shadow:0 0 26px var(--qc),inset 0 0 30px rgba(255,200,120,.18);animation:newsin .6s ease-out}
 .newsband::before{content:'';position:absolute;top:0;bottom:0;width:240px;left:-260px;background:linear-gradient(90deg,transparent,rgba(255,240,200,.35),transparent);animation:newsshine 2.4s linear infinite}
