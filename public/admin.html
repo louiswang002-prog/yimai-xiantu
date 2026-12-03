@@ -90,7 +90,7 @@ th{color:var(--dim);font-weight:400;font-size:12px}
       <button id="migtxt" class="ghost">迁移到新服务器</button>
       <button id="out" class="ghost">退出</button>
     </div>
-    <div class="pillbar"><button data-tab="players" class="on">玩家</button><button data-tab="invites">邀请码</button><button data-tab="chat">聊天</button></div>
+    <div class="pillbar"><button data-tab="players" class="on">玩家</button><button data-tab="invites">邀请码</button><button data-tab="chat">聊天</button><button data-tab="crash">崩溃</button></div>
   </header>
   <main>
     <section id="players">
@@ -131,6 +131,14 @@ th{color:var(--dim);font-weight:400;font-size:12px}
         <div class="row" style="margin-top:6px"><span class="grow"></span><button class="gold" id="savewords">保存屏蔽词</button></div>
       </div>
       <div class="panel"><h3>最近消息</h3><div id="cmsgs"></div></div>
+    </section>
+    <section id="crash" style="display:none">
+      <div class="panel">
+        <div class="row"><h3 class="grow" style="margin:0">崩溃记录</h3><button id="crashclr" class="ghost">清空</button></div>
+        <div class="sub" style="margin-top:6px">玩家页面被手机系统杀掉（突然刷新）后，下次打开会自动补报一条：当时在哪个页面、开着哪个小窗、最近点了什么、开了多久。只保留最近 300 条。</div>
+        <div id="crashsum" style="margin-top:8px"></div>
+      </div>
+      <div class="panel"><div id="crashlist"></div></div>
     </section>
   </main>
 </div>
@@ -189,9 +197,10 @@ $('out').onclick = async () => { try { await api('admin-logout', {}); } catch {}
 
 document.querySelectorAll('.pillbar button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.pillbar button').forEach(x => x.classList.toggle('on', x === b));
-  for (const t of ['players', 'invites', 'chat']) $(t).style.display = b.dataset.tab === t ? '' : 'none';
+  for (const t of ['players', 'invites', 'chat', 'crash']) $(t).style.display = b.dataset.tab === t ? '' : 'none';
   if (b.dataset.tab === 'invites') loadInvites();
   if (b.dataset.tab === 'chat') loadChat();
+  if (b.dataset.tab === 'crash') loadCrash();
 });
 
 async function loadPlayers() {
@@ -296,6 +305,20 @@ $('chat').onclick = async e => {
     if (d.unmute) { await api('admin-chat-mute', {pid: d.unmute, minutes: 0}); toast('已解除'); loadChat(); }
   } catch (err) { toast(err.message); }
 };
+
+// 崩溃记录
+const dev = ua => /iPhone/.test(ua) ? 'iPhone iOS ' + ((ua.match(/OS (\d+)_(\d+)/) || []).slice(1).join('.') || '?') : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android ' + ((ua.match(/Android ([\d.]+)/) || [])[1] || '') : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : ua.slice(0, 30);
+async function loadCrash() {
+  try {
+    const {list} = await api('admin-crash');
+    const by = {}; for (const r of list) { const k = r.screen + (r.sheet ? ' · ' + r.sheet : ''); by[k] = (by[k] || 0) + 1; }
+    $('crashsum').innerHTML = list.length ? '<b>按页面统计：</b>' + Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="tag">${esc(k)} × ${n}</span>`).join(' ') : '';
+    $('crashlist').innerHTML = list.length ? list.map(r => `<div class="irow"><div class="row"><b class="grow">${esc(r.name || '未登录')} · ${esc(r.screen)}${r.sheet ? ' · ' + esc(r.sheet) : ''}</b><span class="sub">${when(r.at)}</span></div>
+      <div class="sub">${esc(dev(r.ua))} · 屏幕 ${esc(r.vw)} · 开了 ${Math.round(r.up / 60)} 分钟${r.mem ? ' · ' + esc(r.mem) : ''}</div>
+      <div class="sub">最近操作：${esc(r.trail.join(' → '))}</div>${r.err ? `<div class="sub red">报错：${esc(r.err)}</div>` : ''}</div>`).join('') : '<div class="empty">还没有崩溃记录</div>';
+  } catch (e) { if (token) toast(e.message); }
+}
+$('crashclr').onclick = async () => { if (!confirm('清空全部崩溃记录？')) return; try { await api('admin-crash-clear', {}); loadCrash(); } catch (e) { toast(e.message); } };
 
 // 添加桌面：安卓/电脑用系统安装弹窗；iPhone 给步骤说明；已从桌面打开时隐藏按钮
 let deferred = null;

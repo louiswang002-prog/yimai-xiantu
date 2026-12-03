@@ -342,6 +342,17 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         await sql().prepare('INSERT INTO core_lab_admin_sessions (hash, expires) VALUES (?, ?)').bind(await digest(secret), now + 30 * 24 * HOUR).run();
         return 'adm.' + secret;
       };
+      // 崩溃记录：页面被系统杀掉（iPhone 内存超限会自动刷新）后，下次打开时前端补报一条。只存最近 300 条
+      if (path === 'crash' && method === 'POST') {
+        const now = clock(); tries.check('crash:' + ip, now); tries.fail('crash:' + ip, now);
+        let body = {}; try { body = JSON.parse((await request.text()).slice(0, 6000)); } catch {}
+        const cut = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
+        const rec = {at: now, ip: cut(ip, 60), name: cut(body.name, 24), ua: cut(body.ua, 240), screen: cut(body.screen, 30), sheet: cut(body.sheet, 40), up: Number(body.up) || 0, mem: cut(body.mem, 40), vw: cut(body.vw, 20),
+          trail: Array.isArray(body.trail) ? body.trail.slice(-20).map(x => cut(x, 60)) : [], err: cut(body.err, 300)};
+        let list = []; try { list = JSON.parse(await chat.kv.get('crash-log')) ?? []; } catch {}
+        list.push(rec); await chat.kv.set('crash-log', JSON.stringify(list.slice(-300)));
+        return response({ok:true});
+      }
       if (path === 'admin-status' && method === 'GET') return response({configured: !!options.adminPassword || !!await storedAdmin()});
       if (path === 'admin-setup' && method === 'POST') {
         const {password} = await readJson(request,['password']);
@@ -400,6 +411,11 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
           await sql().prepare('UPDATE core_lab_invites SET revoked = 1 WHERE code = ?').bind(code).run();
           return response({ok:true});
         }
+        if (path === 'admin-crash' && method === 'GET') {
+          let list = []; try { list = JSON.parse(await chat.kv.get('crash-log')) ?? []; } catch {}
+          return response({list: list.slice().reverse()});
+        }
+        if (path === 'admin-crash-clear' && method === 'POST') { await chat.kv.set('crash-log', '[]'); return response({ok:true}); }
         if (path === 'admin-chat' && method === 'GET') {
           const set = await chat.settings(), names = new Map((await db.list()).map(r => [r.id, r.data.state?.name ?? r.data.profile?.name ?? '']));
           const msgs = (await chat.list(0, now, {all:true, limit:300})).map(m => ({...chatView(m, ''), pid:m.pid, deleted:!!m.deleted}));

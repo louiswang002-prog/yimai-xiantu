@@ -8,6 +8,33 @@ const fit = () => { const t = `scale(${phone.clientWidth / W})`; stage.style.tra
 let newsLayer = null;
 new ResizeObserver(fit).observe(phone);
 
+// ---------- 崩溃记录 ----------
+// iPhone 内存超限时系统会直接杀掉页面再自动刷新，页面里什么也来不及做。所以平时把"当前在哪、最近干了什么"
+// 写进 localStorage，切到后台 / 正常离开时标记为"安全"；下次打开发现上次不是安全退出，就补报一条给后台。
+const CW = (() => {
+  const K = 'yimai-alive', t0 = Date.now(); let rec = {screen: '', sheet: '', trail: [], err: ''};
+  try {
+    const last = JSON.parse(localStorage.getItem(K) || 'null');
+    if (last && last.live && Date.now() - last.ts < 30 * 60000) {
+      const body = JSON.stringify({name: last.name, ua: navigator.userAgent, screen: last.screen, sheet: last.sheet, trail: last.trail, err: last.err,
+        up: Math.round((last.ts - last.t0) / 1000), vw: `${screen.width}x${screen.height}@${devicePixelRatio}`, mem: navigator.deviceMemory ? navigator.deviceMemory + 'GB' : ''});
+      setTimeout(() => fetch('/core-api/crash', {method: 'POST', headers: {'Content-Type': 'application/json'}, body, keepalive: true}).catch(() => {}), 3000);
+    }
+  } catch {}
+  const save = live => { try { localStorage.setItem(K, JSON.stringify({...rec, live, t0, ts: Date.now(), name: S?.name ?? ''})); } catch {} };
+  let pend = 0; const soon = () => { if (!pend) pend = setTimeout(() => { pend = 0; if (!document.hidden) save(true); }, 400); };
+  addEventListener('pagehide', () => save(false));
+  document.addEventListener('visibilitychange', () => save(!document.hidden));
+  addEventListener('error', e => { rec.err = String(e.message || e.error || '').slice(0, 200); soon(); });
+  addEventListener('unhandledrejection', e => { rec.err = String(e.reason?.message || e.reason || '').slice(0, 200); soon(); });
+  setInterval(() => { if (!document.hidden) save(true); }, 20000);
+  return {
+    screen(n) { rec.screen = n; rec.sheet = ''; this.step('页:' + n); },
+    sheet(t) { rec.sheet = String(t || '').slice(0, 30); this.step('窗:' + rec.sheet); },
+    step(x) { rec.trail.push(x); if (rec.trail.length > 20) rec.trail.shift(); soon(); },
+  };
+})();
+
 // ---------- 小工具 ----------
 let ART = {}, ASP = {};
 const el = (tag, cls, style, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (style) Object.assign(e.style, style); if (text != null) e.textContent = text; return e; };
@@ -30,6 +57,7 @@ let session = localStorage.getItem('yimai-session') || '';
 let S = null, fetchedAt = 0, CAT = {herbs: [], recipes: [], pills: []}, FAC = null, busy = false;
 const now = () => (S?.now ?? Date.now()) + performance.now() - fetchedAt;
 async function req(route, body) {
+  if (body !== undefined) CW.step(body?.action ? route + ':' + body.action : route);
   const r = await fetch('/core-api/' + route, {method: body === undefined ? 'GET' : 'POST',
     headers: {'Content-Type': 'application/json', ...(session ? {Authorization: 'Bearer ' + session} : {})},
     body: body === undefined ? undefined : JSON.stringify(body)});
@@ -226,7 +254,10 @@ const SCREENS = {};
 window.__yimai = {SCREENS, show: n => show(n), recipeDrop: ids => recipeDrop(ids), gongfaDrop: id => gongfaDrop(id), S: () => S, get LIL() { return LIL; }};   // 调试 / 截图用
 function show(name) {
   if (name !== 'adventure') lilianStop();   // 离开历练页就停掉 2.5D 画面的动画循环
+  // 换页前把旧页的图片断开，苹果手机才会尽快释放解码后的内存（只是移出页面，图片内存不一定马上回收）
+  for (const i of stage.querySelectorAll('img')) i.removeAttribute('src');
   stage.replaceChildren(); clearInterval(show.timer);
+  CW.screen(name);
   current = SCREENS[name]; current.build();
   const tab = {home: 0, field: 0, alchemy: 0, market: 0, build: 0, vein: 0, gate: 0, cultivate: 1, adventure: 2, gongfa: 3, profile: 4, ring: 4}[name];
   const bgImg = stage.querySelector('img'); document.body.style.setProperty('--bd', bgImg?.src ? `url("${bgImg.src}")` : 'none');
@@ -278,6 +309,7 @@ function xFrame(x, y, w, h) {
 }
 // 面板：sheet_panel 九宫格拉伸，可滚动内容区
 function sheet(top, h, title, sub, opt = {}) {
+  CW.sheet(title);
   h += 40;   // 标题整体下移，避开顶部花饰
   // opt.maskH：遮罩只盖到这个高度，下面的修为 / 灵气条不遮（服丹后马上看得到变化）
   const mask = div(0, 0, W, opt.maskH ?? H, {background: opt.maskH ? 'linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.35) 85%,rgba(0,0,0,0))' : 'rgba(0,0,0,.45)', zIndex: 20}); mask.onclick = () => mask.remove(); mask.classList.add('sheetmask');
@@ -356,7 +388,7 @@ SCREENS.home = {
       const k = w / 1254, cx = px * k, cy = py * k;
       const g = tap(x, y, w, w, go[name] ?? (() => toast(name + '：新界面还在制作，旧版入口在 index.html')), {animation: 'float 6s ease-in-out infinite', animationDelay: -ph + 's'});
       g.append(img(isl, 0, 0, w, w));
-      if (name === '灵脉') g.append(img('vein_aura', cx - 90, cy - 250, 180, 262, {mixBlendMode: 'screen', animation: 'aura 3.2s ease-in-out infinite', transformOrigin: '50% 100%'}));
+      if (name === '灵脉') g.append(img('vein_aura', cx - 90, cy - 250, 180, 262, {animation: 'aura 3.2s ease-in-out infinite', transformOrigin: '50% 100%'}));
       if (bld) { const bw = w * bf, bh = bw * ASP[bld]; g.append(img(bld, cx - bw / 2, cy + w * .13 - bh, bw, bh)); }
       // 岛名牌：小匾额（深青漆底 + 双层细金边 + 两侧菱形金饰），里面放书法字，字小而精
       const pw = 210, plH = 78, pyy = cy + w * (bld ? .14 : .16), plX = cx - pw / 2;
@@ -394,7 +426,7 @@ SCREENS.field = {
   seal: '灵田', back: 'home',
   build() {
     stage.append(img('bg_garden', 0, 0, W, H));
-    for (const [x, y] of LAMPS) stage.append(img('lantern_glow', x - 120, y - 110, 240, 216, {mixBlendMode: 'screen', animation: 'flick 2.7s infinite'}));
+    for (const [x, y] of LAMPS) stage.append(img('lantern_glow', x - 120, y - 110, 240, 216, {animation: 'flick 2.7s infinite'}));
     this.layer = div(0, 0, W, H); this.over = div(0, 0, W, H, {pointerEvents: 'none'});   // over：名牌、气泡永远压在所有灵草上面
     stage.append(this.layer, mist(1080, 70, .32, 0), mist(1600, 95, .26, 1), this.over);
     this.cells = [];
@@ -639,10 +671,10 @@ SCREENS.cultivate = {
     const hh = HERO_W * ASP.hero_sit;
     this.aura = div(585 - 260, PLAT_Y - hh * .6 - 260, 520, 520, {borderRadius: '50%', pointerEvents: 'none', opacity: .4,
       animation: REDUCED ? '' : 'breath2 4s ease-in-out infinite'});
-    this.ring = img('qi_ring', 585 - 330, PLAT_Y - hh * .55 - 307, 660, 660 * ASP.qi_ring, {pointerEvents: 'none', opacity: .55, mixBlendMode: 'screen', animation: REDUCED ? '' : 'qspin 24s linear infinite'});
+    this.ring = img('qi_ring', 585 - 330, PLAT_Y - hh * .55 - 307, 660, 660 * ASP.qi_ring, {pointerEvents: 'none', opacity: .5, animation: REDUCED ? '' : 'qspin 24s linear infinite'});
     stage.append(this.ring);
     const heroTap = tap(585 - 260, PLAT_Y - hh, 520, hh + 40, () => this.focus()); stage.append(heroTap);
-    stage.append(this.aura, img('hero_sit', 585 - HERO_W / 2, PLAT_Y - hh + 40, HERO_W, hh, {animation: REDUCED ? '' : 'breath 4s ease-in-out infinite', transformOrigin: '50% 100%', filter: 'drop-shadow(0 10px 14px rgba(0,0,0,.5))'}));
+    stage.append(this.aura, img('hero_sit', 585 - HERO_W / 2, PLAT_Y - hh + 40, HERO_W, hh, {animation: REDUCED ? '' : 'breath 4s ease-in-out infinite', transformOrigin: '50% 100%'}));   // 不加 drop-shadow：滤镜叠在常驻动画上，苹果手机很吃内存
     this.floats = div(0, 0, W, H, {pointerEvents: 'none'}); stage.append(this.floats);
     // 道场 · 时辰 · 天象 + 洞天图录
     const chip = {height: '64px', padding: '0 26px', fontSize: '30px', background: 'rgba(8,16,28,.68)', border: '2px solid rgba(214,180,108,.6)', color: '#eef3f7'};
@@ -853,7 +885,7 @@ SCREENS.cultivate = {
     const sh = div(cx - pw * .42, FOOTY - 22, pw * .84, 44, {borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(0,0,0,.45),rgba(0,0,0,0))', transition: 'transform 2s ease-in-out, opacity 2s'});
     const wrap = div(cx - pw / 2, 0, pw, null, {pointerEvents: 'auto', cursor: 'pointer', transition: 'transform .35s ease'});
     const body = sit ? img('pet_' + p.id + '_sit', 0, 0, pw, null) : rawImg(petSrc(p.id, 'walk'), 0, 0, pw, null);
-    Object.assign(body.style, {transformOrigin: '50% 100%', filter: `${tone} drop-shadow(0 6px 6px rgba(0,0,0,.35))`, animation: REDUCED ? '' : floaty ? 'petfloat 4.5s ease-in-out infinite' : 'petidle 3.2s ease-in-out infinite'});
+    Object.assign(body.style, {transformOrigin: '50% 100%', filter: tone, animation: REDUCED ? '' : floaty ? 'petfloat 4.5s ease-in-out infinite' : 'petidle 3.2s ease-in-out infinite'});
     wrap.append(body); this.petLayer.append(sh, wrap);
     const home = sit ? 1 : -1; let face = home;   // 默认朝左，看着修士（伴坐图本身朝左，走路图朝右要翻过来）
     const place = () => { wrap.style.top = (FOOTY - (body.offsetHeight || pw * .6) - lift) + 'px'; wrap.style.transform = `scaleX(${face})`; if (lift) { sh.style.opacity = '.45'; sh.style.transform = 'scale(.7)'; } };
@@ -2054,7 +2086,7 @@ SCREENS.build = {
 
 SCREENS.vein = {
   seal: '灵脉', back: 'home',
-  build() { facilityFrame(this, 'bg_vein'); this.orb = img(ART.vein_orb ? 'vein_orb' : 'vein_aura', 450, 560, 270, null, {animation: 'float 5s ease-in-out infinite', filter: 'drop-shadow(0 0 40px rgba(90,240,210,.7))'}); stage.append(this.orb); },
+  build() { facilityFrame(this, 'bg_vein'); this.orb = img(ART.vein_orb ? 'vein_orb' : 'vein_aura', 450, 560, 270, null, {animation: 'float 5s ease-in-out infinite'}); stage.append(div(400, 520, 370, 370, {borderRadius: '50%', background: 'radial-gradient(closest-side,rgba(90,240,210,.45),rgba(90,240,210,0))', pointerEvents: 'none'}), this.orb); },
   update() {
     if (!this.panel) return;
     const v = S.veinPanel ?? {}, key = JSON.stringify([v, Math.floor(S.qi), S.spiritStones]); if (key === this.key) return; this.key = key;

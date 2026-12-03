@@ -78,7 +78,7 @@ function addFx(o){fxs.push(Object.assign({t:0,rot:0,a0:0},o))}
 
 // ---------- 加载 ----------
 const names=['far','mid','ground','near',...Object.keys(POSE),...ICONS.map(i=>'i_'+i),'v_cloud','v_sword','v_qilin',...Object.keys(FXI).map(k=>'fx_'+k)];
-let got=0,sceneDir='',cruise=false;const MISS=new Set();
+let got=0,sceneDir='',cruise=false,MON_LRU=[];const MISS=new Set();
 const readyP=Promise.all(names.map(n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{IMG[n]=i;got++;opts.onProgress&&opts.onProgress(got,names.length);ok()};i.onerror=()=>no(new Error('素材加载失败：'+n));i.src=opts.base+n+'.webp'})))
  .then(()=>{IMG.nearF=fadeEdges(IMG.near);L={far:soft(IMG.far,2.5),mid:soft(IMG.mid,1.5),near:soft(IMG.nearF,4)};ready=true;if(opts.auto)autoNext()});
 
@@ -264,7 +264,10 @@ return {
   /** 载入一种怪物的三张图（dir+kind+'_idle/_atk/_hurt.webp'），立足点取图片底边中点；没载到的怪用狼顶上 */
   loadMonster(kind,dir){if(!kind||IMG[kind+'_idle'])return Promise.resolve(true);if(MISS.has(kind))return Promise.resolve(false);
     return Promise.all(['idle','atk','hurt'].map(p=>new Promise(ok=>{const i=new Image();i.onload=()=>ok([p,i]);i.onerror=()=>ok(null);i.src=dir+kind+'_'+p+'.webp'})))
-      .then(r=>{if(r.some(x=>!x)){MISS.add(kind);return false}for(const [p,i] of r){IMG[kind+'_'+p]=i;POSE[kind+'_'+p]={dx:-i.width/2,lift:p=='atk'?40:0}}return true})},
+      .then(r=>{if(r.some(x=>!x)){MISS.add(kind);return false}for(const [p,i] of r){IMG[kind+'_'+p]=i;POSE[kind+'_'+p]={dx:-i.width/2,lift:p=='atk'?40:0}}
+        // 一脉仙途：只留最近 4 种怪的图，旧的丢掉（一直历练会攒下几十张大图，苹果手机内存会爆）；再遇到会重新载入
+        MON_LRU=MON_LRU.filter(k=>k!==kind);MON_LRU.push(kind);while(MON_LRU.length>4){const old=MON_LRU.shift();if(M&&M.kind===old){MON_LRU.push(old);break}for(const p of ['idle','atk','hurt'])delete IMG[old+'_'+p]}
+        return true})},
   /** 换场景（一脉仙途：每段一套远/中/地面/近景）。dir 末尾带 /，里面要有 far/mid/ground/near.webp；加载失败保持原场景 */
   setScene(dir){if(!dir||dir===sceneDir)return Promise.resolve();sceneDir=dir;
     return readyP.then(()=>Promise.all(['far','mid','ground','near'].map(n=>new Promise(ok=>{const i=new Image();i.onload=()=>ok([n,i]);i.onerror=()=>ok(null);i.src=dir+n+'.webp'})))
