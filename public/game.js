@@ -587,6 +587,30 @@ const PLAT_Y = 1450, HERO_W = 400;   // 人物坐的位置（道场石台中心�
 SCREENS.cultivate = {
   seal: '修炼',
   realmShown() { return this.preview ?? S.realm; },
+  buffsUpdate(ins) {
+    const A = S.accel ?? {}, list = [];
+    if (ins > 0) list.push({k: 'insight', ch: '悟', c: '#7fe8ff', frac: Math.min(1, ins / 3600000), tip: () => `悟道加速 · 修炼变快 · 还剩 ${fmtTime((S.insightUntil ?? 0) - now())}`});
+    if (A.open && (A.furnaceLeftMs + A.fieldLeftMs) >= 60000) list.push({k: 'accel', ch: '速', c: '#ffd27a', frac: (A.furnaceLeftMs + A.fieldLeftMs) / (6 * 3600000),
+      tip: () => `灵石加速 · 今日还能缩短：丹炉 ${+(A.furnaceLeftMs / 3600000).toFixed(1)} 小时、灵田 ${+(A.fieldLeftMs / 3600000).toFixed(1)} 小时`});
+    const key = list.map(b => b.k).join();
+    if (key !== this.buffKey) { this.buffKey = key; this.buffRow.replaceChildren(); this.buffEls = {};
+      const n = list.length, x0 = W / 2 - (n * 96 - 12) / 2;
+      list.forEach((b, i) => { const art = ART['buff_' + b.k], x = x0 + i * 96;
+        const t = tap(x, 6, 84, 84, () => this.buffTip(x + 42, b.tip()));
+        const ring = div(0, 0, 84, 84, {borderRadius: '50%'});
+        t.append(ring, art ? img('buff_' + b.k, 8, 8, 68, 68) : div(8, 8, 68, 68, {borderRadius: '50%', background: 'radial-gradient(circle at 40% 35%,#2b5a5a,#0c2026 75%)', border: '2px solid #d6b46c'}),
+          ...(art ? [] : [text(b.ch, 8, 22, 68, 34, {color: b.c, fontWeight: 700})]));
+        this.buffRow.append(t); this.buffEls[b.k] = ring; }); }
+    // 外圈倒计时：剩余比例画成一圈亮弧
+    for (const b of list) { const r = this.buffEls?.[b.k]; if (r) r.style.background = `conic-gradient(${b.c} ${b.frac * 360}deg, rgba(0,0,0,.45) 0)`; }
+  },
+  buffTip(cx, msg) {
+    this.tipEl?.remove();
+    const w = Math.min(900, 60 + msg.length * 30), x = Math.max(20, Math.min(W - w - 20, cx - w / 2));
+    const t = this.tipEl = div(x, 1488, w, 76, {borderRadius: '16px', background: 'linear-gradient(rgba(30,70,70,.95),rgba(10,30,34,.95))', border: '2px solid #d6b46c', boxShadow: '0 6px 18px rgba(0,0,0,.6)', zIndex: 15});
+    t.append(text(msg, 0, 20, w, 30, {color: '#f1ead6', fontSize: '28px', whiteSpace: 'nowrap'})); stage.append(t);
+    clearTimeout(this.tipTimer); this.tipTimer = setTimeout(() => t.remove(), 3000);
+  },
   build() {
     this.shown = null; this.front = 0; this.preview = this.preview ?? null;
     this.sky = div(0, 0, W, H, {transition: 'background 1.2s'}); stage.append(this.sky);
@@ -1013,30 +1037,6 @@ SCREENS.alchemy = {
         text(o ? r.name : '？？？', ch, ch * .16, cw - ch - 20, 34, {textAlign: 'left', color: o ? QCOLOR[qOfPill(r.grade)] : '#8a9aa8', fontWeight: 700, textShadow: o ? `0 2px 4px #000, ${qGlow(qOfPill(r.grade))}`.replace(', none', '') : ''}),
         text(`${r.band + 1}段 · ${r.grade} · ${r.effect_category}`, ch, ch * .56, cw - ch - 20, 22, {textAlign: 'left', color: '#a9c0d6'}));
       sh.body.append(c); });
-  },
-  buffsUpdate(ins) {
-    const A = S.accel ?? {}, list = [];
-    if (ins > 0) list.push({k: 'insight', ch: '悟', c: '#7fe8ff', frac: Math.min(1, ins / 3600000), tip: () => `悟道加速 · 修炼变快 · 还剩 ${fmtTime((S.insightUntil ?? 0) - now())}`});
-    if (A.open && (A.furnaceLeftMs + A.fieldLeftMs) >= 60000) list.push({k: 'accel', ch: '速', c: '#ffd27a', frac: (A.furnaceLeftMs + A.fieldLeftMs) / (6 * 3600000),
-      tip: () => `灵石加速 · 今日还能缩短：丹炉 ${+(A.furnaceLeftMs / 3600000).toFixed(1)} 小时、灵田 ${+(A.fieldLeftMs / 3600000).toFixed(1)} 小时`});
-    const key = list.map(b => b.k).join();
-    if (key !== this.buffKey) { this.buffKey = key; this.buffRow.replaceChildren(); this.buffEls = {};
-      const n = list.length, x0 = W / 2 - (n * 96 - 12) / 2;
-      list.forEach((b, i) => { const art = ART['buff_' + b.k], x = x0 + i * 96;
-        const t = tap(x, 6, 84, 84, () => this.buffTip(x + 42, b.tip()));
-        const ring = div(0, 0, 84, 84, {borderRadius: '50%'});
-        t.append(ring, art ? img('buff_' + b.k, 8, 8, 68, 68) : div(8, 8, 68, 68, {borderRadius: '50%', background: 'radial-gradient(circle at 40% 35%,#2b5a5a,#0c2026 75%)', border: '2px solid #d6b46c'}),
-          ...(art ? [] : [text(b.ch, 8, 22, 68, 34, {color: b.c, fontWeight: 700})]));
-        this.buffRow.append(t); this.buffEls[b.k] = ring; }); }
-    // 外圈倒计时：剩余比例画成一圈亮弧
-    for (const b of list) { const r = this.buffEls?.[b.k]; if (r) r.style.background = `conic-gradient(${b.c} ${b.frac * 360}deg, rgba(0,0,0,.45) 0)`; }
-  },
-  buffTip(cx, msg) {
-    this.tipEl?.remove();
-    const w = Math.min(900, 60 + msg.length * 30), x = Math.max(20, Math.min(W - w - 20, cx - w / 2));
-    const t = this.tipEl = div(x, 1488, w, 76, {borderRadius: '16px', background: 'linear-gradient(rgba(30,70,70,.95),rgba(10,30,34,.95))', border: '2px solid #d6b46c', boxShadow: '0 6px 18px rgba(0,0,0,.6)', zIndex: 15});
-    t.append(text(msg, 0, 20, w, 30, {color: '#f1ead6', fontSize: '28px', whiteSpace: 'nowrap'})); stage.append(t);
-    clearTimeout(this.tipTimer); this.tipTimer = setTimeout(() => t.remove(), 3000);
   },
   // 丹药小窗（Louis 12-02）：放在修炼页上半部分，不挡修为 / 灵气条和突破按钮；高度跟着丹药数量走；服用后原地刷新
   openBag() {
