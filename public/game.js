@@ -491,11 +491,11 @@ SCREENS.field = {
     // 仙气：光晕（年份色）→ 万年再加一道光柱 → 灵气粒子缓缓上升
     if (late) {
       const aw = s.w * (ripe ? 1.15 : .95), ah = Math.max(ph * 1.25, s.w * .8);
-      g.append(div(s.w / 2 - aw / 2, base - ah * .82, aw, ah, {pointerEvents: 'none', mixBlendMode: 'screen', borderRadius: '50%',
+      g.append(div(s.w / 2 - aw / 2, base - ah * .82, aw, ah, {pointerEvents: 'none', borderRadius: '50%',
         background: `radial-gradient(ellipse at 50% 60%,rgba(${T.glow},${ripe ? .85 : .45}),rgba(${T.glow},${ripe ? .32 : .15}) 45%,rgba(${T.glow},0) 70%)`,
         animation: `pulse ${ripe ? 2.2 : 3.4}s ease-in-out infinite`}));
       if (T.beam) { const bw = s.w * .34, bh = s.w * (ripe ? 1.7 : 1.15);
-        g.append(div(s.w / 2 - bw / 2, base - bh, bw, bh, {pointerEvents: 'none', mixBlendMode: 'screen', transformOrigin: '50% 100%',
+        g.append(div(s.w / 2 - bw / 2, base - bh, bw, bh, {pointerEvents: 'none', transformOrigin: '50% 100%',
           background: `linear-gradient(to top,rgba(${T.glow},.75),rgba(${T.glow},.25) 45%,rgba(${T.glow},0))`, filter: 'blur(6px)',
           animation: 'beam 3s ease-in-out infinite'})); }
       const n = Math.round(T.motes * (ripe ? 1.5 : .8));
@@ -505,8 +505,7 @@ SCREENS.field = {
           '--mx': ((m % 2 ? 1 : -1) * (12 + (m * 11) % 30)) + 'px', '--my': -(ph * .9 + 120) + 'px',
           animation: `mote ${dur}s ease-out infinite`, animationDelay: -((m * 0.71) % dur) + 's', opacity: 0})); }
     }
-    g.append(img(key, s.w / 2 - k / 2, top, k, null, {transformOrigin: '50% 100%', animation: st > 0 ? 'sway 4s ease-in-out infinite' : '', animationDelay: -(i * .7 % 4) + 's',
-      filter: ripe ? `drop-shadow(0 0 18px rgb(${T.glow})) brightness(1.12)` : late ? `drop-shadow(0 0 10px rgba(${T.glow},.85))` : ''}));
+    g.append(img(key, s.w / 2 - k / 2, top, k, null, {transformOrigin: '50% 100%', animation: st > 0 ? 'sway 4s ease-in-out infinite' : '', animationDelay: -(i * .7 % 4) + 's'}));   // 不加发光滤镜：后面那圈光晕已够亮，滤镜叠在摇摆动画上很吃内存
     // 灵草名牌：立在灵草根前——年份（年份色）+ 品种，下一行是倒计时 / 可采摘，最下是流动的生长进度条
     const known = late || FAC?.seedChoice === 'player', yn = YEAR_NAME[p.year] ?? '', cw = s.w * .76, q = s.w / 320, chh = 104 * q;
     const card = el('div', 'abs', {left: s.w / 2 - cw / 2 + 'px', top: s.h - chh * .78 + 'px', width: cw + 'px', height: chh + 'px', borderRadius: 18 * q + 'px', pointerEvents: 'none',
