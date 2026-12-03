@@ -1,0 +1,35 @@
+{
+  "plotsByRealm": [3, 5, 7, 9],
+  "seedsPerPlot": 1,
+  "yieldPerSeed": 10,
+  "years": [
+    {"key": "bainian", "year": 100, "growthMultiplier": 1},
+    {"key": "qiannian", "year": 1000, "growthMultiplier": 1.5},
+    {"key": "wannian", "year": 10000, "growthMultiplier": 2}
+  ],
+  "harvestFate": {"chance": 0.01, "doubleYieldChance": 0.5, "yieldMultiplier": 2, "qualitySteps": 1},
+  "fieldLevelThresholds": [800, 2000, 3600, 5600, 8000, 11000, 14500, 18500, 23000],
+  "fieldLevelEffects": {
+    "maxLevel": 10,
+    "growthSpeedPerLevel": 0.01,
+    "yieldBonusPerLevel": 0.005,
+    "maintenanceDiscountPerLevel": 0.02
+  },
+  "maintenance": {
+    "dailyPerPlotByTier": [5, 20, 80, 400, 2000, 8000, 30000],
+    "insufficientFundsPolicy": "暂停"
+  },
+  "inventory": {"perSpeciesLimit": 999, "overflowPolicy": "暂停"},
+  "quality": {
+    "baseScore": 100,
+    "growthScoreCap": 150,
+    "careBonus": {"water": 15, "fertilize": 20, "weed": 15},
+    "levels": [
+      {"name": "凡", "minimumScore": 0},
+      {"name": "灵", "minimumScore": 90},
+      {"name": "仙", "minimumScore": 120},
+      {"name": "神", "minimumScore": 150},
+      {"name": "道", "minimumScore": 180, "chance": 0.5}
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+ "_meta": {
+  "name": "W-03 炼丹规则配置",
+  "generated": "2026-11-29",
+  "sources": {
+   "starterRecipes": "Keven 定案 2026-11-28：开局沿用旧 Web seedLoreIfNeeded() 预置的三张丹方",
+   "queueMax": "V3.8 修改稿 §3.1 / 工单 W-03：下线前最多 2 炉（含当前炉），火耗排队时预扣",
+   "successCapPercent": "recipes.json 每张丹方 furnace_bonus 说明：成功率封顶 98%",
+   "furnaceBonusPerLevelPercent": "recipes.json _meta.furnace.success_bonus：每级 +1%，Lv1 +1% → Lv10 +10%；与 Muse 模拟第 2223 行 (fl+1)×1% 一致",
+   "firstFurnaceMinutes": "V3.8 修改稿 §5.2：新号首炉 5 分钟，仅一次。Muse 第 4 批第 3 项开/关对比三画像周期差 0/0/0 天，Claude 2026-11-29 定为启用",
+   "collectibleOnly": "工单 W-03：PILL-036 / 039 / 071 效果为 null，只作图鉴收藏",
+   "outputTable": "出丹数以 recipes.json 每张丹方 output_qty.table 为准（凡1/灵1/仙2/神2/道3）；第 3 批 V38-J 按此跑出正式基线，outputTableOverride 保持 null"
+  }
+ },
+ "starterRecipes": [
+  "RECIPE-001",
+  "RECIPE-002",
+  "RECIPE-003"
+ ],
+ "queueMax": 2,
+ "successCapPercent": 98,
+ "furnaceBonusPerLevelPercent": 1,
+ "firstFurnaceMinutes": 5,
+ "collectibleOnly": [
+  "PILL-036",
+  "PILL-039",
+  "PILL-071"
+ ],
+ "collectibleMessage": "暂无服用效果，仅供收藏",
+ "outputTableOverride": null
+}

@@ -1,0 +1,583 @@
+{
+ "_meta": {
+  "title": "w08_quests FINAL10",
+  "status": "正式（FINAL10；第 53 批 P3 定稿，周期 337/251/179 天；第 120 条补写称号与分品赏金表，Claude 第 36 条；天品措辞按 Claude 第 40 条改成“不给丹方，改给 +4 令牌”，2026-12-03）",
+  "source": "第 118 条甲（Claude 第 330 条甲定稿 FINAL10 = 第 53 批 P3；第 332 条乙确认历练卡 + 悬赏阁都可以定了）；第 120 条（Claude 第 36 条：令牌商店称号 4 个 + 每日悬赏分品赏金表）；天品措辞补正（Claude 第 40 条：天品悬赏不给丹方，改给 +4 令牌）",
+  "base_script": "02_一脉仙途_模拟_V3.8_补充第53批.py（9451 行，md5 fc19bfbcc56d2955edb14c34c8478a10），P2/P3 臂（b41_mode=P53，b41_scale=X=30）",
+  "result_json_md5": "202393318831db496e6235c341945fff",
+  "report": "01_第53批报告_历练卡与悬赏阁在FINAL9上复核.md（md5 285cf6d9c1a6a143629af7e00e42b4f8）",
+  "rule_origin": "定稿候选 = 第 47 批 Y1 规则 + 三改（①交草改回 Y1；②全勤宝箱 1% 极品丹方取消改 +5 令牌；③令牌商店恢复残页 ×10 每 2 周限购 1 次、不卖丹方）；第 48 批 Z1/Z3 收敛口径交叉核对一致（第 48 批只收低一段的交草改动未沿用，见 hand_in.note）",
+  "portrait_order": "三画像顺序一律为轻度 / 普通 / 重度",
+  "v03_confirm": false
+ },
+ "p_kill_by_band": {
+  "values": [
+   20,
+   80,
+   300,
+   1200,
+   5000,
+   20000,
+   80000
+  ],
+  "unit": "每杀灵石（P），下标 0–6 对应段 1–7",
+  "note": "赏金灵石一律以 P_KILL[当前段] 为单位计，再乘段缩放系数 bounty_scale（见下）与连续全勤加成（见 consecutive）",
+  "_source_b53": "第 53 批脚本行 262（P_KILL）",
+  "v03_confirm": false
+ },
+ "bounty_scale": {
+  "X": 30,
+  "scale_by_band": [
+   0.8928,
+   0.5586,
+   0.2678,
+   0.1788,
+   0.1629,
+   0.1504,
+   0.1663
+  ],
+  "scale_by_band_full": [
+   0.8927999948155946,
+   0.5585551751777028,
+   0.2678204289465853,
+   0.1787543146738899,
+   0.1629498820521606,
+   0.15042706424710223,
+   0.16629041008879303
+  ],
+  "formula": "scale_b(X) = X × income_normal_b ÷ (five_P_b × P_b × 1.30)；X=30（即赏金总额约为普通画像历练毛收入的 30%，再除以 1.30 连续全勤封顶加成）",
+  "five_P_b": "每日 207.5 + 宝箱 30 + 宗门 300×2/7 + 急报 83 + 试炼 450/每段天数（五项开发原稿每日 P，普通画像、连续全勤封顶前）",
+  "five_item_P_per_day": [
+   462.46,
+   425.78,
+   417.19,
+   418.06,
+   416.93,
+   416.21,
+   415.21
+  ],
+  "income_normal_by_band": [
+   35783.64,
+   82444.73,
+   145251.57,
+   388592.8,
+   1472000.0,
+   5426190.74,
+   23936000.0
+  ],
+  "days_per_band_normal": [
+   8.0,
+   23.0,
+   41.0,
+   38.0,
+   42.0,
+   45.0,
+   50.0
+  ],
+  "scope": "五项赏金灵石统一按段缩放（每日悬赏、宝箱、宗门、急报、试炼的灵石项均乘本段系数；令牌/种子/洗练石等物品项不缩放）",
+  "note": "系数按 FINAL9 普通画像历练毛收入重算（X=30，FINAL9 口径）；FINAL8 口径（第 48 批）为 [0.9344, 0.5858, 0.2958, 0.1908, 0.1457, 0.1400, 0.1578]，已作废",
+  "_source_b53": "第 53 批脚本行 9043-9059（P0 门检查中由 P0 普通画像基线算出后注入 P2/P3）；结果 JSON summary.b41_scale 逐数一致",
+  "v03_confirm": false
+ },
+ "bounty_types": {
+  "daily": {
+   "name": "每日悬赏",
+   "quests_per_day": {
+    "light": 3,
+    "normal": "5（70% 天数全勤）或 3",
+    "heavy": 5
+   },
+   "full_attendance_probability": {
+    "light": 0.0,
+    "normal": 0.7,
+    "heavy": 1.0
+   },
+   "stone_per_quest": "41.5 × P_KILL[当前段] × bounty_scale[当前段] × (1 + consecutive_bonus)",
+   "grade_bounty": {
+    "name": "每日悬赏分品赏金表（第 120 条，Claude 第 36 条定稿；逐张抽品级，再乘段系数与连续全勤加成）",
+    "grades": [
+     {
+      "grade": "凡",
+      "rate": 0.5,
+      "stone_P": 20
+     },
+     {
+      "grade": "灵",
+      "rate": 0.3,
+      "stone_P": 40
+     },
+     {
+      "grade": "玄",
+      "rate": 0.15,
+      "stone_P": 80
+     },
+     {
+      "grade": "天",
+      "rate": 0.05,
+      "stone_P": 150
+     }
+    ],
+    "expectation_P": 41.5,
+    "expectation_formula": "0.50×20 + 0.30×40 + 0.15×80 + 0.05×150 = 10 + 12 + 12 + 7.5 = 41.5P/张，与模拟用的期望值逐数一致，不用重跑",
+    "unit": "P = 每杀灵石 P_KILL[当前段]；每张灵石 = 品级 P × bounty_scale[当前段] × (1 + consecutive_bonus)",
+    "note": "无仙品悬赏（四品级合计 100%）；品级只决定灵石数，令牌/种子/洗练石不随品级变（玄品另 +2 令牌；天品不给丹方，改给 +4 令牌，见下）"
+   },
+   "tokens_per_quest": 2.1,
+   "seeds_per_quest": 0.6,
+   "wash_stones_per_quest": 0.1,
+   "grade_rates": {
+    "fan": 0.5,
+    "ling": 0.3,
+    "xuan": 0.15,
+    "tian": 0.05
+   },
+   "xuan_bonus": "每张玄品悬赏额外 +2 令牌（玄品占比 15%，期望 0.30 枚/张）",
+   "tian_token_bonus": "天品悬赏不给丹方，改给令牌 +4。模拟里保留一次 0.5% 的抽签（= 天品占比 5% × 10%）只为随机数一致，抽中也只给令牌、不发丹方",
+   "expectation_note": "模拟按期望值入账：每张 41.5P 为开发原稿的期望赏金，脚本中不另抽品阶；品阶通过玄品 15% / 天品 5% 两条比率进入令牌发放（天品 0.5% 为影子抽签，命中只给令牌、不发丹方）。分品 P 表已由 Claude 第 36 条定稿（凡 50%/20P、灵 30%/40P、玄 15%/80P、天 5%/150P），期望重算 41.5P/张与模拟逐数一致，不用重跑；游戏落地时逐张抽品级即按 grade_bounty 表执行",
+   "_source_b53": "第 53 批脚本行 2395-2471（每日张数/全勤抽签/交物/奖励/玄品令牌/天品抽取）",
+   "v03_confirm": false
+  },
+  "chest": {
+   "name": "全勤宝箱",
+   "condition": "当日完成 5 张每日悬赏（全勤）才开；轻度每天最多 3 张，拿不到宝箱；普通 70% 天数全勤；重度每天全勤",
+   "stone": "30 × P_KILL[当前段] × bounty_scale[当前段] × (1 + consecutive_bonus)",
+   "tokens": 3,
+   "epic_draw": "1% 命中改给令牌 +5（原 1% 极品丹方已取消；命中时不查丹方池、不给种子）",
+   "seeds_if_no_epic": "未命中 1% 时种子 ×5（当前段）",
+   "note": "宝箱随机项已去掉残页与强化石，只剩种子（原三项各 1/3 概率 ×5 的期望 5/3，改为确定 ×5）",
+   "_source_b53": "第 53 批脚本行 2486-2521（宝箱灵石/令牌/1% 极品改 +5 令牌/未命中种子 ×5）",
+   "v03_confirm": false
+  },
+  "guild": {
+   "name": "宗门委托",
+   "frequency": "每周（day%7==0）",
+   "quests_per_week": {
+    "light": 1,
+    "normal": 2,
+    "heavy": 3
+   },
+   "stone_per_quest": "300 × P_KILL[当前段] × bounty_scale[当前段] × (1 + consecutive_bonus)",
+   "tokens_per_quest": 18,
+   "ded_pill": "不给专属丹（原 12 令牌 + 50% 下一大境下品专属丹，第 42 批改为 18 令牌、不给专属丹）",
+   "_source_b53": "第 53 批脚本行 2522-2532（宗门每周、每张 300P + 令牌 18）",
+   "v03_confirm": false
+  },
+  "urgent": {
+   "name": "急报",
+   "quests_per_day": {
+    "light": 0,
+    "normal": 1,
+    "heavy": 2
+   },
+   "stone_per_quest": "2 × 41.5 × P_KILL[当前段] × bounty_scale[当前段] × (1 + consecutive_bonus)",
+   "tokens_per_quest": 4.2,
+   "seeds_per_quest": 0.6,
+   "wash_stones_per_quest": 0.1,
+   "xuan_bonus": "玄品期望 0.30 枚/张（口径同每日悬赏）",
+   "tian_token_bonus": "天品悬赏不给丹方，改给令牌 +4（口径同每日悬赏；模拟里 0.5% 影子抽签只为随机数一致，不发丹方）",
+   "note": "急报灵石与令牌 ×2，物品（种子/洗练石）不翻倍",
+   "_source_b53": "第 53 批脚本行 2533-2563（急报次数/2×41.5P/令牌 4.2/物品不翻倍/天品抽取）",
+   "v03_confirm": false
+  },
+  "trial": {
+   "name": "境界试炼",
+   "trigger": "进入新大境时一次性（每进一境发一次）",
+   "quests_per_realm": {
+    "light": 2,
+    "normal": 3,
+    "heavy": 3
+   },
+   "stone_per_quest": "50 × P_KILL[当前段] × bounty_scale[当前段] × (1 + consecutive_bonus)",
+   "tokens_per_quest": 4,
+   "_source_b53": "第 53 批脚本行 2564-2575（试炼：进新境、轻 2/普 3/重 3 张、每张 50P + 令牌 4）",
+   "v03_confirm": false
+  }
+ },
+ "hand_in": {
+  "name": "交物任务（每日悬赏中的交物张）",
+  "frequency": "5 张中 1 张为交物；被尝试概率 = 当日张数/5",
+  "split": "75% 交灵草、25% 交修为丹",
+  "herb_rule_Y1": "交普通灵草 10 株：本段 + 低一段合计 ≥ 30 株才交（即交后合计还剩 ≥20 株），不够则放弃、记未完成；扣草优先扣低一段、不足扣本段；一段无低一段，按本段交（交前本段 ≥30 株）",
+  "pill_rule": "交本段修为丹 1 颗：真实修为丹库存 ≥1 颗才交，交出扣库存 1 颗并扣对应修为小时（按库存平均小时扣）；不够则放弃、记未完成",
+  "fail": "交物失败则该张没完成、无奖励；交物失败当天不算全勤（无宝箱）",
+  "note": "第 53 批定稿为 Y1 规则（本段 + 低一段）；第 48 批 Z1 的“只收低一段”改动未沿用（第 53 批脚本注释明示）",
+  "_source_b53": "第 53 批脚本行 2408-2454（交物尝试/交草 Y1 判定/扣草/交丹/失败记账）",
+  "v03_confirm": false
+ },
+ "chain": {
+  "name": "机缘奇遇连环",
+  "trigger": "每天至多触发 1 次；触发概率 min(30%, 0.5% × 当日击杀数)，须当日有历练场次且击杀 >0",
+  "complete_draw": {
+   "light": 0.5,
+   "normal": 0.7,
+   "heavy": 0.9
+  },
+  "cost_on_complete": "交 1 株灵草（本段或低一段，优先扣低一段）+ 1 颗修为丹（真实库存）；抽中完成但交不出物品，记失败（不给终环奖励）",
+  "terminal": "完成链终环：50% 直接给令牌 +20；50% 给本段未得普通丹方 1 张（丹方池空改给令牌 +20）",
+  "note": "脚本实现为一次完成抽签、一次交 1 株草 + 1 颗丹；环 1（灵草）/环 3（修为丹）为计数器命名，中间环内容未在脚本中另行展开，不在此自造",
+  "_source_b53": "第 53 批脚本行 3994-4046（触发概率/完成抽签/交草交丹/终环 50% 令牌或丹方）",
+  "v03_confirm": false
+ },
+ "consecutive": {
+  "name": "连续全勤奖励",
+  "streak": "连续全勤天数（当日完成 5 张每日悬赏才算全勤；断一天清零）",
+  "bonus": "min(连续天数, 6) × 5%，只作用于灵石赏金（五项灵石项均乘 (1 + bonus)），封顶 +30%",
+  "note": "加成不作用于令牌/种子/洗练石等物品项；缩放系数公式中的 1.30 即此封顶加成",
+  "_source_b53": "第 53 批脚本行 2455（streak 更新）、2456（bonus = min(streak,6)×0.05，只乘灵石项）",
+  "v03_confirm": false
+ },
+ "refresh": {
+  "name": "悬赏刷新费",
+  "heavy": "重度每天刷新 2 次，费用 2 × P_KILL[当前段] 灵石/天（付费 1 次 2P）",
+  "light_normal": "轻度/普通不刷新、不收费",
+  "note": "模拟中刷新只记费用，不改变当日张数（重度当日张数恒为 5）；刷新重抽的具体内容未在脚本中展开，不在此自造",
+  "_source_b53": "第 53 批脚本行 2614-2619（重度每天 2P 刷新费）",
+  "v03_confirm": false
+ },
+ "kill_targets": {
+  "name": "斩妖数量（每日任务 / 宗门委托）",
+  "basis": "画面表现每场 120 + 25r 只怪（r = 大境序号 0–20）；指定妖兽约占每场怪数的 1/4；每日任务约 1.25 场、宗门委托约 6.5 场",
+  "formula_daily": "每日 = 每场只数 × 0.3125（= 1/4 × 1.25），取整到 5（四舍五入，0.5 向上）",
+  "formula_guild": "宗门 = 每场只数 × 1.625（= 1/4 × 6.5），取整到 10（四舍五入，0.5 向上）",
+  "table": [
+   {
+    "realm_index": 0,
+    "realm_name": "炼气",
+    "monsters_per_run": 120,
+    "specified_per_run": 30.0,
+    "daily_expected": 37.5,
+    "daily_rounded": 40,
+    "guild_expected": 195.0,
+    "guild_rounded": 200
+   },
+   {
+    "realm_index": 1,
+    "realm_name": "筑基",
+    "monsters_per_run": 145,
+    "specified_per_run": 36.25,
+    "daily_expected": 45.3125,
+    "daily_rounded": 45,
+    "guild_expected": 235.625,
+    "guild_rounded": 240
+   },
+   {
+    "realm_index": 2,
+    "realm_name": "金丹",
+    "monsters_per_run": 170,
+    "specified_per_run": 42.5,
+    "daily_expected": 53.125,
+    "daily_rounded": 55,
+    "guild_expected": 276.25,
+    "guild_rounded": 280
+   },
+   {
+    "realm_index": 3,
+    "realm_name": "元婴",
+    "monsters_per_run": 195,
+    "specified_per_run": 48.75,
+    "daily_expected": 60.9375,
+    "daily_rounded": 60,
+    "guild_expected": 316.875,
+    "guild_rounded": 320
+   },
+   {
+    "realm_index": 4,
+    "realm_name": "化神",
+    "monsters_per_run": 220,
+    "specified_per_run": 55.0,
+    "daily_expected": 68.75,
+    "daily_rounded": 70,
+    "guild_expected": 357.5,
+    "guild_rounded": 360
+   },
+   {
+    "realm_index": 5,
+    "realm_name": "炼虚",
+    "monsters_per_run": 245,
+    "specified_per_run": 61.25,
+    "daily_expected": 76.5625,
+    "daily_rounded": 75,
+    "guild_expected": 398.125,
+    "guild_rounded": 400
+   },
+   {
+    "realm_index": 6,
+    "realm_name": "合体",
+    "monsters_per_run": 270,
+    "specified_per_run": 67.5,
+    "daily_expected": 84.375,
+    "daily_rounded": 85,
+    "guild_expected": 438.75,
+    "guild_rounded": 440
+   },
+   {
+    "realm_index": 7,
+    "realm_name": "大乘",
+    "monsters_per_run": 295,
+    "specified_per_run": 73.75,
+    "daily_expected": 92.1875,
+    "daily_rounded": 90,
+    "guild_expected": 479.375,
+    "guild_rounded": 480
+   },
+   {
+    "realm_index": 8,
+    "realm_name": "渡劫",
+    "monsters_per_run": 320,
+    "specified_per_run": 80.0,
+    "daily_expected": 100.0,
+    "daily_rounded": 100,
+    "guild_expected": 520.0,
+    "guild_rounded": 520
+   },
+   {
+    "realm_index": 9,
+    "realm_name": "真仙",
+    "monsters_per_run": 345,
+    "specified_per_run": 86.25,
+    "daily_expected": 107.8125,
+    "daily_rounded": 110,
+    "guild_expected": 560.625,
+    "guild_rounded": 560
+   },
+   {
+    "realm_index": 10,
+    "realm_name": "玄仙",
+    "monsters_per_run": 370,
+    "specified_per_run": 92.5,
+    "daily_expected": 115.625,
+    "daily_rounded": 115,
+    "guild_expected": 601.25,
+    "guild_rounded": 600
+   },
+   {
+    "realm_index": 11,
+    "realm_name": "金仙",
+    "monsters_per_run": 395,
+    "specified_per_run": 98.75,
+    "daily_expected": 123.4375,
+    "daily_rounded": 125,
+    "guild_expected": 641.875,
+    "guild_rounded": 640
+   },
+   {
+    "realm_index": 12,
+    "realm_name": "太乙金仙",
+    "monsters_per_run": 420,
+    "specified_per_run": 105.0,
+    "daily_expected": 131.25,
+    "daily_rounded": 130,
+    "guild_expected": 682.5,
+    "guild_rounded": 680
+   },
+   {
+    "realm_index": 13,
+    "realm_name": "大罗金仙",
+    "monsters_per_run": 445,
+    "specified_per_run": 111.25,
+    "daily_expected": 139.0625,
+    "daily_rounded": 140,
+    "guild_expected": 723.125,
+    "guild_rounded": 720
+   },
+   {
+    "realm_index": 14,
+    "realm_name": "神人",
+    "monsters_per_run": 470,
+    "specified_per_run": 117.5,
+    "daily_expected": 146.875,
+    "daily_rounded": 145,
+    "guild_expected": 763.75,
+    "guild_rounded": 760
+   },
+   {
+    "realm_index": 15,
+    "realm_name": "天神",
+    "monsters_per_run": 495,
+    "specified_per_run": 123.75,
+    "daily_expected": 154.6875,
+    "daily_rounded": 155,
+    "guild_expected": 804.375,
+    "guild_rounded": 800
+   },
+   {
+    "realm_index": 16,
+    "realm_name": "神王",
+    "monsters_per_run": 520,
+    "specified_per_run": 130.0,
+    "daily_expected": 162.5,
+    "daily_rounded": 165,
+    "guild_expected": 845.0,
+    "guild_rounded": 850
+   },
+   {
+    "realm_index": 17,
+    "realm_name": "神皇",
+    "monsters_per_run": 545,
+    "specified_per_run": 136.25,
+    "daily_expected": 170.3125,
+    "daily_rounded": 170,
+    "guild_expected": 885.625,
+    "guild_rounded": 890
+   },
+   {
+    "realm_index": 18,
+    "realm_name": "神帝",
+    "monsters_per_run": 570,
+    "specified_per_run": 142.5,
+    "daily_expected": 178.125,
+    "daily_rounded": 180,
+    "guild_expected": 926.25,
+    "guild_rounded": 930
+   },
+   {
+    "realm_index": 19,
+    "realm_name": "真灵",
+    "monsters_per_run": 595,
+    "specified_per_run": 148.75,
+    "daily_expected": 185.9375,
+    "daily_rounded": 185,
+    "guild_expected": 966.875,
+    "guild_rounded": 970
+   },
+   {
+    "realm_index": 20,
+    "realm_name": "道祖",
+    "monsters_per_run": 620,
+    "specified_per_run": 155.0,
+    "daily_expected": 193.75,
+    "daily_rounded": 195,
+    "guild_expected": 1007.5,
+    "guild_rounded": 1010
+   }
+  ],
+  "note": "期望数与第 53 批报告 §4.3 逐项核对一致（每日炼气 37.50→40 只、道祖 193.75→195 只；宗门炼气 195.00→200 只、道祖 1007.50→1010 只）；取整口径为本次定稿新增（第 53 批报告 §4.3 只给期望数，未取整）",
+  "_source_b53": "第 53 批报告 §4.3（期望数）；取整公式见本文件 formula_daily/formula_guild（第 118 条甲，Claude 第 332 条乙：每日 = 每场只数 × 0.3125 取整到 5、宗门 = × 1.625 取整到 10）",
+  "v03_confirm": false
+ },
+ "token_shop": {
+  "name": "令牌商店",
+  "frequency": "每周结算（day%7==0），按优先级花令牌：残页 → 强化石 → 种子",
+  "items": [
+   {
+    "item": "残页 ×10",
+    "price_tokens": 25,
+    "limit": "每 2 周限购 1 次（两次购买间隔 ≥14 天）"
+   },
+   {
+    "item": "强化石 ×3",
+    "price_tokens": 15,
+    "limit": "每周限购 1 次"
+   },
+   {
+    "item": "种子 ×5（当前段）",
+    "price_tokens": 10,
+    "limit": "每周结算时令牌 ≥10 即买，无另行限购"
+   },
+   {
+    "item": "称号：赏金猎人",
+    "price_tokens": 60,
+    "limit": "限购一次，纯显示"
+   },
+   {
+    "item": "称号：斩妖百人",
+    "price_tokens": 60,
+    "limit": "限购一次，纯显示"
+   },
+   {
+    "item": "称号：悬赏达人",
+    "price_tokens": 60,
+    "limit": "限购一次，纯显示"
+   },
+   {
+    "item": "称号：行侠仗义",
+    "price_tokens": 60,
+    "limit": "限购一次，纯显示"
+   }
+  ],
+  "not_sold": [
+   "丹方（指定未得普通丹方已取消，不卖）",
+   "专属丹（下品专属丹 60 令牌/月限 1 已取消，不卖）",
+   "灵石不可直转"
+  ],
+  "note_title": "令牌商店称号 4 个已由 Claude 第 36 条定稿（第 120 条）：赏金猎人、斩妖百人、悬赏达人、行侠仗义，各 60 令牌，每个限购一次，纯显示。猎妖榜周称号按排名发放，不进商店。第 53 批脚本与第 47/48/53 批报告中均无称号购买的实现——脚本中 60 令牌档位原为令牌商店买下品专属丹（已用 if False 禁用），模拟中该档位无任何购买行为（令牌花费中位不含此项）；称号为纯显示消费，不影响任何数值，不用重跑。商店其余三项以脚本实现为准",
+  "_source_b53": "第 53 批脚本行 2576-2613（专属丹块已禁用；残页 25 令牌/14 天、强化石 15 令牌/周、种子 10 令牌；丹方块已删除）",
+  "v03_confirm": false
+ },
+ "divine_pets": {
+  "name": "神宠（令牌兑换，纯外观）",
+  "note": "神宠用令牌换，纯外观，不影响任何数值（Louis 2026-12-01 决定）；第一只踏雪灵驹免费，突破到筑基时赠送，见 w13_cosmetics.json（Louis 2026-12-03 12:22 改回，推翻 Claude 同日定的开局赠送口径；Claude 第 36 条确认按 Louis 的意思恢复成筑基赠送；第 120 条顺手更正本文件第 118 条甲的旧写法）",
+  "first_pet_free": {
+   "name": "踏雪灵驹",
+   "price_tokens": 0,
+   "realm_gate": "筑基（突破到筑基时赠送；Louis 2026-12-03 12:22 改回，Claude 第 36 条确认）"
+  },
+  "paid_total_tokens": 4950,
+  "pets": [
+   {
+    "grade": "凡",
+    "name": "食铁兽",
+    "price_tokens": 150,
+    "realm_gate": "筑基"
+   },
+   {
+    "grade": "灵",
+    "name": "青鸾",
+    "price_tokens": 300,
+    "realm_gate": "金丹"
+   },
+   {
+    "grade": "灵",
+    "name": "獬豸",
+    "price_tokens": 300,
+    "realm_gate": "金丹"
+   },
+   {
+    "grade": "玄",
+    "name": "月华玉兔",
+    "price_tokens": 500,
+    "realm_gate": "化神"
+   },
+   {
+    "grade": "玄",
+    "name": "霜鬃狻猊",
+    "price_tokens": 500,
+    "realm_gate": "化神"
+   },
+   {
+    "grade": "天",
+    "name": "白泽",
+    "price_tokens": 700,
+    "realm_gate": "真仙"
+   },
+   {
+    "grade": "天",
+    "name": "应龙",
+    "price_tokens": 700,
+    "realm_gate": "真仙"
+   },
+   {
+    "grade": "仙",
+    "name": "九色神鹿",
+    "price_tokens": 900,
+    "realm_gate": "太乙金仙"
+   },
+   {
+    "grade": "仙",
+    "name": "星河鲲",
+    "price_tokens": 900,
+    "realm_gate": "太乙金仙"
+   }
+  ],
+  "gate_note": "门槛按 06 变更记录 / w13_cosmetics.json（食铁兽筑基、灵品金丹、玄品化神、天品真仙、仙品太乙金仙）；第 53 批脚本 _B42_PET_THR 首只为 0（炼气，即模拟中无门槛），其余八只与本表一致。差异在模拟中不可观测（首只换到日中位轻 20/普 9/重 6 天，均已过筑基），以 w13 为准",
+  "measured_P3": "第 9 只集齐：轻度 0.0%、普通 88.2%、重度 100.0%（第 53 批报告 §4.2）；神宠花费中位：轻 1,750 / 普 4,950 / 重 4,950 令牌",
+  "_source_b53": "第 53 批脚本行 1705-1706（9 只价格与门槛表）、6774-6782（按价格表顺序攒够就换）；w13_cosmetics.json divine_pets",
+  "v03_confirm": false
+ },
+ "notes": {
+  "sim_only": "本文件数值以第 53 批脚本 P2/P3 的实现为准；模拟按期望值入账（每日 41.5P/张等），不另抽品阶——分品 P 表已由 Claude 第 36 条定稿（第 120 条），期望重算 41.5P/张与模拟逐数一致，游戏落地时逐张抽品级按 grade_bounty 表执行，不用重跑验证",
+  "no_enh_stone_from_quests": "悬赏系统本身不产强化石；第 53 批报告 §4.2 的“悬赏阁给强化石 144/105/75 枚”中位是令牌商店每周限购的购买量，不是任务产出",
+  "measured_P3": "P3 令牌期末结余中位 2,226.2 / 5,136.8 / 5,542.3；令牌总获得中位 4,014.6 / 6,467.0 / 6,488.7；赏金灵石中位 1.97 / 3.63 / 4.31 亿（占历练毛收入 13.83% / 23.76% / 20.07%）；订单完成数中位 1,084 / 1,480 / 1,386（第 53 批报告 §4.2）",
+  "v03_confirm": false
+ }
+}

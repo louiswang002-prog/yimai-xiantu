@@ -1,0 +1,4687 @@
+{
+  "_meta": {
+    "source_docs": [
+      "一脉仙途_总策划方案_v3.6.2.md §5（功法系统，含合成/修炼/加成规则）",
+      "一脉仙途_v3.6.2_最终统一数值配置表.md §1.5（功法）",
+      "一脉仙途_历练功法装备经济循环策划方案.md §3.1–§3.5（92 部全表、合成、修炼、属性、十问）",
+      "源码 yimaixianfu-deploy/YimaiXianTu/source/src/data/gongfa.ts（仅核对技能字段现状，不作策划依据）",
+      "审计报告 一脉仙途_策划检查/任务一_功法.md（22 项问题）"
+    ],
+    "plan_version": "V3.6.2",
+    "generated": "2026-11-26",
+    "counts": {
+      "total": 92,
+      "fully_confirmed": 92,
+      "pending": 0,
+      "by_quality": {
+        "凡": 8,
+        "良": 13,
+        "精": 7,
+        "灵": 9,
+        "玄": 9,
+        "地": 2,
+        "天": 7,
+        "仙": 16,
+        "神": 21
+      },
+      "by_type": {
+        "主修": 34,
+        "辅修": 35,
+        "秘术": 23
+      },
+      "by_min_realm": {
+        "炼气": 19,
+        "筑基": 6,
+        "金丹": 6,
+        "元婴": 7,
+        "化神": 4,
+        "炼虚": 4,
+        "合体": 4,
+        "大乘": 3,
+        "渡劫": 3,
+        "真仙": 3,
+        "玄仙": 3,
+        "金仙": 3,
+        "太乙金仙": 3,
+        "大罗金仙": 3,
+        "神人": 3,
+        "天神": 3,
+        "神王": 3,
+        "神皇": 3,
+        "神帝": 3,
+        "真灵": 3,
+        "道祖": 3
+      },
+      "with_skill_source_measured": 34,
+      "a3_unmapped_bonus": 17,
+      "skill_without_element": 6
+    },
+    "field_status": {
+      "confirmed_for_all_92": [
+        "gongfa_id",
+        "name",
+        "quality",
+        "type",
+        "min_realm",
+        "main_stat",
+        "max_level",
+        "acquisition.method",
+        "acquisition.pages_per_synthesis",
+        "acquisition.drop_rate_per_kill",
+        "acquisition.quality_probability",
+        "band",
+        "exp_table",
+        "per_level_bonus"
+      ],
+      "pending_for_all_92": [],
+      "note": "92 部全部 confirmed（2026-11-29 定稿）；per_level_bonus=null 为标量模型下有意不设；技能规则见 skill_rules_confirmed"
+    },
+    "id_scheme": "gongfa_id GF-001…GF-092，顺序取历练方案 §3.1 全表表内顺序（按品级 凡→良→精→灵→玄→地→天→仙→神，档内按表内顺序）。realm_id 0–20（炼气 0 … 道祖 20）。band 0–6（一段 0 … 七段 6），功法本身不分段位，band 仅供跨系统关联时使用。（2026-11-26 交叉核对补录：此前 92 条缺 band 字段，已按 min_realm 经 BAND_OF_M（大境 0–2→0、3–5→1、6–8→2、9–11→3、12–14→4、15–17→5、18–20→6，总策划 §1.6/数值表）派生补齐。）",
+    "quality_codes": {
+      "凡": "mortal",
+      "良": "fine",
+      "精": "excellent",
+      "灵": "spirit",
+      "玄": "profound",
+      "地": "earth",
+      "天": "heaven",
+      "仙": "immortal",
+      "神": "divine"
+    },
+    "type_codes": {
+      "主修": "main",
+      "辅修": "sub",
+      "秘术": "secret"
+    },
+    "exp_per_hour_by_realm": {
+      "note": "已确认：经验/小时 = 100×2^(m/2)，m 为大境 id；审计逐值核对 21 境全部吻合",
+      "table": {
+        "0": 100,
+        "1": 141,
+        "2": 200,
+        "3": 283,
+        "4": 400,
+        "5": 566,
+        "6": 800,
+        "7": 1131,
+        "8": 1600,
+        "9": 2263,
+        "10": 3200,
+        "11": 4525,
+        "12": 6400,
+        "13": 9051,
+        "14": 12800,
+        "15": 18102,
+        "16": 25600,
+        "17": 36204,
+        "18": 51200,
+        "19": 72408,
+        "20": 102400
+      }
+    },
+    "exp_pool_rules_confirmed": {
+      "shared_pool": "全部已获得功法同时自动修炼，经验共用，未圆满的平分，圆满的不再占",
+      "cross_realm_penalty": "低境界抽到高级功法可以修，速度 × 1÷（1 + 0.5 × 境界差）；准入境只定越境惩罚基准，不禁修",
+      "level_1_ratio": "不设单部等级；“中间等级经验比例”关闭（原因：标量模型无此概念，与 G-3/G-10 一致；2026-11-29 定稿）",
+      "offline": "离线功法经验：离线日有效小时 = min(eff_h, 8) × 0.5（模拟 1327、2942 行）；仅在回流情景验证，正式基线无离线日（2026-11-29 定稿，已确认）",
+      "single_pool": "功法经验为单一全账号池；加成 = 0.5 × min(已得部数/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（模拟 991、1587 行；2026-11-29 定稿，已确认）",
+      "exp_cap": "总经验按已获得功法的分品级升满经验之和截断（每部 total_exp_to_max 见 exp_table；全部 92 部合计 4,262,000）。经验已满的功法不再占份额，新得功法后上限随之提高。第 13 批 G1 验证：主线周期 330/248/174（较无截断 Δ 0/0/+0.5 天），终局余额 −0.3%，中期功法加成下降（第 180 天中位 0.18/0.24/0.42），2026-11-29 定稿采纳"
+    },
+    "bonus_models_pending": {
+      "status": "confirmed",
+      "note": "A1 已定：标量模型为唯一口径（Keven 2026-11-26 拍板），model_1_scalar 照实现；model_2_per_gongfa 仅作历史对照，不得实现",
+      "model_1_scalar": {
+        "source": "总策划 §5、数值表 §1.5；模拟全程只用此口径",
+        "formula": "加成 = 0.5 × min（已集/92，经验/4,262,000）；攻击/防御 ×（1+加成），气血 ×（1+加成×1.5）",
+        "full_collection": "攻击 +50%、防御 +50%、气血 +75%",
+        "caps": "攻击 +50%、防御 +50%、气血 +75%（硬顶）"
+      },
+      "model_2_per_gongfa": {
+        "source": "历练方案 §3.4（全部标建议值）",
+        "per_max_level": "主修 9 级主属性 +2%；辅修 9 级暴击 +0.5%/闪避 +0.4%/命中 +0.3%/修速 +1%（按主属性）；秘术 3 级战斗技能 1 个 + 主属性 +0.8%",
+        "caps_claimed": "攻击 +50%、防御 +50%、气血 +75%、暴击率 +20%、暴击伤害 +50%、闪避 +15%、命中 +10%",
+        "audit_recomputed_full_collection": "攻击 +44.6%、防御 +16.4%、气血 +23.4%、暴击 +5.5%、闪避 +5.6%、命中 +3.9%、修速 +6%（17 部 A3 按同档补算；严格按 §3.4 字面不含 A3 则为攻击 +43.6%/防御 +12.4%/气血 +20.4%）",
+        "internal_contradiction": "§3.4 同段自称通关时攻击 +31%/防御 +28%/气血 +45%，防御与气血已超过本模型全收集理论上限，在本模型下不可能发生；这三个数实际是标量模型在加成≈0.3 时的值"
+      }
+    },
+    "collection_expectation": {
+      "documented_value": "230 次合成 ≈ 575 天（历练方案 §3.2、§3.5）",
+      "audit_verdict": "错误，不得使用",
+      "audit_monte_carlo": "按文档自身抽取规则（九档概率抽档、档内均匀），200 组蒙特卡洛（种子 1）：中位 7,279 次、均值 7,722 次；按 2.5 天/合成，中位约 18,198 天；瓶颈是神品（指定一部 0.05%/次，集齐 21 部神品期望约 7,650 次）。模拟实测通关 427 天≈170 次合成→54 部，与蒙特卡洛 170 次→54.2 部一致",
+      "knock_on_effect": "作废：以道韵口径为准，92 部全收集定位为通关后长线目标（v0.3 §9-9 B-03 关闭）",
+      "status": "confirmed",
+      "superseded_by_sim": "审计蒙特卡洛未计道韵兑换。模拟正式基线含道韵（重复 1 枚、同档 3 换 1、指定兑换）：92 部全齐——轻度通关时 98.8%，普通/重度通关后 60 天内三画像 100%；+180 天缺失功法为 0（V3.8 补充第 8/11 批 POST 臂）。约 18,000 天的结论只适用于无道韵口径，不适用于本版"
+    },
+    "repeat_and_insight_pending": {
+      "repeat_to_exp": "不设（2026-11-29 定稿）：按模拟正式基线，重复功法只转道韵（见 daoyun_rules_confirmed），不转修炼经验；原 C2 建议值「升满总经验 × 10%」作废",
+      "insight_points": "PENDING（B8，建议值）：已大圆满再抽到转悟道点 = 品级档 × 2（凡 2 点 … 神 18 点）；“悟道点只用于图鉴成就”，但 V3.6.2 无图鉴成就系统定义",
+      "wudao_pill": "悟道丹/悟道茶：功法经验 +50%、1 小时，同类不叠加数值只延长时长（recipes.json 已确认）；与月卡功法经验接口（待定第 38 条）叠加方式仍待定"
+    },
+    "do_not_implement": [
+      "不得用 575 天或约 18,000 天集齐期望（见 collection_expectation，以道韵口径为准）",
+      "只实现标量加成模型（A1 已定），不得实现逐部累加模型",
+      "不得用模拟的统一经验表（每部约 46,326）代替分品级升满经验表，也不得反向替代（B3 已定用分品级表）",
+      "不得给修速、命中两个属性编造战斗效果（B6：修速在全策划无定义，命中无妖兽闪避可抵消；暴击伤害硬顶 +50% 无功法来源，见 C5）",
+      "离线功法经验按 exp_pool_rules_confirmed.offline 实现（离线日有效小时 = min(eff_h, 8) × 0.5），不得另造规则",
+      "技能只按 skill_rules_confirmed 实现（主修、同时 1 个、期望倍率 1 + rate×(mult−1)、无元素），不得叠加多个技能",
+      "A3 已关闭：标量模型下主属性不参与加成计算，不需要也不得另造“满级给值”"
+    ],
+    "decisions_2026_11_26": {
+      "item_1_gongfa_bonus": "标量模型为唯一口径（Keven 2026-11-26 拍板，按五项策划决策报告推荐）。exp_table 按分品级表填实；per_level_bonus 填 null 并注明标量模型不设逐部加成。",
+      "still_open": "已关闭（2026-11-29 定稿）：B1、B2、quality_probability、A2 技能归属与计入伤害、C1 元素、A3 主属性给值。仍待定：悟道点（B8）、悟道丹与月卡叠加（B9）"
+    },
+    "daoyun_rules_confirmed": {
+      "repeat_to_daoyun": "重复 1 次得 1 枚道韵（模拟 607、2841 行）",
+      "same_tier_exchange": "同档 3 换 1（模拟 610、2850 行）",
+      "designated_price": "指定兑换价 [2,2,3,3,4,4,5,5,6]（凡/良/精/灵/玄/地/天/仙/神；模拟 608 行）",
+      "status": "已确认（2026-11-29 定稿）"
+    },
+    "skill_rules_confirmed": {
+      "owners": "仅 34 部主修带技能；辅修、秘术无技能（照源码归属，G-5 关闭）",
+      "active": "同一时间只生效 1 个技能：取已获得主修中 rate × (mult − 1) 最大者",
+      "damage": "期望伤害倍率 = 1 + rate × (mult − 1)，乘在功法加成之后的攻击上：攻击 = 基础攻击 × (1 + 功法加成) × 技能倍率（游戏可按 rate 概率触发、触发时 × mult 实现，期望值一致）",
+      "element": "第一版无元素效果；6 部元素为空即无元素（G-6 关闭）",
+      "validation": "V3.8 补充第 14 批 S1：周期 329/248/173（较 B0 Δ −1/0/−0.5 天），直接卖草不变；技能倍率中位第 30 天 1.45–1.52、通关日 1.87；每场击杀已顶格 20 只，故对周期影响很小",
+      "status": "已确认（2026-11-29 定稿）"
+    },
+    "realm_rename_2026_12_01": {
+      "note": "境界改名（Louis 2026-12-01 定；Claude 第 87/224 条命令；第 88 条覆盖正式文件）。按索引一一对应，数值/ID 不变。",
+      "old_to_new": {
+        "太乙": "太乙金仙",
+        "大罗": "大罗金仙",
+        "神将": "天神",
+        "神帝": "神皇",
+        "混沌真灵": "神帝",
+        "混沌神魔": "真灵",
+        "混沌道祖": "道祖"
+      },
+      "changed_indices": {
+        "12": "太乙→太乙金仙",
+        "13": "大罗→大罗金仙",
+        "15": "神将→天神",
+        "17": "神帝→神皇",
+        "18": "混沌真灵→神帝",
+        "19": "混沌神魔→真灵",
+        "20": "混沌道祖→道祖"
+      }
+    }
+  },
+  "items": [
+    {
+      "gongfa_id": "GF-001",
+      "name": "太玄引气诀",
+      "quality": "凡",
+      "quality_code": "mortal",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 1000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "太玄一气",
+        "mult": 1.5,
+        "rate": 0.2,
+        "element": null,
+        "element_name": "无",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed",
+        "element_note": "第一版不做元素效果，元素为空即无元素"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-002",
+      "name": "龟灵吐纳术",
+      "quality": "凡",
+      "quality_code": "mortal",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 1000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-003",
+      "name": "百炼锻体术",
+      "quality": "凡",
+      "quality_code": "mortal",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 1000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-004",
+      "name": "寒息诀",
+      "quality": "凡",
+      "quality_code": "mortal",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 1000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-005",
+      "name": "沐阴引",
+      "quality": "凡",
+      "quality_code": "mortal",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 1000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-006",
+      "name": "青芽吐纳",
+      "quality": "凡",
+      "quality_code": "mortal",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "修速",
+      "main_stat_code": "cultivation_speed",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 1000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-007",
+      "name": "炎息法",
+      "quality": "凡",
+      "quality_code": "mortal",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 1000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-008",
+      "name": "潮汐坐忘",
+      "quality": "凡",
+      "quality_code": "mortal",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "修速",
+      "main_stat_code": "cultivation_speed",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 1000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-009",
+      "name": "青木长生功",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "木灵缠绕",
+        "mult": 1.4,
+        "rate": 0.2,
+        "element": "wood",
+        "element_name": "木",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-010",
+      "name": "离火焚天诀",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "焚天火",
+        "mult": 1.7,
+        "rate": 0.22,
+        "element": "fire",
+        "element_name": "火",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-011",
+      "name": "坤黄厚土诀",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "厚土镇",
+        "mult": 1.5,
+        "rate": 0.2,
+        "element": "earth",
+        "element_name": "土",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-012",
+      "name": "玄水凝真经",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "寒潮",
+        "mult": 1.5,
+        "rate": 0.2,
+        "element": "water",
+        "element_name": "水",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-013",
+      "name": "寒冰引气诀",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "寒霜指",
+        "mult": 1.45,
+        "rate": 0.2,
+        "element": "ice",
+        "element_name": "冰",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-014",
+      "name": "幽泉噬灵功",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "幽泉噬",
+        "mult": 1.55,
+        "rate": 0.21,
+        "element": "dark",
+        "element_name": "暗",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-015",
+      "name": "翠微养荣经",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "回春引",
+        "mult": 1.4,
+        "rate": 0.19,
+        "element": "wood",
+        "element_name": "木",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-016",
+      "name": "烈炎搬运法",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "烈焰掌",
+        "mult": 1.5,
+        "rate": 0.2,
+        "element": "fire",
+        "element_name": "火",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-017",
+      "name": "沧海纳流诀",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "沧浪叠",
+        "mult": 1.45,
+        "rate": 0.2,
+        "element": "water",
+        "element_name": "水",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-018",
+      "name": "淬体养息诀",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-019",
+      "name": "御风步",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 0,
+        "name": "炼气"
+      },
+      "band": 0,
+      "main_stat": "闪避",
+      "main_stat_code": "dodge",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-020",
+      "name": "敛息诀",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 1,
+        "name": "筑基"
+      },
+      "band": 0,
+      "main_stat": "闪避",
+      "main_stat_code": "dodge",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-021",
+      "name": "聚灵阵法初解",
+      "quality": "良",
+      "quality_code": "fine",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 1,
+        "name": "筑基"
+      },
+      "band": 0,
+      "main_stat": "修速",
+      "main_stat_code": "cultivation_speed",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 2000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-022",
+      "name": "庚金剑典",
+      "quality": "精",
+      "quality_code": "excellent",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 1,
+        "name": "筑基"
+      },
+      "band": 0,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 4000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "庚金剑气",
+        "mult": 1.9,
+        "rate": 0.25,
+        "element": "metal",
+        "element_name": "金",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-023",
+      "name": "厚土不动明王功",
+      "quality": "精",
+      "quality_code": "excellent",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 1,
+        "name": "筑基"
+      },
+      "band": 0,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 4000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "山岳压顶",
+        "mult": 1.6,
+        "rate": 0.22,
+        "element": "earth",
+        "element_name": "土",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-024",
+      "name": "明心见性篇",
+      "quality": "精",
+      "quality_code": "excellent",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 1,
+        "name": "筑基"
+      },
+      "band": 0,
+      "main_stat": "命中",
+      "main_stat_code": "hit",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 4000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-025",
+      "name": "不动如山章",
+      "quality": "精",
+      "quality_code": "excellent",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 1,
+        "name": "筑基"
+      },
+      "band": 0,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 4000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-026",
+      "name": "铁骨铮铮功",
+      "quality": "精",
+      "quality_code": "excellent",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 2,
+        "name": "金丹"
+      },
+      "band": 0,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 4000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-027",
+      "name": "灵犀一指",
+      "quality": "精",
+      "quality_code": "excellent",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 2,
+        "name": "金丹"
+      },
+      "band": 0,
+      "main_stat": "暴击",
+      "main_stat_code": "crit_rate",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 4000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-028",
+      "name": "天眼通",
+      "quality": "精",
+      "quality_code": "excellent",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 2,
+        "name": "金丹"
+      },
+      "band": 0,
+      "main_stat": "命中",
+      "main_stat_code": "hit",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 4000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-029",
+      "name": "紫霄神雷诀",
+      "quality": "灵",
+      "quality_code": "spirit",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 2,
+        "name": "金丹"
+      },
+      "band": 0,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 8000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "紫霄神雷",
+        "mult": 2.2,
+        "rate": 0.25,
+        "element": "thunder",
+        "element_name": "雷",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-030",
+      "name": "罡风渡虚法",
+      "quality": "灵",
+      "quality_code": "spirit",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 2,
+        "name": "金丹"
+      },
+      "band": 0,
+      "main_stat": "闪避",
+      "main_stat_code": "dodge",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 8000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "风刃千重",
+        "mult": 1.9,
+        "rate": 0.28,
+        "element": "wind",
+        "element_name": "风",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-031",
+      "name": "玄冰道典",
+      "quality": "灵",
+      "quality_code": "spirit",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 3,
+        "name": "元婴"
+      },
+      "band": 1,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 8000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "冰封千里",
+        "mult": 2.3,
+        "rate": 0.24,
+        "element": "ice",
+        "element_name": "冰",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-032",
+      "name": "点石成金术",
+      "quality": "灵",
+      "quality_code": "spirit",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 3,
+        "name": "元婴"
+      },
+      "band": 1,
+      "main_stat": "修速",
+      "main_stat_code": "cultivation_speed",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 8000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-033",
+      "name": "龟息养寿功",
+      "quality": "灵",
+      "quality_code": "spirit",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 3,
+        "name": "元婴"
+      },
+      "band": 1,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 8000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-034",
+      "name": "向死而生诀",
+      "quality": "灵",
+      "quality_code": "spirit",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 2,
+        "name": "金丹"
+      },
+      "band": 0,
+      "main_stat": "暴击",
+      "main_stat_code": "crit_rate",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 8000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-035",
+      "name": "金刚不坏身",
+      "quality": "灵",
+      "quality_code": "spirit",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 3,
+        "name": "元婴"
+      },
+      "band": 1,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 8000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-036",
+      "name": "剑心通明",
+      "quality": "灵",
+      "quality_code": "spirit",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 3,
+        "name": "元婴"
+      },
+      "band": 1,
+      "main_stat": "暴击",
+      "main_stat_code": "crit_rate",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 8000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-037",
+      "name": "天罡反震诀",
+      "quality": "灵",
+      "quality_code": "spirit",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 3,
+        "name": "元婴"
+      },
+      "band": 1,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 8000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-038",
+      "name": "大光明普照经",
+      "quality": "玄",
+      "quality_code": "profound",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 4,
+        "name": "化神"
+      },
+      "band": 1,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 16000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "大光明拳",
+        "mult": 2.3,
+        "rate": 0.25,
+        "element": "light",
+        "element_name": "光",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-039",
+      "name": "幽冥噬魂录",
+      "quality": "玄",
+      "quality_code": "profound",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 4,
+        "name": "化神"
+      },
+      "band": 1,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 16000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "噬魂",
+        "mult": 2.2,
+        "rate": 0.26,
+        "element": "dark",
+        "element_name": "暗",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-040",
+      "name": "太虚炼神篇",
+      "quality": "玄",
+      "quality_code": "profound",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 5,
+        "name": "炼虚"
+      },
+      "band": 1,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 16000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "炼神返虚",
+        "mult": 2.4,
+        "rate": 0.24,
+        "element": null,
+        "element_name": "无",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed",
+        "element_note": "第一版不做元素效果，元素为空即无元素"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-041",
+      "name": "元神灵动篇",
+      "quality": "玄",
+      "quality_code": "profound",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 4,
+        "name": "化神"
+      },
+      "band": 1,
+      "main_stat": "闪避",
+      "main_stat_code": "dodge",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 16000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-042",
+      "name": "周天星辰图",
+      "quality": "玄",
+      "quality_code": "profound",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 5,
+        "name": "炼虚"
+      },
+      "band": 1,
+      "main_stat": "命中",
+      "main_stat_code": "hit",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 16000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-043",
+      "name": "万剑归宗图",
+      "quality": "玄",
+      "quality_code": "profound",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 5,
+        "name": "炼虚"
+      },
+      "band": 1,
+      "main_stat": "暴击",
+      "main_stat_code": "crit_rate",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 16000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-044",
+      "name": "霜甲凝身诀",
+      "quality": "玄",
+      "quality_code": "profound",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 3,
+        "name": "元婴"
+      },
+      "band": 1,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 16000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-045",
+      "name": "婴火炼神术",
+      "quality": "玄",
+      "quality_code": "profound",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 4,
+        "name": "化神"
+      },
+      "band": 1,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 16000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-046",
+      "name": "一气化三清",
+      "quality": "玄",
+      "quality_code": "profound",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 5,
+        "name": "炼虚"
+      },
+      "band": 1,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 16000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-047",
+      "name": "玄牝合真经",
+      "quality": "地",
+      "quality_code": "earth",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 6,
+        "name": "合体"
+      },
+      "band": 2,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 24000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "玄牝守一",
+        "mult": 2.6,
+        "rate": 0.25,
+        "element": null,
+        "element_name": "无",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed",
+        "element_note": "第一版不做元素效果，元素为空即无元素"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-048",
+      "name": "流云遁空篇",
+      "quality": "地",
+      "quality_code": "earth",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 8,
+        "name": "渡劫"
+      },
+      "band": 2,
+      "main_stat": "闪避",
+      "main_stat_code": "dodge",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 24000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-049",
+      "name": "混沌一气功",
+      "quality": "天",
+      "quality_code": "heaven",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 6,
+        "name": "合体"
+      },
+      "band": 2,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 32000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "混沌一击",
+        "mult": 2.8,
+        "rate": 0.25,
+        "element": "chaos",
+        "element_name": "混沌",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-050",
+      "name": "无量寿光经",
+      "quality": "天",
+      "quality_code": "heaven",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 7,
+        "name": "大乘"
+      },
+      "band": 2,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 32000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "无量寿光",
+        "mult": 2.9,
+        "rate": 0.25,
+        "element": "light",
+        "element_name": "光",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-051",
+      "name": "九霄渡劫经",
+      "quality": "天",
+      "quality_code": "heaven",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 8,
+        "name": "渡劫"
+      },
+      "band": 2,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 32000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "九霄雷劫",
+        "mult": 3.0,
+        "rate": 0.26,
+        "element": "thunder",
+        "element_name": "雷",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-052",
+      "name": "形神合一诀",
+      "quality": "天",
+      "quality_code": "heaven",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 6,
+        "name": "合体"
+      },
+      "band": 2,
+      "main_stat": "暴击",
+      "main_stat_code": "crit_rate",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 32000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-053",
+      "name": "菩提明镜功",
+      "quality": "天",
+      "quality_code": "heaven",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 7,
+        "name": "大乘"
+      },
+      "band": 2,
+      "main_stat": "命中",
+      "main_stat_code": "hit",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 32000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-054",
+      "name": "斡旋造化",
+      "quality": "天",
+      "quality_code": "heaven",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 6,
+        "name": "合体"
+      },
+      "band": 2,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 32000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-055",
+      "name": "九霄劫印",
+      "quality": "天",
+      "quality_code": "heaven",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 8,
+        "name": "渡劫"
+      },
+      "band": 2,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 32000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-056",
+      "name": "御虚仙典",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 9,
+        "name": "真仙"
+      },
+      "band": 3,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "御虚仙光",
+        "mult": 3.0,
+        "rate": 0.26,
+        "element": "wind",
+        "element_name": "风",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-057",
+      "name": "玄仙御气经",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 10,
+        "name": "玄仙"
+      },
+      "band": 3,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "玄仙一气",
+        "mult": 3.1,
+        "rate": 0.26,
+        "element": null,
+        "element_name": "无",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed",
+        "element_note": "第一版不做元素效果，元素为空即无元素"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-058",
+      "name": "金阙玉章",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 11,
+        "name": "金仙"
+      },
+      "band": 3,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "金阙剑气",
+        "mult": 3.2,
+        "rate": 0.26,
+        "element": "metal",
+        "element_name": "金",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-059",
+      "name": "太乙救苦经",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 12,
+        "name": "太乙金仙"
+      },
+      "band": 4,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "太乙金光",
+        "mult": 3.3,
+        "rate": 0.25,
+        "element": "light",
+        "element_name": "光",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-060",
+      "name": "大罗天章",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 13,
+        "name": "大罗金仙"
+      },
+      "band": 4,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "大罗天章",
+        "mult": 3.4,
+        "rate": 0.26,
+        "element": "light",
+        "element_name": "光",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-061",
+      "name": "仙光护体诀",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 9,
+        "name": "真仙"
+      },
+      "band": 3,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-062",
+      "name": "仙灵淬体术",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 10,
+        "name": "玄仙"
+      },
+      "band": 3,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-063",
+      "name": "仙音洗髓",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 11,
+        "name": "金仙"
+      },
+      "band": 3,
+      "main_stat": "修速",
+      "main_stat_code": "cultivation_speed",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-064",
+      "name": "金玉满堂",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 12,
+        "name": "太乙金仙"
+      },
+      "band": 4,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-065",
+      "name": "罗天星辰诀",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 13,
+        "name": "大罗金仙"
+      },
+      "band": 4,
+      "main_stat": "命中",
+      "main_stat_code": "hit",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-066",
+      "name": "云气化形",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 9,
+        "name": "真仙"
+      },
+      "band": 3,
+      "main_stat": "闪避",
+      "main_stat_code": "dodge",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-067",
+      "name": "星罗棋布",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 10,
+        "name": "玄仙"
+      },
+      "band": 3,
+      "main_stat": "命中",
+      "main_stat_code": "hit",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-068",
+      "name": "仙机通玄",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 11,
+        "name": "金仙"
+      },
+      "band": 3,
+      "main_stat": "暴击",
+      "main_stat_code": "crit_rate",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-069",
+      "name": "太乙金华",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 12,
+        "name": "太乙金仙"
+      },
+      "band": 4,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-070",
+      "name": "逆天改命经",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 7,
+        "name": "大乘"
+      },
+      "band": 2,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-071",
+      "name": "玉京朝真",
+      "quality": "仙",
+      "quality_code": "immortal",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 13,
+        "name": "大罗金仙"
+      },
+      "band": 4,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 64000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-072",
+      "name": "神霄九变",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 14,
+        "name": "神人"
+      },
+      "band": 4,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "神霄神雷",
+        "mult": 3.4,
+        "rate": 0.26,
+        "element": "thunder",
+        "element_name": "雷",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-073",
+      "name": "天关神兵诀",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 15,
+        "name": "天神"
+      },
+      "band": 5,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "天关神兵",
+        "mult": 3.5,
+        "rate": 0.27,
+        "element": "metal",
+        "element_name": "金",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-074",
+      "name": "神王御极经",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 16,
+        "name": "神王"
+      },
+      "band": 5,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "神王御极",
+        "mult": 3.6,
+        "rate": 0.27,
+        "element": null,
+        "element_name": "无",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed",
+        "element_note": "第一版不做元素效果，元素为空即无元素"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-075",
+      "name": "神帝临尘章",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 17,
+        "name": "神皇"
+      },
+      "band": 5,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "神帝临尘",
+        "mult": 3.7,
+        "rate": 0.28,
+        "element": null,
+        "element_name": "无",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed",
+        "element_note": "第一版不做元素效果，元素为空即无元素"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-076",
+      "name": "混元无极经",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 18,
+        "name": "神帝"
+      },
+      "band": 6,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "混元一炁",
+        "mult": 3.8,
+        "rate": 0.28,
+        "element": "chaos",
+        "element_name": "混沌",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-077",
+      "name": "神魔开天经",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 19,
+        "name": "真灵"
+      },
+      "band": 6,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "开天一击",
+        "mult": 3.9,
+        "rate": 0.28,
+        "element": "chaos",
+        "element_name": "混沌",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-078",
+      "name": "道祖本源经",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "主修",
+      "type_code": "main",
+      "min_realm": {
+        "id": 20,
+        "name": "道祖"
+      },
+      "band": 6,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": {
+        "skill_name": "本源一炁",
+        "mult": 4.0,
+        "rate": 0.29,
+        "element": "chaos",
+        "element_name": "混沌",
+        "source": "源码实测数值（gongfa.ts），2026-11-29 定稿：计入伤害，规则见 _meta.skill_rules_confirmed"
+      },
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-079",
+      "name": "神雷锻骨",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 14,
+        "name": "神人"
+      },
+      "band": 4,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-080",
+      "name": "神将兵符",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 15,
+        "name": "天神"
+      },
+      "band": 5,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-081",
+      "name": "神炼不灭身",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 16,
+        "name": "神王"
+      },
+      "band": 5,
+      "main_stat": "防御",
+      "main_stat_code": "defense",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-082",
+      "name": "无相神形",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 17,
+        "name": "神皇"
+      },
+      "band": 5,
+      "main_stat": "闪避",
+      "main_stat_code": "dodge",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-083",
+      "name": "真灵不昧诀",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 18,
+        "name": "神帝"
+      },
+      "band": 6,
+      "main_stat": "命中",
+      "main_stat_code": "hit",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-084",
+      "name": "混沌体术",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 19,
+        "name": "真灵"
+      },
+      "band": 6,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-085",
+      "name": "道源灌注",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "辅修",
+      "type_code": "sub",
+      "min_realm": {
+        "id": 20,
+        "name": "道祖"
+      },
+      "band": 6,
+      "main_stat": "修速",
+      "main_stat_code": "cultivation_speed",
+      "max_level": 9,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-086",
+      "name": "藐姑射神章",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 14,
+        "name": "神人"
+      },
+      "band": 4,
+      "main_stat": "闪避",
+      "main_stat_code": "dodge",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-087",
+      "name": "神诏加身",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 15,
+        "name": "天神"
+      },
+      "band": 5,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-088",
+      "name": "法则铭心",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 16,
+        "name": "神王"
+      },
+      "band": 5,
+      "main_stat": "命中",
+      "main_stat_code": "hit",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-089",
+      "name": "神机衍数",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 17,
+        "name": "神皇"
+      },
+      "band": 5,
+      "main_stat": "暴击",
+      "main_stat_code": "crit_rate",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-090",
+      "name": "灵照无方",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 18,
+        "name": "神帝"
+      },
+      "band": 6,
+      "main_stat": "暴击",
+      "main_stat_code": "crit_rate",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-091",
+      "name": "望道息心",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 19,
+        "name": "真灵"
+      },
+      "band": 6,
+      "main_stat": "气血",
+      "main_stat_code": "hp",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    },
+    {
+      "gongfa_id": "GF-092",
+      "name": "道音玄章",
+      "quality": "神",
+      "quality_code": "divine",
+      "type": "秘术",
+      "type_code": "secret",
+      "min_realm": {
+        "id": 20,
+        "name": "道祖"
+      },
+      "band": 6,
+      "main_stat": "攻击",
+      "main_stat_code": "attack",
+      "max_level": 3,
+      "max_level_condition": "修炼经验达到该品级升满总经验（见 exp_table）",
+      "acquisition": {
+        "method": "残页合成",
+        "pages_per_synthesis": 10,
+        "drop_rate_per_kill": 0.025,
+        "quality_probability": [
+          0.3,
+          0.25,
+          0.15,
+          0.12,
+          0.08,
+          0.02,
+          0.04,
+          0.03,
+          0.01
+        ],
+        "note": "残页历练掉落 2.5%/杀、约 4 张/天，每 10 残页合成 1 次（模拟 2828 行），不保证是新的；九档合成概率 [0.30, 0.25, 0.15, 0.12, 0.08, 0.02, 0.04, 0.03, 0.01]（凡/良/精/灵/玄/地/天/仙/神；模拟 327 行），2026-11-29 定稿，已确认"
+      },
+      "exp_table": {
+        "total_exp_to_max": 128000,
+        "unit": "经验",
+        "source": "历练方案 §3.3 分品级升满总经验表（2026-11-26 已定，标量模型）",
+        "note": "分品级表求和 4,262,000，与加成公式分母一致（B2 已关闭，2026-11-29 定稿）；标量加成只用总经验，不设单部等级"
+      },
+      "per_level_bonus": null,
+      "skill": null,
+      "status": "confirmed",
+      "pending_fields": [],
+      "pending_reason": null,
+      "per_level_bonus_note": "标量模型（2026-11-26 已定，唯一口径）：不设逐部加成。功法加成由全局公式计算：加成 = 0.5 × min(已集/92, 总经验/4,262,000)；攻击/防御 ×(1+加成)，气血 ×(1+加成×1.5)；满值攻+50%/防+50%/气血+75%（总策划 §5）。逐部累加模型已作废（历练方案 §3.4）。"
+    }
+  ]
+}

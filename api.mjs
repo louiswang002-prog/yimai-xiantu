@@ -27,7 +27,7 @@ import { ensureNewbieMail, claimMail } from './mail-service.mjs';
 import { buyRealmPill, realmPillShop } from './realm-pill.mjs';
 import { ensurePet, setPet, PET_IDS } from './pets.mjs';
 import { codexSync } from './codex.mjs';
-import { ensureQuests, questView, claimQuest, refreshQuest, buyQuestShop } from './quest-service.mjs';
+import { ensureQuests, questView, claimQuest, refreshQuest, buyQuestShop, setQuestTitle } from './quest-service.mjs';
 import { qbump } from './quest-stat.mjs';
 import { adventureScript } from './lilian-script.mjs';
 import { learnRecipe, decomposeRecipe } from './recipe-scroll.mjs';
@@ -600,8 +600,8 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         return response({ok:true});
       }
       if (path !== 'action' || method !== 'POST') throw fail('未知接口', 404);
-      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips, mailId, realmPillId, questId, petId} =
-        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips','mailId','realmPillId','questId','petId']);
+      const {id: requestId, revision, action, index, kind, tier, equipmentId, slot, recipeId, year, years, pillId, pillCount, herb, quality, quantity, offerId, mapId, zoneId, discipleId, enabled, reminderId, herbId, trips, mailId, realmPillId, questId, petId, title} =
+        await readJson(request,['id','revision','action','index','kind','tier','equipmentId','slot','recipeId','year','years','pillId','pillCount','herb','quality','quantity','offerId','mapId','zoneId','discipleId','enabled','reminderId','herbId','trips','mailId','realmPillId','questId','petId','title']);
       if (typeof requestId !== 'string' || !/^[\w-]{1,64}$/.test(requestId) || (!Number.isSafeInteger(revision) || revision < 0)) throw fail('无效请求');
       const signature = JSON.stringify([revision, action, index, kind, tier, equipmentId, slot, recipeId, year, pillId, pillCount, herb, quality, quantity, offerId, mapId, discipleId,
         ...(years === undefined ? [] : [years]), ...(zoneId === undefined ? [] : ['zone', zoneId]), ...(herbId === undefined ? [] : ['herb', herbId]),
@@ -648,7 +648,8 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         case 'setSkillQi': message = shown(() => setSkillQi(state, kind, enabled)); break;
         case 'setPet': if (petId !== null && typeof petId !== 'string') throw fail('没有这只神宠'); message = shown(() => setPet(state, petId)); break;
         case 'refreshQuest': if (typeof questId !== 'string') throw fail('没有这张悬赏'); message = shown(() => refreshQuest(state, catalog, questId, now)); break;
-        case 'questShop': if (typeof offerId !== 'string') throw fail('没有这件货'); message = shown(() => buyQuestShop(state, catalog, offerId, manualRules?.pageId)); break;
+        case 'questShop': if (typeof offerId !== 'string') throw fail('没有这件货'); message = shown(() => buyQuestShop(state, catalog, offerId, manualRules?.pageId, now)); break;
+        case 'questTitle': message = shown(() => setQuestTitle(state, typeof title === 'string' ? title : null)); break;
         case 'claimMail':
           if (typeof mailId !== 'string') throw fail('没有这封邮件');
           message = shown(() => claimMail(state, catalog, mailId));

@@ -215,7 +215,7 @@ export function trickleAdventure(state, catalog, at, pageId) {
   if (kills <= from) return;
   const drops = grantLoot(state, catalog, run, kills, pageId, {from, pity:false});
   if (drops.stones) creditIncome(state, drops.stones, Math.min(at, run.endsAt));
-  qcountKills(state, run, smallOf(run, from), smallOf(run, kills));   // 悬赏阁：斩妖计数（FINAL9 按画面只数）
+  qcountKills(state, run, smallOf(run, from), smallOf(run, kills)); qbump(state, 'units', kills - from);   // 悬赏阁：斩妖计数（FINAL9 按画面只数）
   const per = run.stonesPerKill + (run.junkPerKill ?? 0);   // 杂物直接卖给系统入灵石（FINAL5）
   const paid = Math.round(kills * per) - Math.round(from * per);
   if (paid > 0) creditIncome(state, paid, Math.min(at, run.endsAt));
@@ -233,7 +233,7 @@ function close(state, catalog, at, exit, pageId) {
   const fresh = grantLoot(state, catalog, run, kills, pageId, {from});
   if (fresh.stones) creditIncome(state, fresh.stones, at);
   const drops = mergeDrops(run.dropsSoFar ?? {}, fresh);
-  qcountKills(state, run, smallOf(run, from), smallOf(run, kills));
+  qcountKills(state, run, smallOf(run, from), smallOf(run, kills)); qbump(state, 'units', kills - from);
   // 首通（w04 first_clear）：每张旧模型图（段:层）第一次完整打完一场，灵石 10 × 入场费 + 种子 ×3
   let firstClear = null;
   if (run.mode && kills > 0 && kills >= run.kills && run.outcome !== 'defeat' && !(exit && at < run.endsAt)) {

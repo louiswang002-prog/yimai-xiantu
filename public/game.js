@@ -2190,9 +2190,9 @@ const questIcon = (q, x, y, s) => { const [t, v] = String(q.icon ?? '').split(':
   if (t === 'mon') { const i = new Image(); i.src = `lilian/mon/${v}_idle.webp`; i.onerror = () => { i.src = 'lilian/img/wolf_idle.webp'; }; Object.assign(i.style, {position: 'absolute', left: x + 'px', top: y + 'px', width: s + 'px', height: s + 'px', objectFit: 'contain'}); return i; }
   const k = t === 'zone' ? 'zone_' + v : t === 'herb' ? herbKeyOf(v) : t === 'pill' ? iconOfPill(v) : v;
   return img(ART[k] ? k : 'icon_book', x, y, s, s, {objectFit: t === 'zone' ? 'cover' : 'contain', borderRadius: t === 'zone' ? '12px' : '0'}); };
-const QGO = {kill: 'adventure', boss: 'adventure', killAny: 'adventure', clear: 'adventure', herb: 'field', harvest: 'field', care: 'field', pill: 'alchemy', craft: 'alchemy', furnace: 'alchemy',
+const QGO = {chain: 'field', kill: 'adventure', boss: 'adventure', killAny: 'adventure', clear: 'adventure', herb: 'field', harvest: 'field', care: 'field', pill: 'alchemy', craft: 'alchemy', furnace: 'alchemy',
   sell: 'market', dispatch: 'gate', enhance: 'profile', breakthrough: 'cultivate'};
-const rewardText = rw => [rw.stones && `灵石 ${fmtNum(rw.stones)}`, rw.tokens && `令牌 ${rw.tokens}`, rw.seeds && `种子 ×${rw.seeds}`, rw.enhance && `强化石 ×${rw.enhance}`, rw.pages && `残页 ×${rw.pages}`].filter(Boolean).join(' · ');
+const rewardText = rw => [rw.stones && `灵石 ${fmtNum(rw.stones)}`, rw.tokens && `令牌 ${rw.tokens}`, rw.seeds && `种子 ×${rw.seeds}`, rw.enhance && `强化石 ×${rw.enhance}`, rw.pages && `残页 ×${rw.pages}`, rw.wash && `洗练石 ×${rw.wash}`, rw.recipe && '丹方 1 张'].filter(Boolean).join(' · ');
 const QUEST = {tab: 0, seenUrgent: new Set(JSON.parse(localStorage.getItem('yimai-urgent') ?? '[]')), add: {}};
 function questReceive() {
   QUEST.add = {};
@@ -2372,7 +2372,7 @@ async function openQuests() {
     B.append(text(`悬赏令牌 ${V.tokens}　·　连续全勤 ${V.streak} 天${V.streakPct ? `（每日赏金 +${V.streakPct}%）` : ''}`, 0, -40, 960, 30, {color: '#ffe7a8'}));
     const tabs = ['每日悬赏', '宗门委托', '急报', '令牌商店'];
     tabs.forEach((n, i) => { const on = i === QUEST.tab, c = tap(i * 242, 6, 230, 66, () => { QUEST.tab = i; render(); });
-      const dot = i === 0 ? V.daily.some(q => q.done && !q.claimed) : i === 1 ? V.weekly.some(q => q.done && !q.claimed) : i === 2 ? V.urgent.some(q => !q.claimed && !q.expired) : false;
+      const dot = i === 0 ? [...V.daily, ...(V.trial ?? []), ...(V.chain ?? [])].some(q => q.done && !q.claimed) : i === 1 ? V.weekly.some(q => q.done && !q.claimed) : i === 2 ? V.urgent.some(q => !q.claimed && !q.expired) : false;
       c.append(div(0, 0, 230, 66, {borderRadius: '33px', background: on ? 'linear-gradient(#f3d58a,#b8873a)' : 'rgba(10,30,40,.6)', border: '2px solid #c9a55a'}), text(n, 0, 15, 230, 32, {color: on ? '#3a2208' : '#e6efe2'}));
       if (dot) c.append(img('notify_dot', 196, -8, 40, 40)); B.append(c); });
     const list = el('div', 'scroll', {left: '0px', top: '96px', width: '960px', height: '1330px'}); B.append(list);
@@ -2380,11 +2380,11 @@ async function openQuests() {
       const H = 960 * (ART.ui_quest_card ? ASP.ui_quest_card : .18), box = div(0, y, 960, H + 70);
       if (ART.ui_quest_card) box.append(img('ui_quest_card', 0, 0, 960, H));
       // 品级边框：九宫格拉伸到整张告示卡（四角花饰不变形）
-      const fr = 'ui_quest_frame_' + (q.cat === 'w' ? 4 : q.cat === 'u' ? 3 : q.g + 1);
+      const fr = 'ui_quest_frame_' + (q.cat === 'w' ? 4 : q.cat === 'u' || q.cat === 'c' ? 3 : q.g + 1);
       if (ART[fr]) box.append(div(-6, -6, 972, H + 12, {boxSizing: 'border-box', borderStyle: 'solid', borderWidth: '38px 80px', borderImage: `url(${ART[fr].src}) 38 80 / 38px 80px stretch`, pointerEvents: 'none'}));
       box.append(questIcon(q, 64, 38, 100));
-      const gname = q.cat === 'w' ? '宗门' : q.cat === 'u' ? '急报' : (S.questView.gradeNames?.[q.g] ?? '') + '品';
-      box.append(text(`〔${gname}〕${q.title}`, 200, 22, 560, 38, {textAlign: 'left', color: q.cat === 'u' ? '#ff9a7a' : q.cat === 'w' ? QCOL[3] : QCOL[q.g], fontWeight: 700}),
+      const gname = q.cat === 'w' ? '宗门' : q.cat === 'u' ? '急报' : q.cat === 't' ? '试炼' : q.cat === 'c' ? '奇遇' : (S.questView.gradeNames?.[q.g] ?? '') + '品';
+      box.append(text(`〔${gname}〕${q.title}`, 200, 22, 560, 38, {textAlign: 'left', color: q.cat === 'u' || q.cat === 'c' ? '#ff9a7a' : q.cat === 'w' || q.cat === 't' ? QCOL[3] : QCOL[q.g], fontWeight: 700}),
         text(q.desc, 200, 70, 560, 28, {textAlign: 'left', color: '#e6efe2', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}));
       const have = Math.min(q.need, q.have + (QUEST.add[q.id] ?? 0));
       box.append(div(200, 116, 420, 16, {borderRadius: '8px', background: 'rgba(0,0,0,.5)', border: '1px solid rgba(201,165,90,.5)'}),
@@ -2401,17 +2401,22 @@ async function openQuests() {
       list.append(box); return H + 110; };
     let y = 0;
     if (QUEST.tab === 0) {
-      for (const q of V.daily) y += card(q, y);
-      list.append(text(V.chest ? '今日全勤宝箱已领取 ✓' : `5 张全部交令可得全勤宝箱：${rewardText(V.chestReward)}，并累计连击（每天 +5%，最多 +30%）`, 20, y + 10, 920, 28, {textAlign: 'left', color: '#c4d4dc', whiteSpace: 'normal', lineHeight: '40px'})); y += 120;
+      for (const q of [...(V.chain ?? []), ...(V.trial ?? []), ...V.daily]) y += card(q, y);
+      list.append(text(V.chest ? '今日全勤宝箱已领取 ✓' : `5 张全部交令可得全勤宝箱：${rewardText(V.chestReward)}，并累计连续全勤（每天 +5%，最多 +30%，所有悬赏灵石都加）`, 20, y + 10, 920, 28, {textAlign: 'left', color: '#c4d4dc', whiteSpace: 'normal', lineHeight: '40px'})); y += 120;
     } else if (QUEST.tab === 1) { for (const q of V.weekly) y += card(q, y); list.append(text('宗门委托每周一 0 点刷新，目标大、赏金丰厚', 0, y + 10, 960, 28, {color: '#c4d4dc'})); y += 80; }
     else if (QUEST.tab === 2) {
       for (const q of V.urgent) y += card(q, y);
       list.append(text(V.urgentNext ? `下一道急报约在 ${new Date(V.urgentNext).toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'})} 发布（全服同时）` : '今天的急报都已发完，明天再来', 0, y + 20, 960, 30, {color: '#c4d4dc'})); y += 100;
     } else {
-      V.shop.forEach((o, i) => { const yy = i * 150; list.append(div(0, yy, 960, 130, {borderRadius: '14px', background: 'rgba(20,60,70,.45)', border: '1px solid rgba(201,165,90,.5)'}));
-        list.append(text(o.name, 40, yy + 20, 560, 38, {textAlign: 'left'}, 't gold'), text(`${o.tokens} 令牌 · 本周 ${o.bought}/${o.weeklyLimit}`, 40, yy + 74, 560, 28, {textAlign: 'left', color: '#a9c0d6'}),
-          smallBtn('兑 换', 700, yy + 28, 220, () => run(async () => toast(await act('questShop', {offerId: o.id}))), o.bought >= o.weeklyLimit || V.tokens < o.tokens)); });
-      y = V.shop.length * 150 + 20; list.append(text('令牌商店每周一刷新限购', 0, y, 960, 28, {color: '#c4d4dc'})); y += 60;
+      if (V.title) { list.append(text(`佩戴中：「${V.title}」`, 40, 0, 600, 34, {textAlign: 'left', color: '#ffe7a8'}), smallBtn('取 下', 700, -10, 220, () => run(async () => toast(await act('questTitle', {title: null}))))); }
+      const top = V.title ? 70 : 0;
+      V.shop.forEach((o, i) => { const yy = top + i * 150, own = o.title && V.titles?.includes(o.title);
+        const lim = o.title ? (own ? '已拥有' : '限购一次 · 纯显示') : o.everyDays ? `每 ${o.everyDays / 7} 周限购 1 次${o.soldOut ? ' · 已买' : ''}` : o.weeklyLimit < 99 ? `本周 ${o.bought}/${o.weeklyLimit}` : '不限购';
+        list.append(div(0, yy, 960, 130, {borderRadius: '14px', background: 'rgba(20,60,70,.45)', border: '1px solid rgba(201,165,90,.5)'}));
+        list.append(text(o.name, 40, yy + 20, 560, 38, {textAlign: 'left'}, 't gold'), text(`${o.tokens} 令牌 · ${lim}`, 40, yy + 74, 560, 28, {textAlign: 'left', color: '#a9c0d6'}));
+        if (own) list.append(smallBtn(V.title === o.title ? '佩戴中' : '佩 戴', 700, yy + 28, 220, () => run(async () => toast(await act('questTitle', {title: o.title}))), V.title === o.title));
+        else list.append(smallBtn('兑 换', 700, yy + 28, 220, () => run(async () => toast(await act('questShop', {offerId: o.id}))), o.soldOut || V.tokens < o.tokens)); });
+      y = top + V.shop.length * 150 + 20; list.append(text('强化石每周一刷新限购；神宠兑换稍后开放', 0, y, 960, 28, {color: '#c4d4dc'})); y += 60;
     }
     list.append(div(0, 0, 10, y));
   };

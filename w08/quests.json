@@ -1,28 +1,149 @@
 {
   "_meta": {
-    "name": "悬赏阁（任务系统）配置",
-    "status": "开发暂定（Claude 2026-12-01，按 Louis：先做上线，数值等 Muse 回报 `给Muse的任务-悬赏阁奖励.md` 后整段替换）。奖励按设计稿建议值 ×0.6 偏保守。",
-    "design": "任务系统设计-悬赏阁.md"
+    "name": "悬赏阁（任务系统）引擎配置",
+    "source": "由 muse-official/w08_quests.json（md5 7155aafc，FINAL10/FINAL11）逐数转写；游戏落地口径见 交接记录 12-03",
+    "official": "muse-official/w08_quests.json"
   },
+  "pKill": [
+    20,
+    80,
+    300,
+    1200,
+    5000,
+    20000,
+    80000
+  ],
+  "scaleByBand": [
+    0.8928,
+    0.5586,
+    0.2678,
+    0.1788,
+    0.1629,
+    0.1504,
+    0.1663
+  ],
   "dailyCount": 5,
-  "weeklyCount": 3,
-  "gradeWeights": [0.5, 0.3, 0.15, 0.05],
-  "gradeNames": ["凡", "灵", "玄", "天"],
-  "rewardStonesP": [12, 24, 48, 90],
-  "_rewardStonesP": "赏金 = 系数 × P，P = 本段每杀灵石（w04 killStones）",
-  "rewardTokens": [1, 2, 4, 8],
-  "runsByGrade": [1, 1.5, 2.5, 4],
-  "_runsByGrade": "目标量按'约几场历练'定：斩指定妖兽 = 本图预计每场击杀 ÷ 5 × 场数（每张图 5 种妖兽轮流出现）",
-  "chest": {"stonesP": 20, "tokens": 3},
-  "streakPctPerDay": 5,
-  "streakPctMax": 30,
-  "refreshCostP": [0, 2, 4, 8, 16],
-  "weekly": {"stonesP": 200, "tokens": 12, "pages": 5, "runs": 20},
-  "urgent": {"perDay": 2, "hours": 2, "windowStartHour": 9, "windowEndHour": 23, "mult": 2, "runs": 1.5},
+  "gradeNames": [
+    "凡",
+    "灵",
+    "玄",
+    "天"
+  ],
+  "gradeWeights": [
+    0.5,
+    0.3,
+    0.15,
+    0.05
+  ],
+  "gradeStoneP": [
+    20,
+    40,
+    80,
+    150
+  ],
+  "daily": {
+    "tokens": 2.1,
+    "seeds": 0.6,
+    "wash": 0.1,
+    "xuanTokens": 2,
+    "tianTokens": 4
+  },
+  "handIn": {
+    "herbs": 10,
+    "pillShare": 0.25
+  },
+  "chest": {
+    "stoneP": 30,
+    "tokens": 3,
+    "epicChance": 0.01,
+    "epicTokens": 5,
+    "seeds": 5
+  },
+  "streak": {
+    "pctPerDay": 5,
+    "maxDays": 6
+  },
+  "refreshCostP": [
+    0,
+    2
+  ],
+  "killTargets": {
+    "dailyMult": 0.3125,
+    "dailyRound": 5,
+    "guildMult": 1.625,
+    "guildRound": 10
+  },
+  "guild": {
+    "perWeek": 3,
+    "stoneP": 300,
+    "tokens": 18
+  },
+  "urgent": {
+    "perDay": 2,
+    "hours": 2,
+    "windowStartHour": 9,
+    "windowEndHour": 23,
+    "stoneP": 83,
+    "tokens": 4.2,
+    "seeds": 0.6,
+    "wash": 0.1
+  },
+  "trial": {
+    "count": 3,
+    "stoneP": 50,
+    "tokens": 4
+  },
+  "chain": {
+    "pctPerUnit": 0.005,
+    "maxPct": 0.3,
+    "tokens": 20,
+    "recipeChance": 0.5
+  },
   "shop": [
-    {"id": "seeds", "name": "本段灵草种子 ×5", "tokens": 10, "weeklyLimit": 3},
-    {"id": "stones", "name": "强化石 ×5", "tokens": 15, "weeklyLimit": 2},
-    {"id": "pages", "name": "功法残页 ×10", "tokens": 25, "weeklyLimit": 1},
-    {"id": "realmPill", "name": "中品专属丹（下一关）", "tokens": 40, "weeklyLimit": 1}
+    {
+      "id": "pages",
+      "name": "功法残页 ×10",
+      "tokens": 25,
+      "everyDays": 14
+    },
+    {
+      "id": "stones",
+      "name": "强化石 ×3",
+      "tokens": 15,
+      "weeklyLimit": 1
+    },
+    {
+      "id": "seeds",
+      "name": "本段灵草种子 ×5",
+      "tokens": 10
+    },
+    {
+      "id": "t-hunter",
+      "name": "称号：赏金猎人",
+      "tokens": 60,
+      "title": "赏金猎人",
+      "once": true
+    },
+    {
+      "id": "t-slayer",
+      "name": "称号：斩妖百人",
+      "tokens": 60,
+      "title": "斩妖百人",
+      "once": true
+    },
+    {
+      "id": "t-master",
+      "name": "称号：悬赏达人",
+      "tokens": 60,
+      "title": "悬赏达人",
+      "once": true
+    },
+    {
+      "id": "t-hero",
+      "name": "称号：行侠仗义",
+      "tokens": 60,
+      "title": "行侠仗义",
+      "once": true
+    }
   ]
 }

@@ -19,4 +19,5 @@ export function qcountKills(state, run, from, to) {
   for (let k = from; k < to; k++) qbump(state, `k:m${run.tier}${k % 5 + 1}@${map}`);
   qbump(state, `kall:${run.tier}`, to - from);
   qbump(state, `kmap:${map}`, to - from);
+  if (run.mapRealm != null) for (let k = from; k < to; k++) qbump(state, `kr:R${run.mapRealm}:${k % 4}`);   // FINAL9 本境图：指定妖兽每 4 只 1 只，任意模式都算
 }
