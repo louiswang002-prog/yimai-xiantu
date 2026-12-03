@@ -1589,7 +1589,9 @@ SCREENS.profile = {
     const worn = all.find(e => e.worn), cands = all.filter(e => !e.worn).sort((x, y) => (y.stats?.[key] ?? 0) - (x.stats?.[key] ?? 0));
     if (!all.length) return toast(`还没有${name}，历练会掉落`);
     const enh = st.enhance?.[slot] ?? {level: 0}, debt = (st.debt ?? 0) + (st.owed ?? 0);
-    const sh = sheet(560, 1640, `${name}${enh.level ? ' +' + enh.level : ''}`, debt ? `欠账 ${fmtNum(debt)} 灵石：还清前不能强化、洗练` : '强化等级跟着部位走，换装不浪费');
+    // 窗口高度跟内容走，底边停在属性面板上方（Louis 12-02：窗口太大），下面的战力 / 攻防不遮，强化完马上看得到变化
+    const need = (worn ? 490 : 0) + 60 + cands.length * 190 + 20, h = Math.min(1500, need + 250), bottom = 1780;
+    const sh = sheet(Math.max(300, bottom - h - 40), h, `${name}${enh.level ? ' +' + enh.level : ''}`, debt ? `欠账 ${fmtNum(debt)} 灵石：还清前不能强化、洗练` : '强化等级跟着部位走，换装不浪费', {maskH: 1810});
     const reopen = () => { sh.close(); this.openSlot(slot, name); };
     let y = 0;
     const gearRow = (e, y) => { const g = 'frame_g' + (e.grade + 1);
@@ -1603,10 +1605,10 @@ SCREENS.profile = {
       const eDay = Math.floor((now() + 8 * 3600e3) / 864e5), eLeft = enh.perDay ? enh.perDay - (S.enhanceDay?.day === eDay ? S.enhanceDay.count : 0) : null;
       const eb = enh.blocked || (eLeft != null && eLeft <= 0 ? `今天已强化 ${enh.perDay} 次，明天再来` : enh.stonesHave < enh.stones ? '强化石不足' : S.spiritStones < enh.cost ? '灵石不足' : null);
       sh.body.append(text(enh.chance == null ? (enh.blocked ?? '') : `强化 +${enh.level} → +${enh.level + 1} · 成功率 ${Math.round(enh.chance * 100)}% · 强化石 ${enh.stonesHave}/${enh.stones} · 灵石 ${fmtNum(enh.cost)}`,
-        0, y, 960, 28, {textAlign: 'left', whiteSpace: 'normal'}),
-        text((enh.dropOnFail ? '这一级失败会掉 1 级' : '这一级失败不掉级') + (eLeft != null ? ` · 今日还可强化 ${Math.max(0, eLeft)} 次` : ''), 0, y + 40, 640, 24, {textAlign: 'left', color: enh.dropOnFail ? '#ff9a7a' : '#a9c0d6'}),
-        smallBtn('强 化', 700, y + 10, 240, () => (eb || enh.chance == null) ? toast(eb || enh.blocked || '暂不能强化') : run(async () => { const msg = await act('enhance', {equipmentId: worn.id}); toast(msg); fxBurst(/成功/.test(msg) ? 'fx_enhance' : 'fx_enhance_fail'); reopen(); }), !!eb || enh.chance == null));
-      y += 110;
+        0, y, 670, 28, {textAlign: 'left', whiteSpace: 'normal', lineHeight: '38px'}),
+        text((enh.dropOnFail ? '这一级失败会掉 1 级' : '这一级失败不掉级') + (eLeft != null ? ` · 今日还可强化 ${Math.max(0, eLeft)} 次` : ''), 0, y + 84, 670, 24, {textAlign: 'left', color: enh.dropOnFail ? '#ff9a7a' : '#a9c0d6'}),
+        smallBtn('强 化', 700, y + 24, 240, () => (eb || enh.chance == null) ? toast(eb || enh.blocked || '暂不能强化') : run(async () => { const msg = await act('enhance', {equipmentId: worn.id}); toast(msg); fxBurst(/成功/.test(msg) ? 'fx_enhance' : 'fx_enhance_fail'); reopen(); }), !!eb || enh.chance == null));
+      y += 140;
       // 洗练
       const rb = debt ? '欠账' : !worn.affixCap ? '凡品' : worn.refinable === false ? '品级' : worn.refinedToday ? '已满' : null;
       sh.body.append(text(!worn.affixCap ? '洗练：凡品没有词条' : worn.refinable === false ? '洗练：只有灵品、仙品装备可以洗练' : `洗练：词条重掷为上限的 50%–100% · 洗练石 1 · 灵石 ${fmtNum(worn.refineCost ?? 0)} · 每件每天 1 次${worn.refinedToday ? '（今天已洗）' : ''}`,
