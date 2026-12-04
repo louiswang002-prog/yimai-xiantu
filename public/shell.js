@@ -30,7 +30,7 @@ function buildShell(stage, img, el, ASP, opts){
   if(opts.back){const b=el('div','abs',{left:'30px',top:'512px',width:'96px',height:'96px',cursor:'pointer'});b.append(img('btn_back',0,0,96,96));b.onclick=opts.back;stage.append(b)}
   // 底部导航：底板 + 5 格；图标统一放进 120×120 的格子、底边对齐，文字落在底板正中
   const nav=el('div','nav');nav.append(img('nav_bar',8,165,1154,160));
-  const TABS=[['洞府','nav_home'],['修炼','nav_cultivate'],['历练','nav_adventure'],['功法','nav_gongfa'],['人物','nav_profile']];
+  const TABS=[['洞府','nav_home'],['修炼','nav_cultivate'],['历练','nav_adventure'],['传音','nav_chat'],['人物','nav_profile']];
   const tabs=TABS.map(([n,k],i)=>{
     const d=el('div','tab',{left:i*234+'px'});
     const glow=img('nav_on',-3,-20,240,240,{mixBlendMode:'screen',opacity:.9});glow.className='glow';

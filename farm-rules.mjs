@@ -172,6 +172,7 @@ export function createFarmRules({inventory = rules.inventory, maintenance = rule
     const extraChance = bonus - guaranteed;
     quantity += guaranteed;
     if (extraChance > 0 && random() < extraChance) quantity++;
+    if (plot.stolen > 0) quantity = Math.max(1, quantity - plot.stolen);   // 被好友偷走的（w10 偷菜，每轮最多 1 次、2–5 株）
     const quality = rules.quality.levels[qualityIndex].name;
     const owned = speciesQuantity(state.herbs,species);
     if (owned + quantity > inventory.perSpeciesLimit) {

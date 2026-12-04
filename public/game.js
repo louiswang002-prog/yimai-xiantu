@@ -163,7 +163,9 @@ function receive(state) { S = state; mailBtnUpdate(); questReceive(); if (!seenI
 async function refresh() { try { receive(await req('state')); } catch (e) { if (e.status === 401) { session = ''; await ensureSession(); } } }
 // 发一次操作；返回 message。连续操作要逐个 await（服务端按 revision 校验）。
 async function act(action, fields = {}) {
-  const res = await req('action', {id: crypto.randomUUID(), revision: S.revision, action, ...fields});
+  let res;
+  try { res = await req('action', {id: crypto.randomUUID(), revision: S.revision, action, ...fields}); }
+  catch (e) { if (e.status !== 409) throw e; await refresh(); res = await req('action', {id: crypto.randomUUID(), revision: S.revision, action, ...fields}); }   // 好友偷菜 / 浇灌会改你的存档版本：刷新后自动重发一次
   receive(res.state); feedNews(res.news); return res.message || '';
 }
 async function run(fn) { if (busy) return; busy = true; try { await fn(); } catch (e) { toast(e.message); await refresh(); } finally { busy = false; } }
@@ -263,11 +265,11 @@ function show(name) {
   CW.screen(name);
   current = SCREENS[name]; current.key = '';   // 新建了一套空界面，update 不能因为“内容没变”就跳过
   current.build();
-  const tab = {home: 0, field: 0, alchemy: 0, market: 0, build: 0, vein: 0, gate: 0, cultivate: 1, adventure: 2, gongfa: 3, profile: 4, ring: 4}[name];
+  const tab = {home: 0, field: 0, alchemy: 0, market: 0, build: 0, vein: 0, gate: 0, cultivate: 1, adventure: 2, social: 3, gongfa: 4, profile: 4, ring: 4}[name];
   const bgImg = stage.querySelector('img'); document.body.style.setProperty('--bd', bgImg?.src ? `url("${bgImg.src}")` : 'none');
   SH = buildShell(stage, img, el, ASP, {seal: current.seal, tab, name: S?.name ?? '凌云子', onInstall: isStandalone() ? null : openInstall,
     back: current.back ? () => show(current.back) : null,
-    onTab: i => show(['home', 'cultivate', 'adventure', 'gongfa', 'profile'][i])});
+    onTab: i => show(['home', 'cultivate', 'adventure', 'social', 'profile'][i])});
   const ib = infoBadge(name); if (ib) stage.append(ib);
   const cb = chatBar(); if (cb) stage.append(cb);
   const mb = mailBtn(); if (mb) stage.append(mb);
@@ -1385,6 +1387,7 @@ function rankRow(p, board, y, mine) {
       : board === 'power' ? text('战力 ' + fmtNum(p.power), 560, 34, 370, 46, {textAlign: 'right', color: '#ffb86a', fontSize: '40px', fontWeight: 800})
       : text(`${p.realmName} · ${p.layer}层`, 560, 34, 370, 46, {textAlign: 'right', color: realmColor(p.realm), fontSize: '38px', fontWeight: 800}));
   if (board === 'stones') r.append(img('icon_stone', 874, 28, 58));
+  if (p.pub && !p.me) { r.style.cursor = 'pointer'; r.onclick = () => nameCard(p); }   // 点仙榜上的道友：加好友 / 拜访
   return r;
 }
 function openRank(tab = 'realm') {
@@ -1412,8 +1415,11 @@ function openRank(tab = 'realm') {
 function openChat() {
   CHAT.unread = 0; chatBarUpdate();
   const sh = sheet(260, 1900, '世界频道', '文明论道 · 练气二层以上可发言 · 每条 60 字内 · 5 秒一条');
-  sh.body.style.height = '1500px';
-  const box = el('div', 'scroll', {left: '0px', top: '0px', width: '960px', height: '1350px'}); sh.body.append(box);
+  sh.body.style.height = '1500px'; mountChat(sh.body);
+}
+// 世界频道面板：放进任意 960 × 1500 的容器（世界频道弹窗、传音页「世界」页签共用）
+function mountChat(B) {
+  const box = el('div', 'scroll', {left: '0px', top: '0px', width: '960px', height: '1350px'}); B.append(box);
   const input = el('input', 'chatinput', {}); input.maxLength = 60; const canTalk = (S.realm ?? 0) > 0 || (S.layer ?? 1) >= 2; input.placeholder = canTalk ? '说点什么…' : '练气二层以上才能发言'; input.disabled = !canTalk; input.enterKeyHint = 'send';
   const send = async (share, emoji) => {
     if (!((S.realm ?? 0) > 0 || (S.layer ?? 1) >= 2)) return toast('练气二层以上才能在世界频道发言');
@@ -1422,7 +1428,7 @@ function openChat() {
     try { await req('chat-send', {text: t, ...(share ? {share} : {}), ...(emoji ? {emoji} : {})}); if (!emoji) input.value = ''; await chatPoll(); } catch (e) { toast(e.message); }
   };
   input.onkeydown = e => { if (e.key === 'Enter') send(); };
-  sh.body.append(input, smallBtn('表 情', 490, 1380, 150, () => emojiPicker(n => send(null, n))), smallBtn('发 送', 650, 1380, 150, () => send()), smallBtn('炫 耀', 810, 1380, 150, () => sharePicker(share => send(share))));
+  B.append(input, smallBtn('表 情', 490, 1380, 150, () => emojiPicker(n => send(null, n))), smallBtn('发 送', 650, 1380, 150, () => send()), smallBtn('炫 耀', 810, 1380, 150, () => sharePicker(share => send(share))));
   const render = () => {
     const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     box.replaceChildren();
@@ -1434,7 +1440,9 @@ function openChat() {
         el('div', null, {fontSize: '34px', lineHeight: '48px', color: '#efe8d6', wordBreak: 'break-all'}));
       const [head, body] = row.children;
       if (m.title) head.append(titleTag(m.title));
-      head.append(el('span', null, {color: realmColor(m.realm), fontWeight: 700}, `【${m.realmName}】${m.name}`), el('span', null, {marginLeft: '14px'}, hhmm(m.at)));
+      const who = el('span', null, {color: realmColor(m.realm), fontWeight: 700, cursor: m.pub && !m.mine ? 'pointer' : 'default'}, `【${m.realmName}】${m.name}`);
+      if (m.pub && !m.mine) who.onclick = e => { e.stopPropagation(); nameCard({pub: m.pub, name: m.name, realm: m.realm, realmName: m.realmName}); };
+      head.append(who, el('span', null, {marginLeft: '14px'}, hhmm(m.at)));
       if (m.mine) head.children[m.title ? 1 : 0].style.textShadow = '0 0 10px rgba(255,220,140,.6)';
       if (m.text) body.append(el('span', null, {}, m.text));
       if (m.emoji && ART[emojiKey(m.emoji)]) { const e = new Image(); e.src = ART[emojiKey(m.emoji)].src; e.alt = EMOJI_NAMES[m.emoji - 1] ?? '';
@@ -1447,10 +1455,116 @@ function openChat() {
     if (atBottom || !render.done) box.scrollTop = box.scrollHeight; render.done = true;
   };
   const closeIt = () => { CHAT.open = null; chatLoop(); };
-  const close0 = sh.close; sh.close = () => { close0(); closeIt(); };
-  const mo = new MutationObserver(() => { if (!sh.mask.isConnected) { mo.disconnect(); closeIt(); } }); mo.observe(stage, {childList: true});
+  const mo = new MutationObserver(() => { if (!B.isConnected) { mo.disconnect(); closeIt(); } }); mo.observe(stage, {childList: true, subtree: true});
   CHAT.open = {render}; render(); chatPoll(); chatLoop();
 }
+// ---------- 传音（社交）：世界 / 宗门 / 组队 / 好友（social.mjs，w10）----------
+const SOC = {tab: 0, data: null, timer: null};
+async function socLoad() { try { SOC.data = await req('social'); } catch (e) { toast(e.message); } return SOC.data; }
+// 名片：世界频道点名字、仙榜点一行都弹这个
+async function nameCard(p) {
+  if (!SOC.data) await socLoad();
+  const sh = sheet(760, 760, p.name, `${p.realmName ?? ''}${p.layer ? ' · ' + p.layer + '层' : ''}`);
+  const fr = SOC.data?.friends?.some(f => f.pub === p.pub), asked = SOC.data?.outgoing?.includes(p.pub);
+  sh.body.append(smallBtn('拜访洞府', 60, 80, 400, () => { sh.close(); openVisit(p.pub); }),
+    fr ? smallBtn('私 聊', 500, 80, 400, () => { sh.close(); openDm(p); })
+      : smallBtn(asked ? '已申请' : '加好友', 500, 80, 400, () => run(async () => { const r = await req('social-add', {pub: p.pub}); SOC.data = r; toast(r.message); sh.close(); }), asked),
+    text('拜访可以帮忙浇灌，也可以顺手摘点成熟的灵草', 0, 230, 960, 30, {color: '#a9c0d6', fontSize: '26px'}));
+}
+// 私聊
+function openDm(f) {
+  const sh = sheet(260, 1900, '私聊 · ' + f.name, `${f.realmName ?? ''} · ${f.online ? '在线' : '离线'}`);
+  sh.body.style.height = '1500px';
+  const box = el('div', 'scroll', {left: '0px', top: '0px', width: '960px', height: '1350px'}), input = el('input', 'chatinput', {});
+  input.maxLength = 60; input.placeholder = '说点什么…'; input.enterKeyHint = 'send';
+  let msgs = [], last = 0, timer;
+  const render = () => { box.replaceChildren(); if (!msgs.length) box.append(text('还没有聊过，打个招呼吧', 0, 300, 960, 36, {color: '#a9c0d6'}));
+    for (const m of msgs) { const row = el('div', null, {position: 'relative', padding: '12px 10px', textAlign: m.mine ? 'right' : 'left'});
+      row.append(el('div', null, {fontSize: '26px', color: '#9fb3bd'}, (m.mine ? '我' : f.name) + ' · ' + hhmm(m.at)),
+        el('div', null, {display: 'inline-block', maxWidth: '760px', fontSize: '34px', lineHeight: '46px', padding: '10px 22px', borderRadius: '22px', wordBreak: 'break-all', textAlign: 'left',
+          color: '#efe8d6', background: m.mine ? 'rgba(60,120,100,.65)' : 'rgba(10,30,40,.7)', border: '1px solid rgba(201,165,90,.45)'}, m.text));
+      box.append(row); }
+    box.scrollTop = box.scrollHeight; };
+  const poll = async () => { if (!sh.mask.isConnected) return clearTimeout(timer); try { const r = await req(`dm?pub=${f.pub}&after=${last}`); if (r.msgs.length) { msgs.push(...r.msgs); last = msgs[msgs.length - 1].id; render(); } } catch {} timer = setTimeout(poll, 3000); };
+  const send = async () => { const t = input.value.trim(); if (!t) return; try { await req('dm-send', {pub: f.pub, text: t}); input.value = ''; clearTimeout(timer); poll(); } catch (e) { toast(e.message); } };
+  input.onkeydown = e => { if (e.key === 'Enter') send(); };
+  sh.body.append(box, input, smallBtn('发 送', 810, 1380, 150, send)); render(); poll();
+}
+// 拜访洞府：看对方灵田，可以浇灌、偷菜（w10）
+async function openVisit(pub) {
+  let V; try { V = await req('visit?pub=' + pub); } catch (e) { return toast(e.message); }
+  const sh = sheet(300, 1800, `拜访 · ${V.name}的洞府`, `${V.realmName} · ${V.layer}层 · ${V.online ? '在线' : '离线'}`);
+  const render = () => { sh.body.replaceChildren(); const B = sh.body, t0 = Date.now();
+    B.append(text(`今天还能摘 ${V.stealLeft} 次 · 成熟满 1 小时可摘，每块地每轮只能被摘 1 次，万年灵草摘不了`, 0, 0, 960, 28, {color: '#ffe7a8', fontSize: '25px'}),
+      text('浇灌：帮对方缩短生长时间，每块地每轮最多 5 次', 0, 40, 960, 26, {color: '#a9c0d6', fontSize: '24px'}));
+    const plots = V.plots.map((p, i) => [p, i]).filter(([p]) => p);
+    if (!plots.length) B.append(text('灵田里空空的，什么也没种', 0, 300, 960, 36, {color: '#a9c0d6'}));
+    plots.forEach(([p, i], k) => { const y = 100 + k * 170, yr = p.year >= 10000 ? '万年' : p.year >= 1000 ? '千年' : '百年';
+      B.append(div(0, y, 960, 150, {borderRadius: '16px', background: 'rgba(20,60,70,.45)', border: '1px solid rgba(201,165,90,.5)'}),
+        img(ART.stage_seedling ? 'stage_seedling' : 'icon_seed_bag', 20, y + 15, 120, 120, {objectFit: 'contain'}),
+        text(`${yr}${p.herbName}`, 160, y + 18, 480, 40, {textAlign: 'left'}, 't gold'),
+        text(p.ripe ? (p.stolen ? '已成熟 · 这一轮已被摘过' : p.protectUntil ? `已成熟 · ${fmtTime(p.protectUntil - t0)} 后可摘` : '已成熟') : `还要 ${fmtTime(p.readyAt - t0)} · 已浇灌 ${p.water}/5`, 160, y + 80, 520, 30, {textAlign: 'left', color: p.ripe ? '#8fe0a0' : '#c4d4dc', fontSize: '26px'}));
+      const go = kind => run(async () => { const r = await req('visit-act', {pub, index: i, kind}); V = r; toast(r.message); fxBurst(kind === 'steal' ? 'fx_upgrade' : 'fx_upgrade'); render(); refresh(); });
+      if (p.canSteal) B.append(smallBtn('摘 取', 720, y + 40, 220, () => go('steal'), V.stealLeft <= 0));
+      else if (p.canWater) B.append(smallBtn('浇 灌', 720, y + 40, 220, () => go('water'))); });
+  };
+  render();
+}
+SCREENS.social = {
+  seal: '传音',
+  build() {
+    stage.append(img('bg_sky', 0, 0, W, H), div(0, 480, W, 1580, {background: 'linear-gradient(rgba(8,28,36,.2), rgba(8,28,36,.85) 180px)'}));
+    const tabs = ['世界', '宗门', '组队', '好友'];
+    this.tabEls = tabs.map((n, i) => { const c = tap(105 + i * 218, 520, 206, 76, () => { SOC.tab = i; this.key = ''; this.update(); }); stage.append(c); return c; });
+    this.body = div(105, 620, 960, 1500); stage.append(this.body);
+    clearInterval(SOC.timer); SOC.timer = setInterval(() => { if (current !== SCREENS.social) return clearInterval(SOC.timer); if (SOC.tab === 3 && !document.hidden) socLoad().then(() => { this.key = ''; this.update(); }); }, 20000);
+    socLoad().then(() => { this.key = ''; this.update(); });
+  },
+  update() {
+    const D = SOC.data, k = SOC.tab + '|' + JSON.stringify(D ?? null);
+    if (k === this.key) return; this.key = k;
+    this.tabEls.forEach((c, i) => { const on = i === SOC.tab; c.replaceChildren(div(0, 0, 206, 76, {borderRadius: '38px', background: on ? 'linear-gradient(#f3d58a,#b8873a)' : 'rgba(10,30,40,.7)', border: '2px solid #c9a55a'}),
+      text(['世界', '宗门', '组队', '好友'][i], 0, 18, 206, 36, {color: on ? '#3a2208' : '#e6efe2', fontWeight: on ? 800 : 400}));
+      if (i === 3 && D?.unread) c.append(img('notify_dot', 172, -8, 40, 40)); });
+    const B = this.body;
+    if (SOC.tab === 0) { if (!B.dataset.world) { B.replaceChildren(); B.dataset.world = '1'; mountChat(B); } return; }
+    B.dataset.world = ''; B.replaceChildren();
+    if (SOC.tab === 1 || SOC.tab === 2) {
+      const [t, d1, d2] = SOC.tab === 1 ? ['宗门频道', '宗门即将开放', '开放后，这里是同门道友的专属频道：宗门公告置顶，成员在线一目了然。'] : ['组队频道', '组队即将开放', '开放后可以在这里招募队友、一起闯历练，队伍成员在这里聊天。'];
+      B.append(div(60, 200, 840, 620, {borderRadius: '30px', background: 'rgba(10,30,40,.7)', border: '2px solid rgba(201,165,90,.6)'}),
+        img('nav_chat', 400, 250, 160, 160 * (ASP.nav_chat ?? 1)), text(t, 60, 470, 840, 50, {}, 't gold'), text(d1, 60, 550, 840, 40, {color: '#ffe7a8'}),
+        text(d2, 120, 620, 720, 120, {color: '#a9c0d6', whiteSpace: 'normal', lineHeight: '46px', fontSize: '30px'}));
+      return;
+    }
+    // 好友
+    if (!D) return B.append(text('正在读取……', 0, 300, 960, 40, {color: '#9fb3bd'}));
+    const list = el('div', 'scroll', {left: '0px', top: '0px', width: '960px', height: '1420px'}); B.append(list);
+    let y = 0;
+    list.append(text(`我的编号：${D.me}（发给朋友；仙榜、世界频道点名字也能加）`, 0, y, 820, 28, {textAlign: 'left', color: '#a9c0d6', fontSize: '24px'})); y += 50;
+    const addBox = el('input', 'chatinput', {left: '0px', top: y + 'px', width: '620px'}); addBox.placeholder = '输入道友编号加好友'; addBox.maxLength = 12;
+    list.append(addBox, smallBtn('加好友', 660, y - 6, 300, () => run(async () => { const r = await req('social-add', {pub: addBox.value.trim().toLowerCase()}); SOC.data = r; toast(r.message); this.key = ''; this.update(); }))); y += 110;
+    const head = t => { list.append(text(t, 0, y, 960, 34, {textAlign: 'left', color: '#ffe7a8'}, 't')); y += 56; };
+    if (D.incoming.length) { head(`好友申请（${D.incoming.length}）`);
+      for (const f of D.incoming) { list.append(div(0, y, 960, 110, {borderRadius: '14px', background: 'rgba(60,50,20,.5)', border: '1px solid rgba(201,165,90,.5)'}),
+          text(`【${f.realmName}】${f.name}`, 30, y + 34, 500, 40, {textAlign: 'left', color: realmColor(f.realm)}),
+          smallBtn('同 意', 560, y + 16, 180, () => run(async () => { const r = await req('social-add', {pub: f.pub}); SOC.data = r; toast(r.message); this.key = ''; this.update(); })),
+          smallBtn('拒 绝', 760, y + 16, 180, () => run(async () => { const r = await req('social-del', {pub: f.pub}); SOC.data = r; this.key = ''; this.update(); }))); y += 126; } }
+    head(`好友（${D.friends.length}/50）· 今天还能摘 ${D.stealLeft} 次`);
+    if (!D.friends.length) { list.append(text('还没有好友。在世界频道或仙榜点道友名字就能加', 0, y, 960, 30, {color: '#9fb3bd', fontSize: '26px'})); y += 70; }
+    for (const f of D.friends) {
+      list.append(div(0, y, 960, 130, {borderRadius: '14px', background: 'rgba(20,60,70,.45)', border: '1px solid rgba(201,165,90,.5)'}),
+        div(30, y + 50, 22, 22, {borderRadius: '11px', background: f.online ? '#5fe08a' : '#5a6a70'}),
+        text(`【${f.realmName}】${f.name}`, 70, y + 22, 520, 40, {textAlign: 'left', color: realmColor(f.realm), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}),
+        text(`${f.layer}层 · ${f.online ? '在线' : '离线'}`, 70, y + 76, 400, 28, {textAlign: 'left', color: '#9fb3bd', fontSize: '24px'}));
+      const dm = smallBtn('私 聊', 560, y + 26, 180, () => { f.unread = 0; openDm(f); }); if (f.unread) dm.append(img('notify_dot', 140, -10, 40, 40));
+      list.append(dm, smallBtn('拜 访', 760, y + 26, 180, () => openVisit(f.pub))); y += 146;
+    }
+    if (D.visits.length) { head('来访记录');
+      for (const v of D.visits.slice(0, 15)) { list.append(text(`${hhmm(v.at)}　${v.name} ${v.kind === 'steal' ? `摘走了你的${v.herb} ×${v.n}` : v.kind === 'water' ? '帮你浇了灵田' : '和你结为好友'}`, 0, y, 960, 30,
+        {textAlign: 'left', color: v.kind === 'steal' ? '#ffb0a0' : '#c4d4dc', fontSize: '26px'})); y += 46; } }
+    list.append(div(0, y + 40, 10, 10));
+  },
+};
 // 储物戒里东西的总数，用来给人物页的入口亮红点
 const ringCount = () => { const L = S?.loot ?? {}, st = S?.storage ?? {};
   return newRecipes().length + newGongfa().length + (st.equipment ?? []).filter(e => !e.worn).length + (L.gear?.length ?? 0) + (st.stacks ?? []).reduce((t, x) => t + x.quantity, 0)
@@ -1755,7 +1869,7 @@ SCREENS.profile = {
 // ======================================================================
 const Q_ORDER = ['凡', '良', '精', '灵', '玄', '地', '天', '仙', '神'];
 SCREENS.gongfa = {
-  seal: '功法',
+  seal: '功法', back: 'profile',
   pages() { const id = FAC?.manualPageId; return id ? (S.storage?.stacks ?? []).find(x => x.id === id)?.quantity ?? 0 : S.loot?.manualPages ?? 0; },
   build() {
     stage.append(img('bg_sky', 0, 0, W, H), img('bg_gongfa', 0, 480, W, null, {maskImage: 'linear-gradient(transparent, #000 220px)', WebkitMaskImage: 'linear-gradient(transparent, #000 220px)'}));

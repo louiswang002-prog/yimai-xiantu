@@ -19,7 +19,7 @@ async function noticeList(chat) {
   return [...list, ...DEFAULT_NOTICES.filter(n => !ids.has(n.id) && !del.includes(n.id))].sort((a, b) => b.at - a.at);
 }
 // 游戏公告：后台发布，存在 kv 'notices'；还没发过时显示这条默认的更新说明
-const DEFAULT_NOTICES = [{id: 'n-f11a', at: Date.UTC(2026, 11, 4, 1, 0), title: '新玩法上线：悬赏阁新版、历练卡、符箓', body: "各位道友：\n下面三块已经上线，坊市玩家摊位、道场装饰、神宠兑换会陆续跟上。\n\n【悬赏阁新版】\n· 每日悬赏 5 张，品级分凡、灵、玄、天，品级越高赏金越多；玄品、天品额外多给令牌。\n· 5 张里固定有 1 张交物（交灵草 10 株，或交本段修为丹 1 颗）。\n· 斩妖目标改成在本境历练图斩指定妖兽，普通、困难、地狱都算。\n· 5 张全部交令开全勤宝箱，连续全勤每天 +5% 灵石赏金，最多 +30%。\n· 宗门委托每周 3 张；急报每天 2 次，限时 2 小时，赏金翻倍。\n· 新增境界试炼：每进一个新大境界发 3 张。\n· 新增机缘奇遇：当天历练打得越多越容易遇到，交 1 株灵草和 1 颗修为丹，可得令牌或丹方。\n· 令牌商店：功法残页、强化石、灵草种子，另有 4 个称号（各 60 令牌，纯显示）。\n· 旧的悬赏已作废，已有的令牌全部保留。\n\n【历练卡】\n· 历练结束时有几率获得 1 小时卡或 2 小时卡，地狱模式几率翻倍，最多存 10 张。\n· 在选图页对打完过整场的图点「用卡」，立即拿到那一场的灵石（2 小时卡拿两倍），不给掉落物品和修为。每天最多用 2 张。\n\n【符箓】\n· 历练选图页右上角点「符箓」进入符案画符：每张花灵石和本段妖兽材料，每天最多画 10 张。\n· 攻击符、护体符、噬血符、减伤符：选好「带上」后每场历练开场用 1 张。\n· 画符有 5% 出极品（效果 ×1.5），连续 50 次必出；还有 1% 直接出稀有的替死符：历练倒下时自动满血复活继续打。\n· 突破护身符：大境界突破时自动补足（与辅助丹合计最多 3 个，成功率最高 98%）。\n\n有问题或建议，欢迎在世界频道告诉我们！"}, {id: 'n-pre1204', at: Date.UTC(2026, 11, 3, 23, 15), title: '更新预告：悬赏阁、符箓、坊市等新玩法', body: "各位道友：\n接下来几天会陆续更新一批新玩法，每块做好就上线，不另行停服。更新时如果页面自动刷新一下，属于正常现象，修炼、历练进度都不会丢。\n\n【即将上线】\n· 悬赏阁新版：每日悬赏、宗门任务、急报、奇遇、试炼，完成可得灵石和悬赏令牌；令牌商店可兑换强化石、残页、称号和神宠。\n· 历练卡：历练结束时有几率获得，使用后立即拿到 1 或 2 小时的历练灵石和杂物。\n· 符箓：在符案画符，有攻击符、护体符、噬血符、减伤符、突破护身符、替死符、灵田符，画符有几率出极品。\n· 洗练锁：洗练装备时可以锁住满意的词条，只重洗其余的。\n· 坊市新版：道友之间互相买卖，显示参考价，一键挂单。\n· 外观：道场装饰、神宠饰品、世界传音。\n· 图鉴：统一入口，分页签浏览。\n\n具体上线时间以后续公告为准。有问题或建议，欢迎在世界频道告诉我们！"}, {id: 'n-f9', at: Date.UTC(2026, 11, 3, 17, 30), title: '历练改版上线（12 月 3 日）', body: "历练全面改版，今天上线，各位道友上线可以先去历练页看看。\n\n【历练：普通 · 困难 · 地狱】\n· 每个大境界一张历练图，每张分普通、困难、地狱三档。\n  - 普通：稳妥，适合本境修士，也适合回头补材料。\n  - 困难：装备要比一般好一些才打得穿。\n  - 地狱：好装备、好材料主要在这里，也最容易倒下。\n· 选图时每档都写着预计灵石，以及能不能打完、约打到几成会倒下。\n· 一场 1 小时，画面上一场会遇到 120 只以上的妖兽（境界越高越多），越往后越强。\n· 每打完一小队妖兽弹一次战利品（灵石、杂物和掉落），不再一只一只零碎地加。\n· 力竭倒下本场就结束，已经得到的奖励全部保留。\n· 装备品质按难度来：普通多出凡品、良品；困难多出精品；地狱多出灵品、仙品。\n· 新增清场宝箱：一场打满且没有倒下，每天每张图每个难度可开一次。\n· 新增首通奖励：每张图第一次完整打完，奖励灵石和种子。\n\n【敬请期待】\n· 历练卡：历练中有几率获得，使用后立即拿到 1–2 小时的历练收益。\n· 悬赏阁新版、坊市玩家摊位、道场装饰与神宠饰品、世界传音。\n\n数值还在内测调整中，觉得太难或太简单，欢迎在世界频道告诉我们！"}, {id: 'n-v38', at: Date.UTC(2026, 11, 3, 12), title: '《一脉仙途》V3.8 更新公告', body: "各位道友：\nV3.8 版本已经上线，修炼、突破、图鉴、神宠都有新内容。主要更新如下。\n\n【一、境界与突破】\n· 境界名重新整理，共 21 个大境界：炼气、筑基、金丹、元婴、化神、炼虚、合体、大乘、渡劫、真仙、玄仙、金仙、太乙金仙、大罗金仙、神人、天神、神王、神皇、神帝、真灵、道祖。\n· 每个大境界都有专属突破丹，分下、中、上、极四品，品质越高，成功率越高。\n· 进入元婴、合体、真仙、太乙金仙、天神、神帝这六个境界时，需要服用突破丹或者硬闯关卡。连续失败到第 10 次必定成功，不会一直卡住。\n· 原有的破境丹、澄心丹、定心丹分别更名为破障丹、清心丹、护脉丹，作为辅助丹继续使用。\n· 新手礼包新增：中品筑基丹 1 颗、下品回灵丹 5 颗。\n\n【二、灵气与技能】\n· 历练中释放功法技能会消耗灵气，灵气不足时只能普通攻击。\n· 回气丹的回复量随灵脉等级提高。\n· 新增\"保留突破灵气\"开关（默认开启），技能不会把突破需要的灵气用掉。\n\n【三、灵石加速】\n· 筑基之后，可以花灵石加速丹炉和灵田。每天有额度上限，每一炉、每一块地最多缩短一半的时间。\n\n【四、图鉴】\n· 修炼页新增\"万象图鉴\"入口，灵草、丹药、装备、功法、妖兽、天机、地图、神宠、洞天全部收在这里。\n· 登记图鉴可以获得永久加成，包括修炼速度、攻防、炼丹成功率、灵草产量等。每一页都写明当前的加成和下一档奖励。\n\n【五、神宠】\n· 新增 10 只神宠：冰魄雪鹿、赤焰狻猊、啸天雷虎、青鸾、九尾天狐、白泽、镇海玄武、北冥鲲、金翅大鹏、应龙。\n· 开局赠送冰魄雪鹿，其余神宠的获取方式即将开放。\n· 选定的神宠会在道场里陪你打坐、夜里睡觉，点它会做专属动作；历练赶路时，它会作为坐骑载你前行。\n· 神宠为纯外观，不影响任何数值。\n\n【六、其他】\n· 储物戒改版：点任何物品都会弹出介绍、用途和需求。\n· 修复苹果手机打开图鉴、反复切换页面时闪退；修复储物戒、功法页第二次打开空白。\n\n【敬请期待】\n· 历练改版：每张地图分普通、困难、地狱三种难度，妖兽越打越强，战斗逐招实打，途中可能遇到其他道友。\n· 坊市玩家摊位：道友之间互相买卖灵草、丹药、强化石等。\n· 道场装饰、神宠饰品、世界传音。\n· 好友互动：浇灌灵田、论道、交换物品。\n· 悬赏阁、符箓、历练卡。\n\n祝各位道友仙途顺遂，早证大道！"}];
+const DEFAULT_NOTICES = [{id: 'n-soc1', at: Date.UTC(2026, 11, 4, 2, 0), title: '新功能：传音（好友、私聊、拜访偷菜）', body: "各位道友：\n底部导航的「功法」换成了「传音」，功法挪到「人物」页里（右下角的功法入口）。\n\n【传音】\n· 世界：就是原来的世界频道。\n· 宗门、组队：频道先建好，玩法即将开放。\n· 好友：在世界频道点道友名字、或在天下仙榜点一行，就能加好友、拜访洞府；也可以输入对方编号加好友。好友之间可以私聊。\n\n【拜访洞府】\n· 帮忙浇灌：缩短对方灵草的生长时间，每块地每轮最多浇 5 次。\n· 顺手摘取：灵草成熟满 1 小时后可以摘，每次 2–5 株；每块地每轮只能被摘 1 次；每人每天最多摘 10 次；万年灵草摘不了。\n· 谁来摘过、谁来浇过，都会记在「好友」页的来访记录里。成熟了记得早点收！"}, {id: 'n-f11a', at: Date.UTC(2026, 11, 4, 1, 0), title: '新玩法上线：悬赏阁新版、历练卡、符箓', body: "各位道友：\n下面三块已经上线，坊市玩家摊位、道场装饰、神宠兑换会陆续跟上。\n\n【悬赏阁新版】\n· 每日悬赏 5 张，品级分凡、灵、玄、天，品级越高赏金越多；玄品、天品额外多给令牌。\n· 5 张里固定有 1 张交物（交灵草 10 株，或交本段修为丹 1 颗）。\n· 斩妖目标改成在本境历练图斩指定妖兽，普通、困难、地狱都算。\n· 5 张全部交令开全勤宝箱，连续全勤每天 +5% 灵石赏金，最多 +30%。\n· 宗门委托每周 3 张；急报每天 2 次，限时 2 小时，赏金翻倍。\n· 新增境界试炼：每进一个新大境界发 3 张。\n· 新增机缘奇遇：当天历练打得越多越容易遇到，交 1 株灵草和 1 颗修为丹，可得令牌或丹方。\n· 令牌商店：功法残页、强化石、灵草种子，另有 4 个称号（各 60 令牌，纯显示）。\n· 旧的悬赏已作废，已有的令牌全部保留。\n\n【历练卡】\n· 历练结束时有几率获得 1 小时卡或 2 小时卡，地狱模式几率翻倍，最多存 10 张。\n· 在选图页对打完过整场的图点「用卡」，立即拿到那一场的灵石（2 小时卡拿两倍），不给掉落物品和修为。每天最多用 2 张。\n\n【符箓】\n· 历练选图页右上角点「符箓」进入符案画符：每张花灵石和本段妖兽材料，每天最多画 10 张。\n· 攻击符、护体符、噬血符、减伤符：选好「带上」后每场历练开场用 1 张。\n· 画符有 5% 出极品（效果 ×1.5），连续 50 次必出；还有 1% 直接出稀有的替死符：历练倒下时自动满血复活继续打。\n· 突破护身符：大境界突破时自动补足（与辅助丹合计最多 3 个，成功率最高 98%）。\n\n有问题或建议，欢迎在世界频道告诉我们！"}, {id: 'n-pre1204', at: Date.UTC(2026, 11, 3, 23, 15), title: '更新预告：悬赏阁、符箓、坊市等新玩法', body: "各位道友：\n接下来几天会陆续更新一批新玩法，每块做好就上线，不另行停服。更新时如果页面自动刷新一下，属于正常现象，修炼、历练进度都不会丢。\n\n【即将上线】\n· 悬赏阁新版：每日悬赏、宗门任务、急报、奇遇、试炼，完成可得灵石和悬赏令牌；令牌商店可兑换强化石、残页、称号和神宠。\n· 历练卡：历练结束时有几率获得，使用后立即拿到 1 或 2 小时的历练灵石和杂物。\n· 符箓：在符案画符，有攻击符、护体符、噬血符、减伤符、突破护身符、替死符、灵田符，画符有几率出极品。\n· 洗练锁：洗练装备时可以锁住满意的词条，只重洗其余的。\n· 坊市新版：道友之间互相买卖，显示参考价，一键挂单。\n· 外观：道场装饰、神宠饰品、世界传音。\n· 图鉴：统一入口，分页签浏览。\n\n具体上线时间以后续公告为准。有问题或建议，欢迎在世界频道告诉我们！"}, {id: 'n-f9', at: Date.UTC(2026, 11, 3, 17, 30), title: '历练改版上线（12 月 3 日）', body: "历练全面改版，今天上线，各位道友上线可以先去历练页看看。\n\n【历练：普通 · 困难 · 地狱】\n· 每个大境界一张历练图，每张分普通、困难、地狱三档。\n  - 普通：稳妥，适合本境修士，也适合回头补材料。\n  - 困难：装备要比一般好一些才打得穿。\n  - 地狱：好装备、好材料主要在这里，也最容易倒下。\n· 选图时每档都写着预计灵石，以及能不能打完、约打到几成会倒下。\n· 一场 1 小时，画面上一场会遇到 120 只以上的妖兽（境界越高越多），越往后越强。\n· 每打完一小队妖兽弹一次战利品（灵石、杂物和掉落），不再一只一只零碎地加。\n· 力竭倒下本场就结束，已经得到的奖励全部保留。\n· 装备品质按难度来：普通多出凡品、良品；困难多出精品；地狱多出灵品、仙品。\n· 新增清场宝箱：一场打满且没有倒下，每天每张图每个难度可开一次。\n· 新增首通奖励：每张图第一次完整打完，奖励灵石和种子。\n\n【敬请期待】\n· 历练卡：历练中有几率获得，使用后立即拿到 1–2 小时的历练收益。\n· 悬赏阁新版、坊市玩家摊位、道场装饰与神宠饰品、世界传音。\n\n数值还在内测调整中，觉得太难或太简单，欢迎在世界频道告诉我们！"}, {id: 'n-v38', at: Date.UTC(2026, 11, 3, 12), title: '《一脉仙途》V3.8 更新公告', body: "各位道友：\nV3.8 版本已经上线，修炼、突破、图鉴、神宠都有新内容。主要更新如下。\n\n【一、境界与突破】\n· 境界名重新整理，共 21 个大境界：炼气、筑基、金丹、元婴、化神、炼虚、合体、大乘、渡劫、真仙、玄仙、金仙、太乙金仙、大罗金仙、神人、天神、神王、神皇、神帝、真灵、道祖。\n· 每个大境界都有专属突破丹，分下、中、上、极四品，品质越高，成功率越高。\n· 进入元婴、合体、真仙、太乙金仙、天神、神帝这六个境界时，需要服用突破丹或者硬闯关卡。连续失败到第 10 次必定成功，不会一直卡住。\n· 原有的破境丹、澄心丹、定心丹分别更名为破障丹、清心丹、护脉丹，作为辅助丹继续使用。\n· 新手礼包新增：中品筑基丹 1 颗、下品回灵丹 5 颗。\n\n【二、灵气与技能】\n· 历练中释放功法技能会消耗灵气，灵气不足时只能普通攻击。\n· 回气丹的回复量随灵脉等级提高。\n· 新增\"保留突破灵气\"开关（默认开启），技能不会把突破需要的灵气用掉。\n\n【三、灵石加速】\n· 筑基之后，可以花灵石加速丹炉和灵田。每天有额度上限，每一炉、每一块地最多缩短一半的时间。\n\n【四、图鉴】\n· 修炼页新增\"万象图鉴\"入口，灵草、丹药、装备、功法、妖兽、天机、地图、神宠、洞天全部收在这里。\n· 登记图鉴可以获得永久加成，包括修炼速度、攻防、炼丹成功率、灵草产量等。每一页都写明当前的加成和下一档奖励。\n\n【五、神宠】\n· 新增 10 只神宠：冰魄雪鹿、赤焰狻猊、啸天雷虎、青鸾、九尾天狐、白泽、镇海玄武、北冥鲲、金翅大鹏、应龙。\n· 开局赠送冰魄雪鹿，其余神宠的获取方式即将开放。\n· 选定的神宠会在道场里陪你打坐、夜里睡觉，点它会做专属动作；历练赶路时，它会作为坐骑载你前行。\n· 神宠为纯外观，不影响任何数值。\n\n【六、其他】\n· 储物戒改版：点任何物品都会弹出介绍、用途和需求。\n· 修复苹果手机打开图鉴、反复切换页面时闪退；修复储物戒、功法页第二次打开空白。\n\n【敬请期待】\n· 历练改版：每张地图分普通、困难、地狱三种难度，妖兽越打越强，战斗逐招实打，途中可能遇到其他道友。\n· 坊市玩家摊位：道友之间互相买卖灵草、丹药、强化石等。\n· 道场装饰、神宠饰品、世界传音。\n· 好友互动：浇灌灵田、论道、交换物品。\n· 悬赏阁、符箓、历练卡。\n\n祝各位道友仙途顺遂，早证大道！"}];
 import { checkinView, claimCheckin } from './checkin.mjs';
 import { chatStore, cleanText, canSpeak } from './chat-service.mjs';
 import { leaderboards, trackRank } from './leaderboard.mjs';
@@ -29,6 +29,7 @@ import { ensurePet, setPet, PET_IDS } from './pets.mjs';
 import { codexSync } from './codex.mjs';
 import { ensureQuests, questView, claimQuest, refreshQuest, buyQuestShop, setQuestTitle } from './quest-service.mjs';
 import { qbump } from './quest-stat.mjs';
+import { socialService, pubOf, socialDayOf } from './social.mjs';
 import { drawTalisman, setTalismanUse, guardBonus, talismanView } from './talisman.mjs';
 import { adventureScript } from './lilian-script.mjs';
 import { learnRecipe, decomposeRecipe } from './recipe-scroll.mjs';
@@ -251,7 +252,8 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
   const powerOf = s => { const a = realmAttributes(s.realm ?? 0, s.layer ?? 1), g = equipmentBonuses(s, catalog);
     return combatPower({attack:(a.attack ?? 0) + (g.attack ?? 0), defense:(a.defense ?? 0) + (g.defense ?? 0), health:(a.health ?? 0) + (g.health ?? 0)}); };
   const boards = leaderboards(() => db.list(), {power:powerOf}, chat.kv);
-  const chatView = (m, me) => ({id:m.id, at:m.at, name:m.name, title:m.title ?? null, realm:m.realm, realmName:m.realmName, text:m.text, share:m.share ?? null, emoji:m.emoji ?? null, mine:m.pid === me});
+  const social = socialService({db, kv:chat.kv});
+  const chatView = (m, me) => ({id:m.id, at:m.at, name:m.name, title:m.title ?? null, realm:m.realm, realmName:m.realmName, text:m.text, share:m.share ?? null, emoji:m.emoji ?? null, mine:m.pid === me, pub:m.pid ? pubOf(m.pid) : null});
   // 炫耀：只能发自己有的东西，服务器照存档生成快照（别人看到的属性是真的）
   const shareOf = (state, share) => {
     if (share == null) return null;
@@ -588,6 +590,33 @@ export function createHandler(db, clock = Date.now, random = roll, options = {})
         const msg = {name:state.name ?? row.data.profile?.name ?? '无名道友', ...(title ? {title} : {}), realm:state.realm ?? 0, realmName:realmNames[state.realm ?? 0] ?? '', text, ...(share ? {share} : {}), ...(emoji ? {emoji} : {})};
         const newId = await chat.post(id, msg, now);
         return response({ok:true, id:newId}, 201);
+      }
+      // 传音：好友 / 私聊 / 拜访 / 偷菜 / 浇灌（social.mjs）
+      const myName = state.name ?? row.data.profile?.name ?? '无名道友';
+      if (path === 'social' && method === 'GET') return response(await social.view(id, now));
+      if (path === 'social-add' && method === 'POST') { const {pub} = await readJson(request,['pub']); return response({message:await social.add(id, pub, myName), ...(await social.view(id, now))}); }
+      if (path === 'social-del' && method === 'POST') { const {pub} = await readJson(request,['pub']); return response({message:await social.remove(id, pub), ...(await social.view(id, now))}); }
+      if (path === 'dm' && method === 'GET') { const u = new URL(request.url).searchParams; return response(await social.dmList(id, u.get('pub'), Number(u.get('after')) || 0)); }
+      if (path === 'dm-send' && method === 'POST') {
+        const {pub, text} = await readJson(request,['pub','text']); const set = await chat.settings();
+        if (set.mutes[id]?.until > now) throw fail('你被禁言了', 403);
+        const t = cleanText(text, set.words); if (!t) throw fail('说点什么吧');
+        return response(await social.dmSend(id, pub, t, now), 201);
+      }
+      if (path === 'visit' && method === 'GET') return response(await social.visit(id, new URL(request.url).searchParams.get('pub'), now));
+      if (path === 'visit-act' && method === 'POST') {
+        const {pub, index, kind} = await readJson(request,['pub','index','kind']);
+        const out = await social.act(id, myName, pub, index, kind, now, random);
+        if (kind === 'steal') {   // 偷到的灵草记进自己的存档（品质按凡品），今日次数 +1
+          for (let i = 0; i < 3; i++) {
+            const r = await db.read(id), st = r.data.state, day = socialDayOf(now);
+            const sd = st.socialDay?.day === day ? st.socialDay : {day, steals:0}; sd.steals++; st.socialDay = sd;
+            const key = JSON.stringify([out.herbName, out.year, '凡']); st.herbs ??= {}; st.herbs[key] = (st.herbs[key] ?? 0) + out.n;
+            if (await db.swap(id, r.revision, r.data)) return response({message:`顺手摘走${out.year >= 1000 ? '千年' : '百年'}${out.herbName} ×${out.n}`, ...(await social.visit(id, pub, now))});
+          }
+          throw fail('状态已更新，请重试', 409);
+        }
+        return response({message:out.message, ...(await social.visit(id, pub, now))});
       }
       if (method === 'GET' && ['state','offline'].includes(path)) {
         const before=snapshot(state);

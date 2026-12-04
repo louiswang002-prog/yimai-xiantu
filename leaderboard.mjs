@@ -1,3 +1,4 @@
+import {pubOf} from './social.mjs';
 // 天下仙榜（Louis 2026-12-01）：境界榜、灵石榜、战力榜；秘境榜等秘境开放后接上。
 // 境界榜：大境界 → 层数 → 修为，同分时先到的在前（state.rankAt，突破时记下）。
 // 灵石榜：当前持有的灵石（不用"累计获得"：退款、取消历练会被重复算成收入，能刷榜）。
@@ -45,7 +46,7 @@ export function leaderboards(listRows, ctx = {}, kv = null) {
     let c = cache.get(board);
     if (!c || now - c.at > CACHE_MS) { c = {at:now, list:rankBoard(await listRows(), board, ctx)}; cache.set(board, c); }
     const map = await titlesNow(now), mine = c.list.find(x => x.id === me);
-    const strip = ({id, ...x}) => ({...x, titles:map[id] ?? [], me:id === me});
+    const strip = ({id, ...x}) => ({...x, pub:pubOf(id), titles:map[id] ?? [], me:id === me});
     return {board, name:BOARDS[board].name, updatedAt:c.at, total:c.list.length, week:weekOf(now), top:c.list.slice(0, TOP).map(strip), me:mine ? strip(mine) : null};
   }
   view.titlesOf = async (pid, now) => (await titlesNow(now))[pid] ?? [];
