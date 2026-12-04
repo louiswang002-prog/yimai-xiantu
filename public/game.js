@@ -1216,6 +1216,7 @@ async function chatPoll() {
     const r = await req('chat?after=' + CHAT.last);
     CHAT.on = r.on; CHAT.muteUntil = r.muteUntil;
     const gone = new Set(r.removed ?? []); const before = CHAT.msgs.length;
+    const have = new Set(CHAT.msgs.map(m => m.id)); r.msgs = r.msgs.filter(m => !have.has(m.id));   // 两次拉取同时发出时不重复加
     CHAT.msgs = [...CHAT.msgs.filter(m => !gone.has(m.id)), ...r.msgs.filter(m => !gone.has(m.id))].slice(-100);
     if (r.msgs.length) { const others = r.msgs.filter(m => !m.mine);
       if (CHAT.ready && !CHAT.open) { CHAT.unread += others.length; if (others.length) chatBubble(others.at(-1)); } CHAT.last = r.msgs.at(-1).id; }
