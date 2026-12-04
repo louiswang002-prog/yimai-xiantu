@@ -1282,7 +1282,7 @@ function mailBtnUpdate() {
   if (mailBtnEl?.isConnected) mailPaint(mailBtnEl);
 }
 function mailPaint(b) {
-  const n = (S.mail ?? []).filter(m => !m.claimed).length;
+  const n = (S.mail ?? []).filter(m => !m.claimed && !mailGone(m)).length;
   if (!n) { b.remove(); mailBtnEl = null; return; }
   b.replaceChildren(el('div', 'chatbtn-in mailbtn-in t', null, '信'));
   if (n) b.append(el('div', 'chatbtn-n t', null, String(n)));
@@ -1294,9 +1294,13 @@ function openMail() {
   list.forEach((m, i) => { const y = i * 170, b = tap(0, y, 960, 150, () => { sh.close(); openMailOne(m); });
     b.append(div(0, 0, 960, 150, {borderRadius: '20px', border: '2px solid rgba(214,180,108,.5)', background: m.claimed ? 'rgba(255,255,255,.03)' : 'rgba(255,214,140,.08)'}),
       text(m.title, 40, 30, 600, 40, {textAlign: 'left', color: m.claimed ? '#9aa8b0' : '#ffe7a8'}, 't'),
-      text(m.claimed ? '已领取' : '未领取', 700, 52, 220, 34, {textAlign: 'right', color: m.claimed ? '#8a98a0' : '#ff9a7a'}));
+      text(m.claimed ? '已领取' : mailGone(m) ? '已过期' : '未领取', 700, 52, 220, 34, {textAlign: 'right', color: m.claimed || mailGone(m) ? '#8a98a0' : '#ff9a7a'}));
+    if (m.expires && !m.claimed && !mailGone(m)) b.append(text(mailLeft(m), 40, 92, 600, 28, {textAlign: 'left', color: '#c4d4dc', fontSize: '24px'}));
     sh.body.append(b); });
 }
+// 有效期：补偿邮件 30 天
+const mailGone = m => m.expires && Date.now() > m.expires;
+const mailLeft = m => { const d = Math.ceil((m.expires - Date.now()) / 86400e3); return d > 1 ? `还有 ${d} 天过期` : '今天过期'; };
 function openMailOne(m) {
   const lines = m.lines ?? [], rows = Math.ceil(lines.length / 2);
   const sh = sheet(Math.max(420, 1150 - rows * 75), 700 + rows * 150, m.title, '来自：' + (m.from ?? '系统'));
@@ -1309,8 +1313,9 @@ function openMailOne(m) {
       text(l.name, x + 136, y + 22, 310, 34, {textAlign: 'left', color: QCOLOR[l.q ?? 0], fontWeight: 700}),
       text('×' + fmtNum(l.n), x + 136, y + 74, 310, 30, {textAlign: 'left', color: '#c4d4dc'})); });
   const by = y0 + rows * 150 + 30;
-  if (m.claimed) B.append(text('已领取', 0, by + 20, 960, 40, {color: '#8a98a0'}));
-  else B.append(smallBtn('领取', 330, by, 300, () => run(async () => { const msg = await act('claimMail', {mailId: m.id}); sh.close(); toast(msg); })));
+  if (m.claimed || mailGone(m)) B.append(text(m.claimed ? '已领取' : '已过期', 0, by + 20, 960, 40, {color: '#8a98a0'}));
+  else if (m.expires) B.append(text(mailLeft(m), 0, by - 44, 960, 30, {color: '#c4d4dc', fontSize: '26px'}));
+  if (!m.claimed && !mailGone(m)) B.append(smallBtn('领取', 330, by, 300, () => run(async () => { const msg = await act('claimMail', {mailId: m.id}); sh.close(); toast(msg); })));
 }
 function chatBar() {
   if (!CHAT.on) return null;

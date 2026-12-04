@@ -2,7 +2,8 @@
 // state.mail = [{id, title, body, from, at, items, claimed}]，点"领取"才入账。
 // 新手礼包：一阶良品装备四件套（领取时空位或更差的同阶装备自动换上）、两炉聚气散的灵草、一段种子 ×3、灵石 2,000、筑基丹 ×1。
 // 只发给还在炼气的号（已经筑基的老号不发），每个号只发一次（state.newbieMail）。
-import {ring} from './inventory.mjs';
+import {ring, addStack} from './inventory.mjs';
+import {PET_IDS, ensurePet} from './pets.mjs';
 import {realmPillId} from './w01-rules.mjs';
 // 新手礼包的筑基丹 = 中品筑基丹（变更补丁第 5 条：送 1 颗中品，突破筑基 +20%，不是必成）
 export const ZHUJI_PILL = realmPillId(1, 1);
@@ -27,7 +28,9 @@ export function mailLines(it, catalog) {
   for (const id of it.manuals ?? []) { const m = catalog.manuals.get(id); if (m) out.push({icon: 'gf_' + id, fallback: 'entry_gongfa', name: `功法《${m.name}》`, n: 1, q: 0}); }
   for (const [id, n] of Object.entries(it.pills ?? {})) out.push({icon: id === QI_PILL ? 'pill_qi_1' : 'pill_bt_2', fallback: 'icon_pills', name: (catalog.pills.get(id)?.grade ?? '') + (catalog.pills.get(id)?.name ?? id), n, q: 2});
   for (const h of it.herbs ?? []) out.push({icon: 'herb_' + String(Number(h.herbId.slice(-3))).padStart(3, '0'), fallback: 'stage_seedling', name: `百年${h.name}`, n: h.n, q: 0});
-  for (const [, n] of Object.entries(it.seeds ?? {})) out.push({icon: 'icon_seed_bag', name: '一段灵草种子', n, q: 0});
+  for (const [tier, n] of Object.entries(it.seeds ?? {})) out.push({icon: 'icon_seed_bag', name: `${'一二三四五六七'[tier - 1] ?? ''}段灵草种子`, n, q: 0});
+  if (it.pages) out.push({icon: 'icon_manual_page', name: '功法残页', n: it.pages.n, q: 1});
+  if (it.pets) out.push({icon: 'pet_deer_sit', fallback: 'icon_pet', name: '全部灵宠', n: PET_IDS.length, q: 3});
   if (it.stones) out.push({icon: 'icon_stone', name: '灵石', n: it.stones, q: 0});
   return out;
 }
@@ -50,6 +53,7 @@ export function claimMail(state, catalog, mailId) {
   const mail = (state.mail ?? []).find(m => m.id === mailId);
   if (!mail) throw fail('没有这封邮件');
   if (mail.claimed) throw fail('这封邮件已经领过了');
+  if (mail.expires && Date.now() > mail.expires) throw fail('这封邮件已过期');
   const it = mail.items ?? {}, got = [];
   if (it.stones) { state.spiritStones = (state.spiritStones ?? 0) + it.stones; got.push(`灵石 ${it.stones}`); }
   for (const [tier, n] of Object.entries(it.seeds ?? {})) { state.seeds ??= {}; state.seeds[tier] = (state.seeds[tier] ?? 0) + n; got.push(`种子 ×${n}`); }
@@ -74,6 +78,23 @@ export function claimMail(state, catalog, mailId) {
     });
     got.push(`装备 ${it.gear.length} 件（已自动穿上）`);
   }
+  if (it.pages && catalog.items.has(it.pages.id)) { addStack(state, catalog, it.pages.id, it.pages.n); got.push(`功法残页 ×${it.pages.n}`); }
+  if (it.pets) { ensurePet(state); const add = PET_IDS.filter(p => !state.pet.owned.includes(p)); state.pet.owned.push(...add); got.push(add.length ? `灵宠 ${add.length} 只（网页版灵宠已全部拥有）` : '灵宠（已全部拥有）'); }
   mail.claimed = true;
   return '领取成功：' + got.join('、');
+}
+
+// 网页版更新补偿（12-04）：发给发放时已经存在的账号（建号时间 ≤ COMP.cutoff），每号一封、只能领一次，30 天有效。
+// 聚灵丹 ×20、网页版现有灵宠全部、功法残页 ×50、种子 ×20（按收到邮件时所在段）。玩家上线拉存档或做任何操作时投递。
+export const COMP = {id: 'comp-1204', cutoff: Date.UTC(2026, 11, 4, 20, 0), days: 30, pill: 'PILL-006'};
+export const compExpires = () => COMP.cutoff + COMP.days * 86400e3;
+export function compEligible(createdAt) { return (createdAt ?? 0) <= COMP.cutoff; }
+export function ensureCompMail(state, catalog, now, createdAt, pageId) {
+  if (now < COMP.cutoff || now > compExpires() || state.compMail?.[COMP.id] || !compEligible(createdAt)) return false;
+  state.compMail = {...(state.compMail ?? {}), [COMP.id]: now};
+  const tier = Math.min(7, Math.floor((state.realm ?? 0) / 3) + 1);
+  const items = {pills: {[COMP.pill]: 20}, pets: true, seeds: {[tier]: 20}, ...(pageId ? {pages: {id: pageId, n: 50}} : {})};
+  (state.mail ??= []).unshift({id: COMP.id, title: '网页版更新补偿', from: '一脉仙途', at: now, expires: compExpires(), claimed: false, items, lines: mailLines(items, catalog),
+    body: '感谢各位道友在更新期间的耐心。奉上补偿：聚灵丹二十颗、网页版现有灵宠全部、功法残页五十张、本段灵草种子二十粒。每个账号限领一次，30 天内有效。'});
+  return true;
 }
