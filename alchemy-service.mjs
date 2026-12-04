@@ -205,15 +205,15 @@ export const qiPillRestore=(grade,realm)=>[1600,3200,6400][grades.indexOf(grade)
 export function usePill(state,catalog,pillId,now) {
   const pill = catalog.pills.get(pillId);
   if (pill?.kind==='cultivation') {
-    const lots = state.pillDoses?.[pillId];
-    const lot=lots?.[0];
-    if (!lot || !Number.isFinite(lot.dose) || lot.dose<=0 || !count(lot.quantity) || !lot.quantity ||
-      !Number.isFinite(state.xp+lot.dose)) reject('该丹药缺少炼制时药量记录');
+    // 自己炼的丹按炼制时记下的药量；邮件、礼包、任务、补偿发的丹没有记录，按服用时的境界现算（与炼制同一公式）
+    const lots = state.pillDoses?.[pillId], lot = lots?.[0];
+    const tracked = lot && Number.isFinite(lot.dose) && lot.dose > 0 && count(lot.quantity) && lot.quantity > 0;
+    const dose = tracked ? lot.dose : cultivationRate(state.realm, state.vein) * codexBonus(state, catalog).cult * pillBreathingMs(pill.grade) / 1000;
+    if (!Number.isFinite(dose) || dose <= 0 || !Number.isFinite(state.xp + dose)) reject('该丹药药量无效');
     debitPill(state,catalog,pillId,'cultivation');
-    state.xp+=lot.dose;
-    if (--lot.quantity===0) lots.shift();
-    if (!lots.length) delete state.pillDoses[pillId];
-    return '已服用修为丹';
+    state.xp+=dose;
+    if (tracked) { if (--lot.quantity===0) lots.shift(); if (!lots.length) delete state.pillDoses[pillId]; }
+    return `已服用${pill.name}，修为 +${Math.round(dose).toLocaleString()}`;
   }
   if (pill?.kind==='recovery') {
     if (state.qi>=2000*state.vein) reject('灵气已满');
